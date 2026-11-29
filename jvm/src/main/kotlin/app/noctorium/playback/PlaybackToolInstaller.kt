@@ -126,14 +126,27 @@ object PlaybackToolInstaller {
      */
     private suspend fun refreshStaleYtDlp() {
         val status = mutableState.value.status(PlaybackTool.YT_DLP) ?: return
-        // A bundled yt-dlp ages too -- its date is the date the release was built -- and it is replaced
-        // the same way, by a newer copy in the application data folder that the locator prefers. One
-        // that came from the package manager is left alone, because it is not ours to replace.
-        if (status.origin != ToolOrigin.MANAGED && status.origin != ToolOrigin.BUNDLED) return
         val path = status.path?.let(Path::of) ?: return
-        val age = runCatching {
-            System.currentTimeMillis() - Files.getLastModifiedTime(path).toMillis()
-        }.getOrNull() ?: return
+        val age = when (status.origin) {
+            // A bundled yt-dlp ages too -- its date is the date the release was built -- and it is replaced
+            // the same way, by a newer copy in the application data folder that the locator prefers.
+            ToolOrigin.MANAGED, ToolOrigin.BUNDLED -> runCatching {
+                System.currentTimeMillis() - Files.getLastModifiedTime(path).toMillis()
+            }.getOrNull()
+            // One found on PATH is somebody else's -- a package manager's, or another app's that put its own
+            // folder there -- and is left as it is. But a stale one stopped YouTube playing: months old, it was
+            // answered 403 for every song. So when it is old, Noctorium fetches its own beside it, which the
+            // locator prefers, and theirs is untouched. Its age is its version, which is its release date; the
+            // file's own date says when it was copied. One named by NOCTORIUM_YTDLP_PATH was chosen outright.
+            ToolOrigin.SYSTEM -> if (System.getenv("NOCTORIUM_YTDLP_PATH").isNullOrBlank()) {
+                withContext(Dispatchers.IO) {
+                    runCatching { commands.run(listOf(path.toString(), "--version"), null, 30).output }.getOrNull()
+                }?.let { ytDlpReleaseAgeMillis(it, System.currentTimeMillis()) }
+            } else {
+                null
+            }
+            ToolOrigin.MISSING -> null
+        } ?: return
         if (age < TimeUnit.DAYS.toMillis(YT_DLP_MAX_AGE_DAYS)) return
         runCatching { install(PlaybackTool.YT_DLP, automatic = true) }
     }
@@ -436,4 +449,16 @@ object PlaybackToolInstaller {
 
     /** Long enough not to be downloading constantly, short enough that a broken yt-dlp fixes itself. */
     internal const val YT_DLP_MAX_AGE_DAYS = 14L
+}
+
+/**
+ * How long ago the yt-dlp whose `--version` said [version] was released, from the date it is named by --
+ * `2026.07.04`, or a nightly's `2026.11.23.232425` -- or null for anything else.
+ */
+internal fun ytDlpReleaseAgeMillis(version: String, nowMillis: Long): Long? {
+    val (year, month, day) = Regex("""^(\d{4})\.(\d{1,2})\.(\d{1,2})""").find(version.trim())?.destructured ?: return null
+    val released = runCatching {
+        java.time.LocalDate.of(year.toInt(), month.toInt(), day.toInt()).atStartOfDay(java.time.ZoneOffset.UTC)
+    }.getOrNull() ?: return null
+    return nowMillis - released.toInstant().toEpochMilli()
 }
