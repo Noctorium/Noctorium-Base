@@ -17,7 +17,7 @@ fun Playlist.isArtistPage(): Boolean = id.startsWith(ARTIST_NAMED) || when (prov
  * SoundCloud's Liked tracks, Spotify's Liked Songs, Deezer's Loved tracks -- which the library shows first, wide.
  */
 fun Playlist.isLikedCollection(): Boolean = when (provider) {
-    ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> id == "LM"
+    ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> id == "LM" || id == "LL"
     ProviderType.SOUNDCLOUD -> id == "likes"
     ProviderType.SPOTIFY -> id == "liked-songs"
     ProviderType.DEEZER -> id.startsWith("loved:")

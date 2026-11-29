@@ -376,10 +376,21 @@ class YouTubeMusicClient internal constructor(
      * batch, so reading only the first reply leaves everything older than that showing as unliked. The
      * status comes back alongside the ids because a refusal and an empty account are indistinguishable
      * once the list has been extracted, and telling those apart is what makes a failure diagnosable.
+     *
+     * Liked Music holds only what YouTube counts as music. A plain YouTube video liked from Noctorium goes to
+     * the account's Liked videos alone, so reading Liked Music only took its heart back at the next read and
+     * it never showed among the likes. Both are read; if Liked videos cannot be, what was read is a part,
+     * which only ever adds hearts.
      */
     suspend fun likedVideoIds(session: YouTubeSession): LikedIds {
         session.sapisid ?: return LikedIds(0, emptySet())
-        return browseVideoIds(LIKED_SONGS_BROWSE_ID, session)
+        val songs = browseVideoIds(LIKED_SONGS_BROWSE_ID, session)
+        val videos = browseVideoIds(LIKED_VIDEOS_BROWSE_ID, session)
+        val videosRead = videos.status in 200..299
+        return songs.copy(
+            ids = songs.ids + videos.ids,
+            complete = songs.complete && videosRead && videos.complete,
+        )
     }
 
     /** Every video id in a browsable list, following its continuations to the end. */
@@ -1505,6 +1516,9 @@ class YouTubeMusicClient internal constructor(
          * cleanly and then matched none of the hearts on screen.
          */
         const val LIKED_SONGS_BROWSE_ID = "VLLM"
+
+        /** The account's Liked videos (LL): every like, plain YouTube videos included. See [likedVideoIds]. */
+        const val LIKED_VIDEOS_BROWSE_ID = "VLLL"
 
         /** The page YouTube Music opens on, built for whoever is asking. */
         const val HOME_BROWSE_ID = "FEmusic_home"

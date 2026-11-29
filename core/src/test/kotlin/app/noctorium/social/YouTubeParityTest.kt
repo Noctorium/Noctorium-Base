@@ -80,7 +80,7 @@ class YouTubeParityTest {
         val ids = YouTubeMusicClient(http).likedVideoIds(session)
 
         assertEquals(setOf("a1", "b2"), ids.ids)
-        assertContains(http.bodies.single().orEmpty(), """"browseId":"VLLM"""")
+        assertContains(http.bodies.first().orEmpty(), """"browseId":"VLLM"""")
     }
 
     @Test

@@ -51,7 +51,7 @@ class YouTubeLikedSongsTest {
 
         YouTubeMusicClient(http).likedVideoIds(session)
 
-        val body = http.bodies.single().orEmpty()
+        val body = http.bodies.first().orEmpty()
         assertContains(body, """"browseId":"VLLM"""")
         assertFalse(body.contains("FEmusic_liked_videos"), "asked the library shelf for likes again")
     }
@@ -85,7 +85,8 @@ class YouTubeLikedSongsTest {
         val result = YouTubeMusicClient(http).likedVideoIds(session)
 
         assertEquals(setOf("a1", "a2", "b1", "b2", "c1"), result.ids)
-        assertEquals(3, http.bodies.size)
+        // Three pages of Liked Music, then Liked videos.
+        assertEquals(4, http.bodies.size)
         assertContains(http.bodies[0].orEmpty(), """"browseId":"VLLM"""")
         assertContains(http.bodies[1].orEmpty(), """"continuation":"TOKEN_2"""")
         assertContains(http.bodies[2].orEmpty(), """"continuation":"TOKEN_3"""")
@@ -96,7 +97,8 @@ class YouTubeLikedSongsTest {
         val http = RecordingInnertube(LikeHttpResponse(200, page("only")))
 
         assertEquals(setOf("only"), YouTubeMusicClient(http).likedVideoIds(session).ids)
-        assertEquals(1, http.bodies.size)
+        // One for Liked Music, one for Liked videos.
+        assertEquals(2, http.bodies.size)
     }
 
     /**
@@ -141,7 +143,8 @@ class YouTubeLikedSongsTest {
 
         val result = YouTubeMusicClient(http).likedVideoIds(session)
 
-        assertEquals(2, http.bodies.size, "asked for ${http.bodies.size} pages")
+        // Two pages of each list, then it stops.
+        assertEquals(4, http.bodies.size, "asked for ${http.bodies.size} pages")
         assertTrue(result.ids.isNotEmpty())
     }
 
@@ -153,7 +156,39 @@ class YouTubeLikedSongsTest {
 
         YouTubeMusicClient(http).likedVideoIds(session)
 
-        assertTrue(http.bodies.size <= 100, "asked for ${http.bodies.size} pages")
+        assertTrue(http.bodies.size <= 200, "asked for ${http.bodies.size} pages")
+    }
+
+    /**
+     * A plain YouTube video liked from Noctorium is in Liked videos and never in Liked Music, which holds only
+     * what YouTube counts as music. Read from Liked Music alone, its heart was taken back at the next read.
+     */
+    @Test
+    fun `a liked video that is not music is read from Liked videos`() = runBlocking {
+        val http = RecordingInnertube(
+            LikeHttpResponse(200, page("song1")),
+            LikeHttpResponse(200, page("song1", "video1")),
+        )
+
+        val result = YouTubeMusicClient(http).likedVideoIds(session)
+
+        assertEquals(setOf("song1", "video1"), result.ids)
+        assertTrue(result.complete)
+        assertContains(http.bodies[1].orEmpty(), """"browseId":"VLLL"""")
+    }
+
+    /** Liked videos refused: what Liked Music gave is only a part, which adds hearts and never takes one away. */
+    @Test
+    fun `liked videos that cannot be read leave the likes a part`() = runBlocking {
+        val http = RecordingInnertube(
+            LikeHttpResponse(200, page("song1")),
+            LikeHttpResponse(500, "{}"),
+        )
+
+        val result = YouTubeMusicClient(http).likedVideoIds(session)
+
+        assertEquals(setOf("song1"), result.ids)
+        assertFalse(result.complete)
     }
 
     @Test

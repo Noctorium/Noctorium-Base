@@ -96,7 +96,8 @@ class BackendMusicProvider(
     override suspend fun getTrack(id: String): Track? = null
 
     override suspend fun getLibraryPlaylists(): List<Playlist> = when (type) {
-        ProviderType.YOUTUBE_MUSIC -> backend.listPlaylists(type, YOUTUBE_PLAYLISTS_FEED) + likedMusicPlaylist()
+        ProviderType.YOUTUBE_MUSIC -> backend.listPlaylists(type, YOUTUBE_PLAYLISTS_FEED)
+            .filterNot { it.id == "LM" || it.id == "LL" } + likedMusicPlaylist()
         ProviderType.SOUNDCLOUD -> {
             // SoundCloud addresses a listener's own playlists by profile name; without one there is nowhere to look.
             val username = backend.soundCloudProfile.ifBlank { return emptyList() }
@@ -136,6 +137,13 @@ class BackendMusicProvider(
             title = "Liked Music",
             provider = ProviderType.YOUTUBE_MUSIC,
             sourceUrl = "https://music.youtube.com/playlist?list=LM",
+        ),
+        // Liked plain YouTube videos are here and not in Liked Music, which holds only what YouTube calls music.
+        Playlist(
+            id = "LL",
+            title = "Liked videos",
+            provider = ProviderType.YOUTUBE_MUSIC,
+            sourceUrl = "https://www.youtube.com/playlist?list=LL",
         ),
     )
 
