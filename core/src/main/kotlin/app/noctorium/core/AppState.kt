@@ -145,6 +145,13 @@ import app.noctorium.connect.ConnectHost
 import app.noctorium.connect.ConnectManager
 import app.noctorium.connect.ConnectPeer
 import app.noctorium.connect.ConnectState
+import app.noctorium.together.RoomAction
+import app.noctorium.together.TogetherClient
+import app.noctorium.together.TogetherHost
+import app.noctorium.together.TogetherManager
+import app.noctorium.together.TogetherState
+import app.noctorium.together.defaultListenUrl
+import app.noctorium.together.toRoomSong
 import app.noctorium.connect.DeviceKind
 import app.noctorium.connect.MusicPlace
 import app.noctorium.connect.NetworkPresence
@@ -599,6 +606,8 @@ class AppState(
     private val youTubeMusic: YouTubeMusicClient = YouTubeMusicClient(),
     private val innertubeKeys: InnertubeKeyProvider = InnertubeKeyProvider(),
     private val accountClient: NoctoriumAccountClient = NoctoriumAccountClient(),
+    /** Where Listen Together's rooms are. */
+    listenUrl: String = defaultListenUrl(),
     private val spotifyClient: SpotifyClient = SpotifyClient(),
     /** Spotify's public playlist and album pages, read with nobody signed in. See [SpotifyPublicPages]. */
     private val spotifyPublicPages: SpotifyPublicPages = SpotifyPublicPages(),
@@ -993,6 +1002,8 @@ class AppState(
 
         override suspend fun takeOver(tracks: List<Track>, index: Int, positionMs: Long) {
             if (tracks.isEmpty()) return
+            // Handed the music from another device: this one is no longer the room's.
+            leaveRoom()
             val start = index.coerceIn(0, tracks.lastIndex)
             val track = tracks[start]
             queue.playQueue(
@@ -1004,32 +1015,43 @@ class AppState(
             if (positionMs > 1_000) seekAfterHandover(positionMs)
         }
 
-        override suspend fun resume() = player.resume()
-        override suspend fun pause() = player.pause()
+        override suspend fun resume() = if (!inRoom()) player.resume() else if (!playback.value.isPlaying) togglePlayback() else Unit
+        override suspend fun pause() = if (!inRoom()) player.pause() else if (playback.value.isPlaying) togglePlayback() else Unit
         override suspend fun next() {
+            if (inRoom()) return this@AppState.next()
             if (spotifyContinues()) spotifyPlayer.skipToSpotifysNext() else queue.next()?.let { playEnriched(it) }
         }
         override suspend fun previous() {
+            if (inRoom()) return this@AppState.previous()
             if (restartsRatherThanGoesBack()) player.seekTo(0) else queue.previous()?.let { playEnriched(it) }
         }
-        override suspend fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+        override suspend fun seekTo(positionMs: Long) = if (inRoom()) this@AppState.seekTo(positionMs) else player.seekTo(positionMs)
         override suspend fun setVolume(value: Float) = player.setVolume(value)
-        override suspend fun setShuffle(enabled: Boolean) = queue.setShuffle(enabled)
+        override suspend fun setShuffle(enabled: Boolean) {
+            if (!notInRoom()) return
+            queue.setShuffle(enabled)
+        }
         override suspend fun setRepeat(mode: String) {
+            if (!notInRoom()) return
             queue.setRepeat(runCatching { RepeatMode.valueOf(mode) }.getOrDefault(RepeatMode.OFF))
         }
         override suspend fun jumpTo(index: Int) {
+            if (inRoom()) return jumpToQueueItem(index)
             this@AppState.queue.jumpTo(index)?.let { playEnriched(it) }
         }
 
         override suspend fun addToQueue(tracks: List<Track>, next: Boolean) {
+            if (inRoom()) return tracks.forEach { addToRoom(it, next = next) }
             // Play next puts each in front of the one before, so the last goes in first and they keep their order.
             if (next) tracks.asReversed().forEach(this@AppState.queue::playNext) else tracks.forEach(this@AppState.queue::addToQueue)
         }
 
-        override suspend fun removeFromQueue(index: Int) = this@AppState.queue.removeAt(index)
-        override suspend fun moveInQueue(from: Int, to: Int) = this@AppState.queue.move(from, to)
-        override suspend fun standDown() = player.stop()
+        override suspend fun removeFromQueue(index: Int) = if (inRoom()) removeQueueItem(index) else this@AppState.queue.removeAt(index)
+        override suspend fun moveInQueue(from: Int, to: Int) = if (inRoom()) moveQueueItem(from, to) else this@AppState.queue.move(from, to)
+        override suspend fun standDown() {
+            leaveRoom()
+            player.stop()
+        }
     }
 
     private val connectManager = ConnectManager(
@@ -1045,6 +1067,40 @@ class AppState(
 
     /** The listener's other devices on this network, and whichever one is being driven. */
     val connect: StateFlow<ConnectState> = connectManager.state
+
+    /** When the player last said where it is, and where: between its reports the song goes on. */
+    @Volatile private var positionSaid = 0L to 0L
+
+    /** This player, as a room listening together is allowed to keep it in time. */
+    private val togetherHost = object : TogetherHost {
+        override val status: PlaybackStatus get() = playback.value.status
+        override val positionMs: Long
+            get() = positionSaid.let { (at, position) ->
+                // A minute is far past any pause between reports: past it, the player is not saying.
+                if (playback.value.isPlaying) position + (System.currentTimeMillis() - at).coerceIn(0, 60_000) else playback.value.positionMs
+            }
+
+        override fun showQueue(tracks: List<Track>, index: Int) = queue.mirror(tracks, index)
+
+        override suspend fun start(index: Int) {
+            // Looked up in silence: the song before it, playing on, is one nobody else is hearing.
+            if (playback.value.isPlaying) player.pause()
+            startPlay { queue.jumpTo(index) }
+        }
+
+        override suspend fun pause() = player.pause()
+        override suspend fun resume() = player.resume()
+        override suspend fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+        override suspend fun stop() {
+            playJob?.cancel()
+            player.stop()
+        }
+    }
+
+    private val togetherManager = TogetherManager(togetherHost, ::storedNoctoriumToken, scope, TogetherClient(listenUrl))
+
+    /** The room this listener is in, with other people, hearing the same song at the same moment. */
+    val together: StateFlow<TogetherState> = togetherManager.state
 
     /**
      * Where the music is: here, on the device this one is the remote control of, on another device by itself,
@@ -1167,6 +1223,9 @@ class AppState(
             }
         }
         if (refreshAtLaunch) refreshHome()
+        // Wherever it was pressed, and not only on the page rooms have.
+        scope.launch { together.map { it.message }.distinctUntilChanged().collect { it?.let(::likeMessage) } }
+        scope.launch { playback.collect { positionSaid = System.currentTimeMillis() to it.positionMs } }
         observeTrackCompletion()
         observeLooping()
         observeEqualizer()
@@ -1297,6 +1356,7 @@ class AppState(
         // The music is on another device, so this is its play button: a media key, a headset or the lock
         // screen pressing play here would otherwise start the same queue a second time, in a second room.
         if (drivingAnotherDevice()) return connectPlayPause()
+        if (inRoom()) return roomPlayPause()
         when (playback.value.status) {
             PlaybackStatus.PLAYING -> scope.launch { player.pause() }
             PlaybackStatus.PAUSED -> scope.launch { player.resume() }
@@ -1346,6 +1406,12 @@ class AppState(
         // The other device's Stop: paused, back at the start of its song.
         if (drivingAnotherDevice()) {
             connectManager.controlInOrder(Command(CommandType.PAUSE), Command(CommandType.SEEK, positionMs = 0))
+            return
+        }
+        if (inRoom()) {
+            if (notTheirs()) return
+            togetherManager.send(RoomAction.simple("pause"))
+            togetherManager.send(RoomAction.seek(0))
             return
         }
         pendingResume = null
@@ -1427,11 +1493,13 @@ class AppState(
 
     fun seekTo(positionMs: Long) {
         if (drivingAnotherDevice()) return connectSeekTo(positionMs)
+        if (inRoom()) return roomDo(RoomAction.seek(positionMs))
         scope.launch { player.seekTo(positionMs) }
     }
 
     fun next() {
         if (drivingAnotherDevice()) return connectNext()
+        if (inRoom()) return roomDo(RoomAction.simple("next"))
         // At the end of a queue that carries on in Spotify's own autoplay, next is Spotify's to choose.
         if (spotifyContinues()) {
             scope.launch { spotifyPlayer.skipToSpotifysNext() }
@@ -1448,6 +1516,7 @@ class AppState(
      */
     fun previous() {
         if (drivingAnotherDevice()) return connectPrevious()
+        if (inRoom()) return roomDo(RoomAction.simple("previous"))
         if (restartsRatherThanGoesBack()) {
             scope.launch { player.seekTo(0) }
             return
@@ -1471,36 +1540,43 @@ class AppState(
     // [shownQueue]. Each of these goes to whichever queue that is.
     fun jumpToQueueItem(index: Int) {
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.JUMP, index = index) }
+        if (inRoom()) return roomItem(index) { RoomAction.item("jump", it) }
         startPlay { queue.jumpTo(index) }
     }
 
     fun moveQueueItem(from: Int, to: Int) {
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.MOVE, index = from, toIndex = to) }
+        if (inRoom()) return roomItem(from) { RoomAction.move(it, to) }
         queue.move(from, to)
     }
 
     fun removeQueueItem(index: Int) {
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.REMOVE, index = index) }
+        if (inRoom()) return roomItem(index) { RoomAction.item("remove", it) }
         queue.removeAt(index)
     }
 
     fun addToQueue(track: Track) {
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.ADD, tracks = listOf(track.toWire()), enabled = false) }
+        if (inRoom()) return addToRoom(track)
         queue.addToQueue(track)
     }
 
     fun playNext(track: Track) {
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.ADD, tracks = listOf(track.toWire()), enabled = true) }
+        if (inRoom()) return addToRoom(track, next = true)
         queue.playNext(track)
     }
 
     fun toggleShuffle() {
         if (drivingAnotherDevice()) return connectToggleShuffle()
+        if (!notInRoom()) return
         queue.toggleShuffle()
     }
 
     fun cycleRepeat() {
         if (drivingAnotherDevice()) return connectCycleRepeat()
+        if (!notInRoom()) return
         queue.cycleRepeat()
     }
 
@@ -1514,6 +1590,7 @@ class AppState(
     fun extendSleepTimer(minutes: Int) = sleeper.extend(minutes)
     fun cancelSleepTimer() = sleeper.cancel()
     fun clearQueue() {
+        if (!notInRoom()) return
         queue.clear()
         scope.launch { player.stop() }
     }
@@ -1521,17 +1598,23 @@ class AppState(
     // --- Up next: the queue's own controls, and autoplay's songs after it ---
 
     /** Shuffles what is still to come in the queue, once, leaving the song playing where it is. */
-    fun shuffleUpcoming() = queue.shuffleUpcoming()
+    fun shuffleUpcoming() {
+        if (notInRoom()) queue.shuffleUpcoming()
+    }
 
     /** Empties what is still to come, keeping the song playing. */
-    fun clearUpcoming() = queue.clearUpcoming()
+    fun clearUpcoming() {
+        if (notInRoom()) queue.clearUpcoming()
+    }
 
     /**
      * Clear all but this song: the queue becomes the song playing, alone -- what came before it and what was to
      * come both go -- and it plays on; autoplay finds its songs after it as usual. Beside [clearQueue], which
      * stops the music, and [clearUpcoming], which keeps what has played. Nothing happens with nothing playing.
      */
-    fun clearAllButCurrent() = queue.clearAllButCurrent()
+    fun clearAllButCurrent() {
+        if (notInRoom()) queue.clearAllButCurrent()
+    }
 
     /** Drops one of autoplay's songs. */
     fun removeSuggestion(index: Int) = queue.removeSuggestion(index)
@@ -4682,7 +4765,8 @@ class AppState(
                 loops = state.loops
                 skipper = SegmentSkipper(segments)
             }
-            val segment = skipper.skipFrom(state.positionMs) ?: return@collect
+            // In a room the song plays through for everyone.
+            val segment = skipper.skipFrom(state.positionMs)?.takeUnless { inRoom() } ?: return@collect
             PlaybackLog.event(
                 "segment_skipped",
                 mapOf("video" to videoId, "category" to segment.category, "from" to state.positionMs, "to" to segment.endMs),
@@ -5315,6 +5399,8 @@ class AppState(
         origin: PlaybackOrigin = PlaybackOrigin.HOME,
         sourceQueue: List<Track> = listOf(track),
     ) {
+        // Chosen in a room, a song is the room's next, and its next is now for whoever has the controls.
+        if (inRoom()) return addToRoom(track, now = true)
         val index = sourceQueue.indexOfFirst { it.queueKey == track.queueKey }.coerceAtLeast(0)
         val station = track.provider == ProviderType.RADIO
         queue.playQueue(
@@ -5478,6 +5564,8 @@ class AppState(
                         // A sleep timer set to the end of the track ends here. The listen is still counted;
                         // the queue is left where it is rather than moved on for nobody.
                         sleepEnded -> Unit
+                        // What plays next is the room's to say.
+                        inRoom() -> togetherManager.ended()
                         else -> queue.next(respectRepeatOne = true)?.let { playEnriched(it) } ?: carryOn(previous.track)
                     }
                 }
@@ -5561,7 +5649,9 @@ class AppState(
 
     private fun observeSpeed() {
         scope.launch {
-            mutableSettings.map { it.preferences.playbackSpeed }.distinctUntilChanged().collect { speed ->
+            // In a room everyone hears the song as fast as everyone else does.
+            combine(mutableSettings.map { it.preferences.playbackSpeed }, together.map { it.inRoom }) { speed, room -> if (room) 1f else speed }
+                .distinctUntilChanged().collect { speed ->
                 runCatching { player.setSpeed(speed) }
             }
         }
@@ -5609,6 +5699,7 @@ class AppState(
      * the song itself where it is YouTube's, or its match there where it is not.
      */
     private fun carryOn(after: Track?) {
+        if (inRoom()) return
         // A station has no songs like it to find; whatever it was playing, the station chose.
         val seed = after?.takeUnless { it.provider == ProviderType.RADIO } ?: return
         val preferences = mutableSettings.value.preferences
@@ -5652,8 +5743,10 @@ class AppState(
                 mutableSettings.map { Triple(it.preferences.autoplay, it.preferences.autoplayFrom, it.preferences.autoplayAvoidRecent) }
                     .distinctUntilChanged(),
                 suggestionsAsked,
-            ) { state, (autoplay, from, avoidRecent), asked ->
-                val nearEnd = state.repeatMode == RepeatMode.OFF && state.tracks.isNotEmpty() &&
+                together.map { it.inRoom }.distinctUntilChanged(),
+            ) { state, (autoplay, from, avoidRecent), asked, room ->
+                // A room's queue is everyone's: nothing is lined up after it.
+                val nearEnd = !room && state.repeatMode == RepeatMode.OFF && state.tracks.isNotEmpty() &&
                     state.currentIndex >= state.tracks.lastIndex - 1
                 SuggestionRequest(
                     autoplay,
@@ -6127,6 +6220,7 @@ class AppState(
         // The key goes with the account. Leaving it behind would keep this device answering commands
         // from an account it is no longer signed in to.
         connectManager.forgetKey()
+        leaveRoom()
         unreportedPlays.clear()
         mutableAccount.value = NoctoriumAccountState(message = "Signed out of your Noctorium account.")
     }
@@ -6314,6 +6408,90 @@ class AppState(
             return inherited
         }
         return null
+    }
+
+    // --- Listen Together ---
+
+    /** Makes a room and joins it. What plays here now is the first song in it, where it is. */
+    fun startRoom() {
+        val now = playback.value.track
+        val at = playback.value.positionMs
+        stopControlling()
+        togetherManager.create()
+        // The song already on goes in once the room is there.
+        if (now != null) scope.launch {
+            val joined = together.first { it.view != null || (!it.busy && it.message != null) }
+            if (joined.view?.room?.queue?.isEmpty() == true) addToRoom(now, at = at)
+        }
+    }
+
+    /** Joins the room [code] names: its code, or its address. */
+    fun joinRoom(code: String) {
+        stopControlling()
+        togetherManager.join(code)
+    }
+
+    fun leaveRoom() = togetherManager.leave()
+
+    fun copyRoomLink() {
+        val link = together.value.link ?: return
+        runCatching { system.copyToClipboard(link) }
+        likeMessage("Link copied. Send it to your friends.")
+    }
+
+    /** Whether everyone in the room has the controls, or the host alone; the host's to say. */
+    fun setRoomForEveryone(everyone: Boolean) = togetherManager.send(RoomAction.everyone(everyone))
+
+    fun dismissTogetherMessage() = togetherManager.say(null)
+
+    private fun inRoom(): Boolean = together.value.inRoom
+
+    /** False, said so, for what a room does not have: shuffle, repeat and clearing belong to a listener's own queue. */
+    private fun notInRoom(): Boolean {
+        if (inRoom()) togetherManager.say("That is for your own queue. Leave the room to use it.")
+        return !inRoom()
+    }
+
+    /** True, said so, when the host has kept the controls. */
+    private fun notTheirs(): Boolean {
+        if (together.value.mayControl) return false
+        togetherManager.say("Only the host has the controls in this room. You can still add songs.")
+        return true
+    }
+
+    private fun roomDo(action: kotlinx.serialization.json.JsonObject) {
+        if (!notTheirs()) togetherManager.send(action)
+    }
+
+    private fun roomItem(index: Int, action: (String) -> kotlinx.serialization.json.JsonObject) {
+        togetherManager.itemAt(index)?.let { roomDo(action(it)) }
+    }
+
+    private fun roomPlayPause() {
+        val room = together.value.view?.room ?: return
+        when {
+            room.song == null -> togetherManager.say("Add a song to start.")
+            !room.playing -> roomDo(RoomAction.simple("play"))
+            // Paused here and not in the room: this listener's own pause, undone.
+            playback.value.status == PlaybackStatus.PAUSED -> togetherManager.catchUp()
+            playback.value.status == PlaybackStatus.ERROR || playback.value.status == PlaybackStatus.IDLE -> togetherManager.tryAgain()
+            together.value.mayControl -> togetherManager.send(RoomAction.simple("pause"))
+            // Without the controls, a pause is this listener's alone.
+            else -> scope.launch { player.pause() }
+        }
+    }
+
+    /** Puts [track] in the room's queue, as the song every Noctorium can play that it is. */
+    private fun addToRoom(track: Track, next: Boolean = false, now: Boolean = false, at: Long = 0) {
+        scope.launch {
+            val playable = if (track.provider.isReference) resolveReference(track) ?: return@launch else track
+            val song = playable.toRoomSong()
+            if (song == null) togetherManager.say("A room plays songs from YouTube Music, YouTube and SoundCloud. ${playable.title} is from ${playable.provider.displayName}.")
+            else {
+                togetherManager.send(RoomAction.add(song, next, now))
+                if (at > 0) togetherManager.send(RoomAction.seek(at))
+            }
+        }
     }
 
     // --- Noctorium Connect ---
@@ -7111,6 +7289,7 @@ class AppState(
         // And a listen filed a moment ago.
         playHistory.close()
         sleeper.cancel()
+        togetherManager.leave()
         player.close()
         connectManager.close()
         discordPresence.close()

@@ -146,6 +146,8 @@ internal object AppStateHarness {
         credentials: app.noctorium.settings.SecretStore = InMemorySecretStore(),
         // Nowhere at all unless a test says where: a harness must never reach the real service.
         accountClient: app.noctorium.account.NoctoriumAccountClient = app.noctorium.account.NoctoriumAccountClient(baseUrl = "http://127.0.0.1:9"),
+        // And for rooms.
+        listenUrl: String = "http://127.0.0.1:9",
         // The same for YouTube Music: a client with nothing to answer with, and no page to read identifiers from.
         youTubeMusic: YouTubeMusicClient = YouTubeMusicClient(Unanswered),
         innertubeKeys: InnertubeKeyProvider = InnertubeKeyProvider { null },
@@ -196,6 +198,7 @@ internal object AppStateHarness {
         checkForUpdatesAtLaunch = false,
         refreshAtLaunch = false,
         accountClient = accountClient,
+        listenUrl = listenUrl,
         youTubeMusic = youTubeMusic,
         innertubeKeys = innertubeKeys,
         referenceMatches = referenceMatches,

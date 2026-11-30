@@ -1,6 +1,7 @@
 package app.noctorium.playback
 
 import app.noctorium.domain.PlaybackContext
+import app.noctorium.domain.PlaybackOrigin
 import app.noctorium.domain.Track
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
@@ -290,6 +291,19 @@ class QueueManager(private val random: Random = Random.Default) {
             suggestionsFrom = if (suggestionsFollowIt) current.suggestionsFrom else null,
             suggestionsSeed = if (suggestionsFollowIt) current.suggestionsSeed else null,
             continuesElsewhere = suggestionsFollowIt && current.continuesElsewhere,
+        )
+    }
+
+    /**
+     * The queue as somebody else has it -- a room listening together -- in place of this one's: nothing lined up
+     * after it, nothing shuffled, nothing repeated, and no song started or stopped by it.
+     */
+    fun mirror(tracks: List<Track>, index: Int) {
+        mutableState.value = QueueState(
+            tracks = tracks,
+            currentIndex = index.coerceIn(-1, tracks.lastIndex),
+            context = tracks.getOrNull(index)?.let { PlaybackContext(it.provider, PlaybackOrigin.QUEUE, seedTrackId = it.id) },
+            originalOrder = tracks,
         )
     }
 
