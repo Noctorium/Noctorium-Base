@@ -38,7 +38,21 @@ data class NoctoriumUser(
     val hasPassword: Boolean = true,
     val twoStep: TwoStep = TwoStep(),
     val linked: LinkedServices = LinkedServices(),
+    /** What people find the account by; null from a service from before usernames. */
+    val username: String? = null,
+    /** Private: the rest of its profile is for its friends. */
+    val private: Boolean = false,
+    val friends: Int = 0,
+    val followers: Int = 0,
+    val following: Int = 0,
 ) {
+    /** How many are in [list], for its tab. */
+    fun count(list: PeopleList): Int = when (list) {
+        PeopleList.FRIENDS -> friends
+        PeopleList.FOLLOWERS -> followers
+        PeopleList.FOLLOWING -> following
+    }
+
     data class TwoStep(val totp: Boolean = false, val telegram: Boolean = false)
     data class LinkedServices(val discord: Boolean = false, val telegram: Boolean = false)
 }
@@ -314,6 +328,34 @@ class NoctoriumAccountClient(
         return ProfileChange(error = refusal(reply, parse(reply.second)).takeIf { reply.first !in 200..299 })
     }
 
+    // --- Other people: see [Person] ---
+
+    suspend fun searchPeople(token: String, query: String): PeopleReply = people(send("GET", "/api/people?q=${java.net.URLEncoder.encode(query, "UTF-8")}", token))
+
+    suspend fun people(token: String, list: PeopleList): PeopleReply = people(send("GET", "/api/people?list=${list.code}", token))
+
+    /** One person, with the rest of their profile where the listener may see it. */
+    suspend fun person(token: String, username: String): PeopleReply = people(send("GET", personPath(username), token))
+
+    /** `follow`, `unfollow`, or `remove`, which takes them off the listener's own followers: the person as they then are. */
+    suspend fun actOnPerson(token: String, username: String, action: String): PeopleReply =
+        people(send("POST", personPath(username), token, buildJsonObject { put("action", action) }.toString()))
+
+    private fun personPath(username: String) = "/api/people/${java.net.URLEncoder.encode(username, "UTF-8")}"
+
+    private fun people(reply: Pair<Int, String>?): PeopleReply {
+        if (reply == null) return PeopleReply(error = UNREACHABLE)
+        val parsed = parse(reply.second)
+        if (reply.first !in 200..299) return PeopleReply(error = refusal(reply, parsed))
+        return runCatching {
+            val one = parsed?.get("person")
+            PeopleReply(
+                if (one != null) listOf(json.decodeFromJsonElement(Person.serializer(), one))
+                else json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Person.serializer()), parsed!!.getValue("people")),
+            )
+        }.getOrElse { PeopleReply(error = "The service replied with something unexpected.") }
+    }
+
     /** Sends a Telegram code to prove a change with: null once sent, or the service's words for why not. */
     suspend fun sendProfileTelegramCode(token: String): String? {
         val reply = send("POST", "/api/account/security", token, buildJsonObject { put("action", "telegram-send") }.toString())
@@ -420,6 +462,7 @@ class NoctoriumAccountClient(
         val email = node["email"]?.jsonPrimitive?.contentOrNull ?: return null
         val name = node["displayName"]?.jsonPrimitive?.contentOrNull ?: email.substringBefore('@')
         fun flag(part: String, name: String) = (node[part] as? JsonObject)?.get(name)?.jsonPrimitive?.contentOrNull == "true"
+        fun count(of: String) = (node["people"] as? JsonObject)?.get(of)?.jsonPrimitive?.intOrNull ?: 0
         return NoctoriumUser(
             id, email, name,
             avatarUrl = node["avatarUrl"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
@@ -427,6 +470,11 @@ class NoctoriumAccountClient(
             hasPassword = node["hasPassword"]?.jsonPrimitive?.contentOrNull != "false",
             twoStep = NoctoriumUser.TwoStep(flag("twoStep", "totp"), flag("twoStep", "telegram")),
             linked = NoctoriumUser.LinkedServices(flag("linked", "discord"), flag("linked", "telegram")),
+            username = node["username"]?.jsonPrimitive?.contentOrNull,
+            private = node["private"]?.jsonPrimitive?.contentOrNull == "true",
+            friends = count("friends"),
+            followers = count("followers"),
+            following = count("following"),
         )
     }
 

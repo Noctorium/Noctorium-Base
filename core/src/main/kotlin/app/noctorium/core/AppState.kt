@@ -144,6 +144,10 @@ import app.noctorium.connect.CommandType
 import app.noctorium.connect.ConnectHost
 import app.noctorium.connect.ConnectManager
 import app.noctorium.connect.ConnectPeer
+import app.noctorium.account.PeopleList
+import app.noctorium.account.PeopleReply
+import app.noctorium.account.PeopleState
+import app.noctorium.account.Person
 import app.noctorium.connect.ConnectState
 import app.noctorium.together.RoomAction
 import app.noctorium.together.TogetherClient
@@ -6221,6 +6225,8 @@ class AppState(
         // from an account it is no longer signed in to.
         connectManager.forgetKey()
         leaveRoom()
+        peopleJob?.cancel()
+        mutablePeople.value = PeopleState()
         unreportedPlays.clear()
         mutableAccount.value = NoctoriumAccountState(message = "Signed out of your Noctorium account.")
     }
@@ -6245,6 +6251,74 @@ class AppState(
     }
 
     fun clearNoctoriumProfileError() = mutableAccount.update { it.copy(profileError = null) }
+
+    // --- People: finding and following others ---
+
+    private val mutablePeople = MutableStateFlow(PeopleState())
+
+    /** The People part of the account screen. */
+    val people: StateFlow<PeopleState> = mutablePeople.asStateFlow()
+    private var peopleJob: Job? = null
+
+    /** Searches as it is typed; with nothing typed, shows the list chosen. */
+    fun searchPeople(text: String) {
+        mutablePeople.update { it.copy(query = text, opened = null) }
+        loadPeople(PEOPLE_TYPING_MS)
+    }
+
+    fun showPeople(list: PeopleList) {
+        mutablePeople.update { it.copy(query = "", list = list, opened = null) }
+        loadPeople(0)
+    }
+
+    private fun loadPeople(after: Long) {
+        peopleJob?.cancel()
+        mutablePeople.update { it.copy(found = emptyList(), loading = true, error = null) }
+        peopleJob = scope.launch {
+            delay(after)
+            val shown = mutablePeople.value
+            val reply = withPeopleToken { token -> if (shown.searching) accountClient.searchPeople(token, shown.query.trim()) else accountClient.people(token, shown.list) }
+            mutablePeople.update { it.copy(found = reply.people, loading = false, error = reply.error) }
+        }
+    }
+
+    private suspend fun withPeopleToken(ask: suspend (String) -> PeopleReply): PeopleReply {
+        val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
+        return if (token.isNullOrBlank()) PeopleReply(error = "Sign in again first.") else ask(token)
+    }
+
+    /** Shows somebody's profile, as much of it as the listener may see. */
+    fun openPerson(username: String) {
+        scope.launch {
+            val reply = withPeopleToken { accountClient.person(it, username) }
+            mutablePeople.update { it.copy(opened = reply.people.firstOrNull() ?: it.opened, error = reply.error) }
+        }
+    }
+
+    fun closePerson() = mutablePeople.update { it.copy(opened = null) }
+
+    /** Follows [person], or stops following them. */
+    fun followPerson(person: Person) = actOnPerson(person, if (person.following) "unfollow" else "follow")
+
+    /** Takes [person] off the listener's followers, and so off their friends. */
+    fun removeFollower(person: Person) = actOnPerson(person, "remove")
+
+    private fun actOnPerson(person: Person, action: String) {
+        scope.launch {
+            val reply = withPeopleToken { accountClient.actOnPerson(it, person.username, action) }
+            val now = reply.people.firstOrNull()
+            mutablePeople.update { state ->
+                if (now == null) return@update state.copy(error = reply.error)
+                state.copy(
+                    found = state.found.map { if (it.username == now.username) now else it },
+                    opened = if (state.opened?.username == now.username) now else state.opened,
+                    error = null,
+                )
+            }
+            // The counts beside the lists.
+            if (now != null) withContext(Dispatchers.IO) { storedNoctoriumToken() }?.let { accountClient.whoAmI(it) }?.let { user -> mutableAccount.update { it.copy(user = user) } }
+        }
+    }
 
     private fun profileChange(send: suspend (token: String) -> ProfileChange) {
         if (mutableAccount.value.profileBusy || mutableAccount.value.user == null) return
@@ -7491,6 +7565,9 @@ private const val SOUNDCLOUD_REFRESH_TOKEN = "soundcloud.oauth_refresh_token"
 private const val RELEASES_PAGE = "https://github.com/Noctorium/Noctorium-Installer/releases/latest"
 
 /** Credential-store key for the Noctorium account session. The password itself is never kept. */
+/** A letter typed after another starts the search again, so a name typed is one search and not ten. */
+private const val PEOPLE_TYPING_MS = 300L
+
 private const val NOCTORIUM_TOKEN = "noctorium.session_token"
 
 /**
