@@ -31,7 +31,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_11
 }
 
+apply(from = "../engine.gradle.kts")
+
 dependencies {
+    // Only to be compiled against: jvm brings the jar, and the phone the Android library with the same classes.
+    compileOnly(files(tasks.named("fetchEngineJar")))
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     /**

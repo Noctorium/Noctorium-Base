@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit
 
 class YtDlpService(
     private val executable: () -> Path? = BackendLocator::ytDlp,
+    private val engine: EngineChoice = EngineChoice(),
 ) : MusicBackend {
     private val json = Json { ignoreUnknownKeys = true }
     private val cookieArguments = ConcurrentHashMap<ProviderType, List<String>>()
@@ -53,6 +54,11 @@ class YtDlpService(
 
     override suspend fun search(provider: ProviderType, query: String, limit: Int): List<Track> = withContext(Dispatchers.IO) {
         require(query.isNotBlank()) { "Search query cannot be blank" }
+        // Not SoundCloud: there this backend knows a song by its number, and the engine only by its page, so one liked
+        // from the one would not be the same song from the other.
+        if (provider == ProviderType.YOUTUBE_MUSIC || provider == ProviderType.YOUTUBE_VIDEO) {
+            engine.search(provider, query, limit)?.let { return@withContext it }
+        }
         val target = when (provider) {
             ProviderType.YOUTUBE_MUSIC -> {
                 val encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8)
@@ -179,11 +185,13 @@ class YtDlpService(
      */
     private suspend fun serviceStream(sourceUrl: String): ServiceStream? =
         serviceStreams?.streamFor(sourceUrl)?.also { stream ->
-            stream.userAgent?.let { agent ->
-                if (streamAgents.size > MAX_REMEMBERED_AGENTS) streamAgents.clear()
-                streamAgents[stream.address] = agent
-            }
+            stream.userAgent?.let { agent -> rememberAgent(stream.address, agent) }
         }
+
+    private fun rememberAgent(address: String, agent: String) {
+        if (streamAgents.size > MAX_REMEMBERED_AGENTS) streamAgents.clear()
+        streamAgents[address] = agent
+    }
 
     /** Decrypts the HLS streams mpv cannot, for the player. Started the first time one is played. */
     private val relay by lazy { HlsRelay() }
@@ -199,13 +207,25 @@ class YtDlpService(
             // Core's own services first: yt-dlp would be asked to read a page it does not need to read, or
             // one it cannot read at all.
             serviceStream(sourceUrl)?.let { return@resolve forMpv(it) }
+            engine.audio(sourceUrl)?.let { found ->
+                found.userAgent?.let { rememberAgent(found.address, it) }
+                return@resolve found.address
+            }
             // A lookup that fails the instant a laptop changes Wi-Fi is asked once more before anyone is
             // told about it. See retryingTransientFailures for why only quick failures are retried.
             retryingTransientFailures { withContext(Dispatchers.IO) { fetchAudioAddress(sourceUrl) } }
         }
     }
 
-    override fun forgetAudio(sourceUrl: String) = addresses.forget(sourceUrl)
+    override fun forgetAudio(sourceUrl: String) {
+        addresses.forget(sourceUrl)
+        engine.forget(sourceUrl)
+    }
+
+    override fun useNoctoriumEngine(on: Boolean) {
+        // What the other engine found is not kept, so the choice is heard from the next song.
+        if (engine.choose(on)) addresses.clear()
+    }
 
     /** Plants an address as if it had been looked up, so a test can hand the player one that is refused. */
     internal fun rememberAudio(sourceUrl: String, address: String) = addresses.remember(sourceUrl, address)

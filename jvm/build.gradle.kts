@@ -18,8 +18,11 @@ kotlin {
     jvmToolchain(21)
 }
 
+apply(from = "../engine.gradle.kts")
+
 dependencies {
     api(project(":core"))
+    api(files(tasks.named("fetchEngineJar")))
 
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

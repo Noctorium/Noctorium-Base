@@ -4567,6 +4567,7 @@ class AppState(
     }
 
     private fun applyAccountPreferences(preferences: NoctoriumPreferences) {
+        ytDlp.useNoctoriumEngine(preferences.noctoriumEngine)
         // The session itself, not the flags one backend happens to want from it: turning a CookieSource
         // into yt-dlp arguments is yt-dlp's own business, and the phone reads the same source differently.
         ytDlp.useSession(ProviderType.YOUTUBE_MUSIC, preferences.youtubeCookies)
@@ -4772,6 +4773,9 @@ class AppState(
             ?: rawHomeSections.asSequence().flatMap { it.tracks }.firstOrNull { it.queueKey == queueKey }
 
     fun setSkipNonMusic(enabled: Boolean) = updatePreferences { copy(skipNonMusic = enabled) }
+
+    /** Which engine finds songs: Noctorium's own, or the original. Songs found already stay as they are. */
+    fun setNoctoriumEngine(enabled: Boolean) = updatePreferences { copy(noctoriumEngine = enabled) }
 
     // --- The parts of a YouTube video that are not the music ---
 

@@ -579,6 +579,12 @@ data class NoctoriumPreferences(
      * tracks have none of these and are never touched.
      */
     val skipNonMusic: Boolean = true,
+    /**
+     * Songs and their audio are found by the Noctorium engine rather than the original one: yt-dlp on a computer,
+     * NewPipe on a phone. Off until chosen, and what it cannot find the original still does. See
+     * [app.noctorium.playback.EngineChoice].
+     */
+    val noctoriumEngine: Boolean = false,
     val startPage: StartPage = StartPage.HOME,
     val settingsButton: SettingsButton = SettingsButton.HOME,
     /**

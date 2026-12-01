@@ -88,6 +88,12 @@ interface MusicBackend {
      */
     fun useServiceStreams(streams: ServiceStreams) {}
 
+    /**
+     * Which engine finds songs and their audio: Noctorium's own when [on], this backend's original otherwise. Called
+     * whenever the settings are applied. A backend without Noctorium's engine in it has nothing to do.
+     */
+    fun useNoctoriumEngine(on: Boolean) {}
+
     /** An address the player can actually read audio from. Not durable — these expire. */
     suspend fun resolveAudio(sourceUrl: String): String
 
