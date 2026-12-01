@@ -114,7 +114,7 @@ object PlaybackToolInstaller {
         for (tool in missing) {
             install(tool, automatic = true)
         }
-        if (missing.isEmpty()) refreshStaleYtDlp()
+        if (PlaybackTool.YT_DLP !in missing) refreshStaleYtDlp()
     }
 
     /**
