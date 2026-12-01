@@ -133,6 +133,9 @@ private const val CUT_SHORT_MARGIN_MS = 10_000L
 private const val RESUME_OVERLAP_MS = 1_500L
 
 private const val NETWORK_TIMEOUT_SECONDS = 20
+
+/** How long mpv may wait with nothing left to play: curl, which fetches for it, has no limit of its own. */
+private const val STALL_MS = NETWORK_TIMEOUT_SECONDS * 1_000L
 private const val CONNECT_TIMEOUT_SECONDS = 10
 
 /** The piece curl fetches at a time: yt-dlp's own chunk size for YouTube. */
@@ -962,14 +965,19 @@ class MpvPlaybackEngine(
         progressJob = scope.launch {
             var lastTick = System.nanoTime()
             var durationAttempts = 0
+            // When mpv ran out of song to play, or 0 while it has some.
+            var stalledSince = 0L
             while (isActive) {
                 delay(250)
                 val now = System.nanoTime()
                 val elapsedMs = (now - lastTick) / 1_000_000
                 lastTick = now
                 val current = mutableState.value
+                // Paused, it is waiting for nobody.
+                if (current.status != PlaybackStatus.PLAYING) stalledSince = 0L
                 if (current.status == PlaybackStatus.PLAYING) {
-                    if (process?.isAlive != true) {
+                    val gaveUp = stalledSince > 0 && (now - stalledSince) / 1_000_000 >= STALL_MS
+                    if (process?.isAlive != true || gaveUp) {
                         /*
                          * Whether that was the end of the track or the end of mpv.
                          *
@@ -980,7 +988,7 @@ class MpvPlaybackEngine(
                          * non-zero when it gives up, which is exactly the distinction needed.
                          */
                         val code = runCatching { process?.exitValue() }.getOrNull()
-                        val failed = code != null && code != 0
+                        val failed = gaveUp || (code != null && code != 0)
                         val cutShort = !failed && endedEarly(current.positionMs)
                         val track = current.track
                         if ((failed || cutShort) && track != null && recoveries < MAX_RECOVERIES) {
@@ -1004,13 +1012,16 @@ class MpvPlaybackEngine(
                             mutableState.update {
                                 it.copy(
                                     status = PlaybackStatus.ERROR,
-                                    errorMessage = "Playback stopped. " + (complaint ?: "mpv exited with code $code."),
+                                    errorMessage = "Playback stopped. " +
+                                        (complaint ?: if (gaveUp) "The song stopped loading." else "mpv exited with code $code."),
                                 )
                             }
                             PlaybackLog.event(
                                 "playback_died",
                                 mapOf("exit" to code, "cutShort" to cutShort, "detail" to (complaint ?: "no output")),
                             )
+                            // Still there when it only stalled. Last, since it stops this ticker too.
+                            stopProcess()
                         } else {
                             mutableState.update { it.copy(status = PlaybackStatus.IDLE) }
                         }
@@ -1030,6 +1041,19 @@ class MpvPlaybackEngine(
                     if (learning || formatTicks % FORMAT_EVERY_TICKS == 0) {
                         refreshFormat(current.track?.queueKey)
                     }
+                    // The network gone and everything already fetched played: mpv waits, and the clock with it.
+                    val stalled = if (stalledSince > 0 || formatTicks % FORMAT_EVERY_TICKS == 0) {
+                        (propertyOrNull("paused-for-cache") as? JsonPrimitive)?.booleanOrNull == true
+                    } else {
+                        false
+                    }
+                    if (stalled) {
+                        if (stalledSince == 0L) stalledSince = now
+                        val at = measuredPositionMs()
+                        mutableState.update { if (at == null || it.track?.queueKey != current.track?.queueKey) it else it.copy(positionMs = at) }
+                        continue
+                    }
+                    stalledSince = 0L
                     // Ask mpv how long the stream is until it can say. A YouTube Music listing carries no
                     // duration field at all, so a track played from one arrives here with nothing to scale
                     // the seek bar against, and only the player itself can supply it.
