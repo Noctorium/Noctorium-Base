@@ -1741,7 +1741,9 @@ class AppState(
 
     fun setLikeIcon(icon: LikeIcon) = updatePreferences { copy(likeIcon = icon) }
     fun setButtonShape(shape: ButtonShape) = updatePreferences { copy(buttonShape = shape) }
-    fun movePlayerButton(button: PlayerButton, by: Int) = updatePreferences { copy(playerButtonOrder = movedButton(playerButtonOrder, button, by)) }
+    /** Moves [button] by so many places, from the order [asShown] while the listener has none of their own. */
+    fun movePlayerButton(button: PlayerButton, by: Int, asShown: List<PlayerButton> = emptyList()) =
+        updatePreferences { copy(playerButtonOrder = movedButton(playerButtonOrder.ifEmpty { asShown }, button, by)) }
     fun resetPlayerButtonOrder() = updatePreferences { copy(playerButtonOrder = emptyList()) }
 
     fun wearLook(look: WholeLook) = updatePreferences { wearing(look) }

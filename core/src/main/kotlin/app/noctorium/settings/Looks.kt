@@ -145,7 +145,7 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
     ),
     RING(
         "Ring",
-        "The sound round a circle, rays out from it: round the cover where there is one.",
+        "The sound round a circle, in rays out from it.",
         AudioAnalysisKind.SPECTRUM,
     ),
     LEVEL_METER(
