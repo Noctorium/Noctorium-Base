@@ -1,8 +1,10 @@
 package app.noctorium.spotify
 
+import app.noctorium.core.AppStateHarness
 import app.noctorium.core.canListLibrary
 import app.noctorium.domain.ProviderType
 import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.SpotifyPlayback
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,12 +12,12 @@ import kotlin.test.assertTrue
 
 class SpotifyApplicationTest {
     @Test
-    fun `Noctorium's own Spotify app is used until the listener names one`() {
+    fun `there is no Spotify app until the listener names one`() {
         // Only meaningful where the variable that points a build elsewhere is not set, which is everywhere
         // this runs; skipped rather than failed on a machine that has it.
         if (System.getenv("NOCTORIUM_SPOTIFY_CLIENT_ID") != null) return
-        assertEquals(SpotifyApplication.BUILT_IN_CLIENT_ID, SpotifyApplication.clientId(""))
-        assertEquals(SpotifyApplication.BUILT_IN_CLIENT_ID, SpotifyApplication.clientId("   "))
+        assertEquals("", SpotifyApplication.clientId(""))
+        assertEquals("", SpotifyApplication.clientId("   "))
         assertEquals("0123456789abcdef0123456789abcdef", SpotifyApplication.clientId(" 0123456789abcdef0123456789abcdef "))
     }
 
@@ -28,7 +30,16 @@ class SpotifyApplicationTest {
     }
 
     @Test
-    fun `the built-in client id is a Spotify client id`() {
-        assertTrue(Regex("[0-9a-f]{32}").matches(SpotifyApplication.BUILT_IN_CLIENT_ID))
+    fun `connecting with no Spotify app says what to do, and opens nothing`() {
+        if (System.getenv("NOCTORIUM_SPOTIFY_CLIENT_ID") != null) return
+        val canPlay = NoctoriumPreferences(autoplay = false, spotifyCanPlay = true, spotifyPlayback = SpotifyPlayback.ON_SPOTIFY)
+        AppStateHarness.state(preferences = canPlay).use { state ->
+            state.connectSpotify()
+            val spotify = state.settings.value.spotify
+            assertEquals(SpotifyAuth.NO_APP, spotify.message)
+            assertFalse(spotify.connecting)
+            assertFalse(spotify.configured)
+            assertFalse(spotify.playsOnSpotify, "its songs are matched, with no app to tell Spotify through")
+        }
     }
 }

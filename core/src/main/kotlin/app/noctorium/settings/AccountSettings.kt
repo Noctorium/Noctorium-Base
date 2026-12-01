@@ -638,12 +638,11 @@ data class NoctoriumPreferences(
     /** Profile name from soundcloud.com/<name>; SoundCloud addresses a listener's own playlists by it. */
     val soundCloudUsername: String = "",
     /**
-     * Client id of a Spotify app the listener registered themselves, to sign in through instead of
-     * Noctorium's own.
+     * Client id of a Spotify app the listener registered themselves, to sign in through.
      *
      * It is an identifier rather than a secret — the flow Noctorium uses is the one built for programs that
      * cannot keep one — so unlike a token it lives in the settings file instead of the credential store.
-     * Blank, the ordinary state, means Noctorium's own app (see SpotifyApplication).
+     * Blank means there is none to sign in through (see SpotifyApplication).
      */
     val spotifyClientId: String = "",
     /** Name of the connected Spotify account, kept only so Settings can say whose library is showing. */
@@ -1288,9 +1287,8 @@ data class AppleMusicConnectionState(
  * How far along Tidal's setup is: whether there is a Tidal app to go through, whether the catalogue can be read,
  * and whose collection is showing.
  *
- * Noctorium has no Tidal app of its own yet ([app.noctorium.tidal.TidalApplication]), so until it has one
- * [configured] is false until the listener registers one -- free, at developer.tidal.com -- and gives its client
- * id, and its secret too if the catalogue is to be read without signing in.
+ * Noctorium has a Tidal app of its own to sign in through ([app.noctorium.tidal.TidalApplication]); a listener can
+ * register one instead -- free, at developer.tidal.com -- whose secret also reads the catalogue without signing in.
  */
 data class TidalConnectionState(
     /** A Tidal app is in force, so signing in is possible. */

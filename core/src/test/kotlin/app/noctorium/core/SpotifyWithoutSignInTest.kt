@@ -101,7 +101,8 @@ class SpotifyWithoutSignInTest {
         playlists: LocalPlaylistRepository = LocalPlaylistRepository(folder.resolve("playlists.json")),
     ): AppState = AppStateHarness.state(
         engine = engine,
-        preferences = preferences,
+        // A sign-in goes through a Spotify app of the listener's own: Noctorium has none.
+        preferences = if (api == null) preferences else preferences.copy(spotifyClientId = "0123456789abcdef0123456789abcdef"),
         providers = null,
         backend = backend,
         spotifyPages = SpotifyPublicPages(pages, gapMs = 0),

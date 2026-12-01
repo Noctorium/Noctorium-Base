@@ -9,6 +9,10 @@ import app.noctorium.domain.ProviderType
 import app.noctorium.domain.findMusicLink
 import app.noctorium.settings.InMemorySecretStore
 import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.SecretStore
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,14 +20,14 @@ import kotlin.test.assertTrue
 
 /** Tidal in Settings -- the listener's own app, kept as Last.fm's keys are -- in a search box and in a pasted link. */
 class TidalSettingsTest {
-    /** Noctorium has no Tidal app of its own yet, so with none of the listener's there is nothing to go through. */
+    /** Noctorium's own app signs in, and, with no secret, does not read the catalogue signed out. */
     @Test
-    fun `with no Tidal app, Settings says what to do`() {
+    fun `with no Tidal app of the listener's, Noctorium's signs in`() {
         if (!System.getenv("NOCTORIUM_TIDAL_CLIENT_ID").isNullOrBlank()) return
         AppStateHarness.state().use { state ->
-            waitFor("Tidal's state") { state.settings.value.tidal.redirectUri.isNotBlank() }
+            waitFor("Tidal's state") { state.settings.value.tidal.configured }
             val tidal = state.settings.value.tidal
-            assertEquals(false, tidal.configured)
+            assertEquals(false, tidal.ownApp)
             assertEquals(false, tidal.readsCatalogue)
             assertEquals("http://127.0.0.1:8889/noctorium/tidal", state.tidalRedirectUri())
         }
@@ -34,7 +38,8 @@ class TidalSettingsTest {
         val credentials = InMemorySecretStore()
         AppStateHarness.state(credentials = credentials).use { state ->
             state.configureTidalApplication(" my-app-id ", " my-app-secret ")
-            waitFor("the app") { state.settings.value.tidal.ownApp }
+            // The message and not the app alone: what is read at launch can show the app a moment before it is said.
+            waitFor("the app to be said") { state.settings.value.tidal.let { it.ownApp && it.message != null } }
 
             assertEquals("my-app-id", credentials.get("tidal.client_id"))
             assertEquals("my-app-secret", credentials.get("tidal.client_secret"))
@@ -49,6 +54,34 @@ class TidalSettingsTest {
             waitFor("the app to go") { !state.settings.value.tidal.ownApp }
             assertNull(credentials.get("tidal.client_id"))
             assertNull(credentials.get("tidal.client_secret"))
+        }
+    }
+
+    @Test
+    fun `a slow read at launch does not wipe what has been said since`() {
+        val reading = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val answered = CountDownLatch(1)
+        val first = AtomicBoolean(true)
+        val kept = InMemorySecretStore().apply { put("tidal.client_id", "an-older-app") }
+        val credentials = object : SecretStore by kept {
+            override fun get(key: String): String? {
+                if (key != "tidal.refresh_token" || !first.compareAndSet(true, false)) return kept.get(key)
+                reading.countDown()
+                answer.await(5, TimeUnit.SECONDS)
+                return kept.get(key).also { answered.countDown() }
+            }
+        }
+        AppStateHarness.state(credentials = credentials).use { state ->
+            assertTrue(reading.await(5, TimeUnit.SECONDS), "nothing read the sign-in at launch")
+            state.configureTidalApplication("my-app-id", "my-app-secret")
+            waitFor("the app to be said") { state.settings.value.tidal.message != null }
+            answer.countDown()
+            assertTrue(answered.await(5, TimeUnit.SECONDS))
+            // Long enough for the launch to publish what it read.
+            Thread.sleep(200)
+            assertTrue(state.settings.value.tidal.message.orEmpty().contains("can be searched now"), "the message was wiped")
+            assertTrue(state.settings.value.tidal.ownApp)
         }
     }
 

@@ -33,7 +33,7 @@ class TidalAccess(
     sealed interface Access {
         data class Ready(val accessToken: String) : Access
 
-        /** No Tidal app to go through: Noctorium has none of its own yet, and the listener has given none. */
+        /** No Tidal app to go through: this build has none, and the listener has given none. */
         data object NotConfigured : Access
 
         /** An app, but nobody has signed in -- and, for the catalogue, no secret to read it without signing in. */
@@ -41,7 +41,8 @@ class TidalAccess(
         data class Failed(val detail: String) : Access
     }
 
-    /** The listener's own app, read once from where it is kept. */
+    /** The listener's own app, read once from where it is kept; locked, so a slow first read cannot undo [useApp]. */
+    @Synchronized
     fun ownApp(): TidalApp? {
         if (!appRead) {
             app = runCatching { readApp() }.getOrNull()?.takeIf { it.clientId.isNotBlank() }
@@ -51,13 +52,14 @@ class TidalAccess(
     }
 
     /** Uses [own] from now on, or Noctorium's app again for null. Whatever was signed in through the old one is let go. */
+    @Synchronized
     fun useApp(own: TidalApp?) {
         app = own?.takeIf { it.clientId.isNotBlank() }
         appRead = true
         appTokens = null
     }
 
-    /** The client id in force: the listener's app's, or Noctorium's -- which is empty for now. */
+    /** The client id in force: the listener's app's, or Noctorium's. */
     fun clientId(): String = TidalApplication.clientId(ownApp()?.clientId)
 
     fun isConfigured(): Boolean = clientId().isNotBlank()

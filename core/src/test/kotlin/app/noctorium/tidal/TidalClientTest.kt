@@ -325,13 +325,13 @@ class TidalMusicProviderTest {
     }
 
     @Test
-    fun `with no Tidal app at all, a search is quiet and a song asked for says what to do`() = runBlocking {
+    fun `with nobody signed in and no secret, a search is quiet and a song asked for says what to do`() = runBlocking {
         val http = ScriptedTidal { error("asked $it") }
         val unset = provider(http, access(signedIn = false, app = null), userId = "")
 
         assertTrue(unset.search("anything").tracks.isEmpty())
         val said = assertFailsWith<TidalUnavailable> { unset.getTrack("t1") }
-        assertTrue(said.message!!.contains("developer.tidal.com"), said.message)
+        assertTrue(said.message!!.contains("Connect Tidal"), said.message)
         assertFailsWith<TidalUnavailable> { unset.getPlaylistTracks(Playlist("album:al1", "Discovery", ProviderType.TIDAL)) }
 
         val noSecret = provider(http, access(signedIn = false, app = TidalApp("my-app-id")), userId = "")

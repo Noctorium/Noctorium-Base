@@ -201,6 +201,8 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import java.net.URI
 import java.nio.file.Files
@@ -1259,21 +1261,22 @@ class AppState(
         // something to say.
         if (checkForUpdatesAtLaunch && storedPreferences.updates.checkOnLaunch) checkForUpdates(quietly = true)
         // Reading the stored refresh token decrypts through PowerShell, so it stays off the launch path.
-        // What a sign-in begun in the first moment has already said is kept, rather than wiped by this.
+        // What a sign-in begun in the first moment has already said is kept, rather than wiped by this: the message is
+        // the one there when this lands, not the one there before the reading.
         scope.launch(Dispatchers.IO) {
-            publishSpotifyState(connecting = mutableSettings.value.spotify.connecting, message = mutableSettings.value.spotify.message)
+            publishSpotifyState(atLaunch = true)
             // The followed public playlists as they were last read, from their file, so Settings can list them at once.
             publishSpotifyPublicState()
         }
         // The same for Tidal, whose app and sign-in are both in the credential store.
         scope.launch(Dispatchers.IO) {
-            publishTidalState(connecting = mutableSettings.value.tidal.connecting, message = mutableSettings.value.tidal.message)
+            publishTidalState(atLaunch = true)
         }
         // And for Apple Music, whose developer token of the listener's own, if any, is there too.
         publishAppleMusicState()
         scope.launch(Dispatchers.IO) {
             appleMusicOwnDeveloperToken = runCatching { credentials.get(APPLE_MUSIC_DEVELOPER_TOKEN) }.getOrNull()?.takeIf(String::isNotBlank)
-            publishAppleMusicState(checking = mutableSettings.value.appleMusic.checking, message = mutableSettings.value.appleMusic.message)
+            publishAppleMusicState(atLaunch = true)
         }
         scope.launch(Dispatchers.IO) {
             // Through the same helper as everything else: the credential can be missing while the saved
@@ -1291,7 +1294,7 @@ class AppState(
                     vkReady = vkSignedIn,
                 )
             }
-            publishVkState(checking = mutableSettings.value.vk.checking, message = mutableSettings.value.vk.message)
+            publishVkState(atLaunch = true)
             if (refreshAtLaunch && (soundCloudReady || youTubeSignedIn || spotifySignedIn || vkSignedIn)) refreshLikes()
         }
     }
@@ -1800,7 +1803,7 @@ class AppState(
     /**
      * Signs in through a Spotify app the listener registered, or, given a blank, through Noctorium's again.
      *
-     * Optional now: Noctorium brings a Spotify app of its own (see [SpotifyApplication]). A client id
+     * Needed to sign in: Noctorium has no Spotify app of its own (see [SpotifyApplication]). A client id
      * identifies an application rather than authorising anything, which is why it can simply be typed in
      * and saved.
      */
@@ -1811,15 +1814,15 @@ class AppState(
         updatePreferences { copy(spotifyClientId = cleaned) }
         // A different application means the stored sign-in belongs to something else and cannot be
         // refreshed against this one. Dropping it here is what stops that showing up later as a refusal.
-        if (SpotifyApplication.clientId(cleaned) != SpotifyApplication.clientId(previous) && spotifyAccess.isConnected()) {
+        if (SpotifyApplication.clientId(cleaned) != SpotifyApplication.clientId(previous)) {
             scope.launch(Dispatchers.IO) { spotifyAccess.disconnect() }
             updatePreferences { copy(spotifyAccountName = "") }
         }
         publishSpotifyState(
-            message = if (cleaned.isBlank()) {
-                "Back to Noctorium's own Spotify app. Connect Spotify to read your library."
-            } else {
-                "Your client id is saved. Connect Spotify to sign in through your own app."
+            message = when {
+                !spotifyAccess.isConfigured() -> SpotifyAuth.NO_APP
+                cleaned.isBlank() -> "Back to Noctorium's own Spotify app. Connect Spotify to read your library."
+                else -> "Your client id is saved. Connect Spotify to sign in through your own app."
             },
         )
         mutableLibrary.update { it.withoutProvider(ProviderType.SPOTIFY).copy(loaded = false) }
@@ -1837,6 +1840,7 @@ class AppState(
     fun connectSpotify(premium: Boolean = false) {
         if (mutableSettings.value.spotify.connecting) return
         val clientId = SpotifyApplication.clientId(mutableSettings.value.preferences.spotifyClientId)
+        if (clientId.isBlank()) return publishSpotifyState(message = SpotifyAuth.NO_APP)
         val level = if (premium) SpotifyAccessLevel.PLAYBACK else SpotifyAccessLevel.LIBRARY
         scope.launch {
             publishSpotifyState(connecting = true, message = "Finish signing in to Spotify in your browser.")
@@ -1884,7 +1888,7 @@ class AppState(
      * Playing on Spotify needs the Premium sign-in; without it this says what to do rather than switching.
      */
     fun setSpotifyPlayback(onSpotify: Boolean) {
-        if (onSpotify && !mutableSettings.value.preferences.spotifyCanPlay) {
+        if (onSpotify && !(spotifyAccess.isConfigured() && mutableSettings.value.preferences.spotifyCanPlay)) {
             publishSpotifyState(message = "Connect Spotify Premium first: playing on Spotify needs that sign-in.")
             return
         }
@@ -1927,7 +1931,8 @@ class AppState(
     /** Whether Spotify songs go to the account's Spotify app rather than being matched elsewhere. */
     private fun spotifyPlaysSongs(): Boolean {
         val preferences = mutableSettings.value.preferences
-        return preferences.spotifyCanPlay && preferences.spotifyPlayback == SpotifyPlayback.ON_SPOTIFY
+        // With no app to sign in through there is nothing to tell Spotify with, so its songs are matched.
+        return spotifyAccess.isConfigured() && preferences.spotifyCanPlay && preferences.spotifyPlayback == SpotifyPlayback.ON_SPOTIFY
     }
 
     private fun playsOnSpotify(track: Track): Boolean = track.provider == ProviderType.SPOTIFY && spotifyPlaysSongs()
@@ -1996,24 +2001,25 @@ class AppState(
     private fun publishSpotifyState(
         connecting: Boolean = false,
         message: String? = null,
-        devices: List<app.noctorium.spotify.SpotifyDevice> = mutableSettings.value.spotify.devices,
+        devices: List<app.noctorium.spotify.SpotifyDevice>? = null,
+        atLaunch: Boolean = false,
     ) {
-        val preferences = mutableSettings.value.preferences
         val connected = spotifyAccess.isConnected()
         mutableSettings.update {
+            val preferences = it.preferences
             it.copy(
                 // A copy of what is there, so the public playlists and the import, which are published apart from
                 // the sign-in, are left as they were.
                 spotify = it.spotify.copy(
-                    configured = true,
+                    configured = spotifyAccess.isConfigured(),
                     ownApp = preferences.usesOwnSpotifyApp,
                     connected = connected,
-                    connecting = connecting,
+                    connecting = if (atLaunch) it.spotify.connecting else connecting,
                     accountName = preferences.spotifyAccountName,
-                    message = message,
-                    canPlay = preferences.spotifyCanPlay,
-                    playsOnSpotify = preferences.spotifyCanPlay && preferences.spotifyPlayback == SpotifyPlayback.ON_SPOTIFY,
-                    devices = devices,
+                    message = if (atLaunch) it.spotify.message else message,
+                    canPlay = spotifyAccess.isConfigured() && preferences.spotifyCanPlay,
+                    playsOnSpotify = spotifyPlaysSongs(),
+                    devices = devices ?: it.spotify.devices,
                     device = preferences.spotifyDevice,
                 ),
             )
@@ -2217,10 +2223,45 @@ class AppState(
             return null
         }
 
+        return rememberMatch(track, match)
+    }
+
+    private suspend fun rememberMatch(track: Track, match: Track): Track {
         val resolved = ReferenceMatch.resolved(track, match)
         referenceOrigins[resolved.queueKey] = track
         withContext(Dispatchers.IO) { referenceMatches.put(track, resolved) }
         return resolved
+    }
+
+    /** References YouTube Music was asked for since launch and does not have. */
+    private val notOnYouTubeMusic: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Whether [track] has to be matched on YouTube Music to play, and it is not known yet whether it can be. */
+    private fun needsMatching(track: Track): Boolean =
+        track.provider.isReference && !playsOnSpotify(track) && referenceMatches[track] == null
+
+    /**
+     * [tracks] without the references YouTube Music does not have, which could not be played. Only an answer that
+     * holds songs and none of them this one hides it: no answer, or none in time, says nothing about the song.
+     */
+    private suspend fun findable(tracks: List<Track>): List<Track> = kotlinx.coroutines.coroutineScope {
+        val gate = Semaphore(6)
+        val hidden = tracks.filter(::needsMatching).map { track ->
+            async {
+                val missing = withTimeoutOrNull(REFERENCE_CHECK_MS) { gate.withPermit { isMissing(track) } } == true
+                track.queueKey.takeIf { missing }
+            }
+        }.awaitAll().toSet()
+        tracks.filter { it.queueKey !in hidden }
+    }
+
+    private suspend fun isMissing(track: Track): Boolean {
+        if (track.queueKey in notOnYouTubeMusic) return true
+        val candidates = runCatching { youTubeSongSearch(ReferenceMatch.searchQuery(track), limit = 8) }.getOrDefault(emptyList())
+        if (candidates.isEmpty()) return false
+        val match = ReferenceMatch.choose(track, candidates)
+        if (match == null) notOnYouTubeMusic += track.queueKey else rememberMatch(track, match)
+        return match == null
     }
 
     fun setSoundCloudUsername(username: String) {
@@ -2447,19 +2488,19 @@ class AppState(
     }
 
     /** What Settings says about Tidal. Reads the credential store, so it is called off the main thread. */
-    private fun publishTidalState(connecting: Boolean = false, message: String? = null) {
-        val preferences = mutableSettings.value.preferences
+    private fun publishTidalState(connecting: Boolean = false, message: String? = null, atLaunch: Boolean = false) {
         val connected = tidalAccess.isConnected()
         mutableSettings.update {
+            val preferences = it.preferences
             it.copy(
                 tidal = TidalConnectionState(
                     configured = tidalAccess.isConfigured(),
                     ownApp = tidalAccess.ownApp() != null,
                     readsCatalogue = connected || tidalAccess.readsCatalogueSignedOut(),
                     connected = connected,
-                    connecting = connecting,
+                    connecting = if (atLaunch) it.tidal.connecting else connecting,
                     accountName = preferences.tidalAccountName,
-                    message = message,
+                    message = if (atLaunch) it.tidal.message else message,
                 ),
             )
         }
@@ -2551,16 +2592,16 @@ class AppState(
     private fun appleMusicStorefront(): String =
         mutableSettings.value.preferences.appleMusicStorefront.ifBlank { deviceCountry()?.lowercase() ?: "us" }
 
-    private fun publishAppleMusicState(checking: Boolean = false, message: String? = null) {
-        val preferences = mutableSettings.value.preferences
+    private fun publishAppleMusicState(checking: Boolean = false, message: String? = null, atLaunch: Boolean = false) {
         mutableSettings.update {
+            val preferences = it.preferences
             it.copy(
                 appleMusic = AppleMusicConnectionState(
                     connected = preferences.appleMusicSignedIn,
-                    checking = checking,
+                    checking = if (atLaunch) it.appleMusic.checking else checking,
                     storefront = appleMusicStorefront(),
                     ownDeveloperToken = appleMusicOwnDeveloperToken != null,
-                    message = message,
+                    message = if (atLaunch) it.appleMusic.message else message,
                 ),
             )
         }
@@ -4906,10 +4947,13 @@ class AppState(
             val selectedProviders = searchProviders(mode)
             val attempts = selectedProviders.map { provider -> async { runCatching { provider.search(query) } } }.awaitAll()
             val results = attempts.map { it.getOrDefault(SearchResults()) }
-            rawSearchTracks = interleave(results.map(SearchResults::tracks))
+            val found = interleave(results.map(SearchResults::tracks))
+            val unsure = found.filter { needsMatching(it) }
+            // What can be played is shown at once; the rest once YouTube Music is known to have it.
+            rawSearchTracks = found - unsure.toSet()
             mutableUi.update {
                 it.copy(
-                    searchLoading = false,
+                    searchLoading = unsure.isNotEmpty(),
                     errorMessage = if (results.all { result -> result.tracks.isEmpty() })
                         attempts.firstNotNullOfOrNull { attempt -> attempt.exceptionOrNull()?.let(::explainFailure) }
                     else null,
@@ -4920,6 +4964,12 @@ class AppState(
                         playlists = interleave(results.map(SearchResults::playlists)),
                     ),
                 )
+            }
+            if (unsure.isNotEmpty()) {
+                rawSearchTracks = findable(found)
+                mutableUi.update {
+                    it.copy(searchLoading = false, searchResults = it.searchResults.copy(tracks = rawSearchTracks.edited(it.trackEdits)))
+                }
             }
         }
     }
@@ -5277,7 +5327,7 @@ class AppState(
         val results = kotlinx.coroutines.coroutineScope {
             searchProviders(mode).map { provider -> async { runCatching { provider.search(parsed.query) }.getOrDefault(SearchResults()) } }.awaitAll()
         }
-        return interleave(results.map(SearchResults::tracks)).edited(mutableUi.value.trackEdits)
+        return findable(interleave(results.map(SearchResults::tracks))).edited(mutableUi.value.trackEdits)
     }
 
     /**
@@ -7255,15 +7305,15 @@ class AppState(
         }
     }
 
-    private fun publishVkState(checking: Boolean = false, message: String? = null) {
-        val preferences = mutableSettings.value.preferences
+    private fun publishVkState(checking: Boolean = false, message: String? = null, atLaunch: Boolean = false) {
         mutableSettings.update {
+            val preferences = it.preferences
             it.copy(
                 vk = VkConnectionState(
                     connected = preferences.vkAccountName.isNotBlank(),
                     accountName = preferences.vkAccountName,
-                    checking = checking,
-                    message = message,
+                    checking = if (atLaunch) it.vk.checking else checking,
+                    message = if (atLaunch) it.vk.message else message,
                 ),
             )
         }
@@ -7700,6 +7750,9 @@ private const val SLEEP_FADE_STEP_MS = 250L
  * Credential-store keys for a Tidal app of the listener's own and for Tidal's refresh token. The client id is not a
  * secret, but it is kept beside the secret it belongs with, as Last.fm's own key is.
  */
+/** How long a search waits to hear whether YouTube Music has the songs that can only be played from there. */
+private const val REFERENCE_CHECK_MS = 5_000L
+
 private const val TIDAL_CLIENT_ID = "tidal.client_id"
 private const val TIDAL_CLIENT_SECRET = "tidal.client_secret"
 private const val TIDAL_REFRESH_TOKEN = "tidal.refresh_token"

@@ -3,9 +3,9 @@ package app.noctorium.tidal
 /**
  * The Tidal app Noctorium signs in and reads the catalogue through.
  *
- * Tidal lets an application in only by its client id, and Noctorium has none of its own yet: [BUILT_IN_CLIENT_ID]
- * is the place for one, and it is empty. Until it is filled, Tidal works through an app the listener registers,
- * free, at [DEVELOPER_PORTAL] -- its client id, and its secret, which is what lets the catalogue be read without
+ * Tidal lets an application in only by its client id. Noctorium's own, [BUILT_IN_CLIENT_ID], is enough to sign in;
+ * it has no secret here, since anyone could take one out of the apps. A listener can use an app they register, free,
+ * at [DEVELOPER_PORTAL] instead -- its client id, and its secret, which is what lets the catalogue be read without
  * signing in. Both are kept in the credential store, as Last.fm's own keys are. NOCTORIUM_TIDAL_CLIENT_ID points a
  * build at another app without touching anybody's settings.
  *
@@ -13,8 +13,8 @@ package app.noctorium.tidal
  * programs, and an app presenting itself as one of them is pretending to be something it is not.
  */
 object TidalApplication {
-    /** Noctorium's own Tidal app, once there is one. Empty: there is not yet. */
-    const val BUILT_IN_CLIENT_ID = ""
+    /** Noctorium's own Tidal app. A public identifier: the sign-in is PKCE's, with no secret. */
+    const val BUILT_IN_CLIENT_ID = "B8LsXgVwtLc3owwy"
 
     /** Where somebody registers a Tidal app of their own, and finds its client id and secret. */
     const val DEVELOPER_PORTAL = "https://developer.tidal.com/dashboard"

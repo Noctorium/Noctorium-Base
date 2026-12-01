@@ -25,7 +25,7 @@ import java.util.Base64
  *
  * Spotify's own web-player token endpoint would need no registration at all, but it answered 403 to a
  * request from here and is not a documented interface — so the sanctioned route is the one worth building
- * on, at the cost of one client id. Noctorium brings its own ([SpotifyApplication]); a listener can still
+ * on, at the cost of one client id. The listener gives theirs ([SpotifyApplication]); a build can
  * register an app and use that instead.
  */
 class SpotifyAuth internal constructor(
@@ -198,6 +198,10 @@ class SpotifyAuth internal constructor(
          * against the client id before it will ever be accepted. A port chosen at random could not have
          * been registered in advance, which is why this is not one.
          */
+        const val NO_APP =
+            "Spotify needs an app to sign in through. Register one at developer.spotify.com, then add its client id under " +
+                "Use your own Spotify app, or start Noctorium with NOCTORIUM_SPOTIFY_CLIENT_ID set to it."
+
         const val REDIRECT_PORT = 8888
         const val REDIRECT_PATH = "/noctorium/spotify"
 
