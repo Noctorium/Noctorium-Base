@@ -350,6 +350,22 @@ enum class ProgressBarStyle(val displayName: String, val description: String) {
         "Slider",
         "A thin groove that fills with the accent as the song plays, and a small round handle to drag.",
     ),
+    GRADIENT(
+        "Gradient",
+        "A bar that fades in from the page to the accent, brightest where the song is.",
+    ),
+    DOTTED(
+        "Dotted",
+        "A line of small dots, and a solid line for what has played.",
+    ),
+    THICK(
+        "Thick",
+        "A tall bar with the corners of a pill and a notch to hold it by.",
+    ),
+    CASSETTE(
+        "Cassette",
+        "Two reels of tape: one winds down as the song plays and the other fills.",
+    ),
     ;
 
     /** Whether this one is drawn rather than handed to Material's own slider. */
@@ -445,6 +461,29 @@ object SeekBar {
     /** The slider's groove, top to bottom, and the radius of its round handle. Thin and small, like a desktop's own. */
     const val SLIDER_GROOVE_DP = 4
     const val SLIDER_HANDLE_RADIUS_DP = 7
+
+    /** The gradient's and the thick bar's heights, and the thick one's notch. */
+    const val GRADIENT_DP = 6
+    const val THICK_DP = 18
+    const val THICK_NOTCH_DP = 3
+
+    /** The dotted line: a dot and the gap after it, and the line over what has played. */
+    const val DOTTED_PITCH_DP = 7
+    const val DOTTED_RADIUS_DP = 1.5f
+    const val DOTTED_LINE_DP = 3
+
+    /** The cassette: the reels' largest and smallest, as radii, and the tape between them. */
+    const val CASSETTE_REEL_DP = 11
+    const val CASSETTE_HUB_DP = 4
+    const val CASSETTE_TAPE_DP = 2
+
+    /** How far the reel on one side is wound, as a radius between hub and full, for [share] of the tape on it. */
+    fun reelRadius(share: Float): Float {
+        // Tape is wound in layers, so the area grows with how much there is and the radius with its root.
+        val hub = CASSETTE_HUB_DP * CASSETTE_HUB_DP
+        val full = CASSETTE_REEL_DP * CASSETTE_REEL_DP
+        return kotlin.math.sqrt(hub + (full - hub) * share.coerceIn(0f, 1f))
+    }
 
     /** How many swells a song's bars rise and fall through from end to end, and how finely they are made. */
     private const val BARS_SECTIONS = 8
@@ -716,6 +755,8 @@ data class NoctoriumPreferences(
     val volumeBoostPercent: Int = app.noctorium.playback.VolumeBoost.OFF_PERCENT,
     /** The last level above 100% that was used, for the boost button to go back to: 200% until there is one. */
     val lastVolumeBoostPercent: Int = app.noctorium.playback.VolumeBoost.FIRST_PERCENT,
+    /** How the volume is shown and changed, where a player has a volume of its own. */
+    val volumeLook: VolumeLook = VolumeLook(),
     /** What the visualiser draws, where there is one on screen. Shared by every player, like the equaliser. */
     val visualiser: VisualiserStyle = VisualiserStyle.BARS,
     /** The columns of the queue's table in the Playlist layout, in their order. Read through [QueueColumn.normalised]. */
@@ -755,6 +796,21 @@ data class NoctoriumPreferences(
     val homePlay: HomePlay = HomePlay.AUTOPLAY,
     /** How Home is laid out: see [HomeLayout]. */
     val homeLayout: HomeLayout = HomeLayout.CLASSIC,
+    /** Two themes, one for the day and one for the night, and which of them when. */
+    val dayAndNight: DayAndNight = DayAndNight(),
+    /** The listener's own themes, kept by name. The one being edited is [customTheme]. */
+    val savedThemes: List<SavedTheme> = emptyList(),
+    /** The listener's own picture behind the pages. This device's alone. */
+    val pageBackdrop: PageBackdrop = PageBackdrop(),
+    val likeIcon: LikeIcon = LikeIcon.HEART,
+    val buttonShape: ButtonShape = ButtonShape.ROUND,
+    /** The player's buttons in the listener's order; empty is as each bar has them. See [inOrder]. */
+    @Serializable(with = PlayerButtonListSerializer::class)
+    val playerButtonOrder: List<PlayerButton> = emptyList(),
+    /** Whole looks the listener kept, and how things were before the last one was put on, for Undo. */
+    val savedLooks: List<WholeLook> = emptyList(),
+    val lookBefore: WholeLook? = null,
+    val themeBefore: ThemeMode = ThemeMode.ONE,
     /**
      * Whether the first-time setup has been finished or skipped. True unless said otherwise, so that a settings file
      * from before there was a setup -- somebody who has used Noctorium for months -- reads as done and never shows
@@ -1442,11 +1498,13 @@ enum class AutoplaySource(val displayName: String, val description: String) {
  */
 @Serializable
 /**
- * How Home is laid out. One so far, Classic -- the greeting, then rows of cards -- with more to come; Settings offers
- * the choice already, so a layout added later is one more entry here rather than a new setting.
+ * How Home is laid out: the same rows in every one of them, drawn as cards, as lists or as tiles. A name from a later
+ * version reads as Classic.
  */
 enum class HomeLayout(val displayName: String, val description: String) {
     CLASSIC("Classic", "The greeting, then your pinned songs, what you played last and each service's rows of cards."),
+    COMPACT("Compact list", "The same rows as short lists of songs, so more fits without scrolling."),
+    TILES("Big tiles", "The same rows as large covers, a few to a row."),
 }
 
 enum class HomePlay(val displayName: String, val description: String) {

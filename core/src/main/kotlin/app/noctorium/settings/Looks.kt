@@ -128,6 +128,26 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
         "A bar for each part of the sound, from the bass up, moving with the music.",
         AudioAnalysisKind.SPECTRUM,
     ),
+    WAVE(
+        "Wave",
+        "The same sound as one smooth line, rising and falling.",
+        AudioAnalysisKind.SPECTRUM,
+    ),
+    MIRROR(
+        "Mirror",
+        "Bars growing up and down from the middle, the bass at the centre.",
+        AudioAnalysisKind.SPECTRUM,
+    ),
+    DOTS(
+        "Dots",
+        "Columns of dots, lit as high as the sound reaches.",
+        AudioAnalysisKind.SPECTRUM,
+    ),
+    RING(
+        "Ring",
+        "The sound round a circle, rays out from it: round the cover where there is one.",
+        AudioAnalysisKind.SPECTRUM,
+    ),
     LEVEL_METER(
         "Level meter",
         "How loud each channel is, the way a mixing desk's meters show it.",
@@ -147,7 +167,7 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
      */
     fun shownWith(available: AudioAnalysisKind): VisualiserStyle = when {
         this == OFF || available == AudioAnalysisKind.NONE -> OFF
-        this == BARS && available == AudioAnalysisKind.LEVELS -> LEVEL_METER
+        wants == AudioAnalysisKind.SPECTRUM && available == AudioAnalysisKind.LEVELS -> LEVEL_METER
         else -> this
     }
 }

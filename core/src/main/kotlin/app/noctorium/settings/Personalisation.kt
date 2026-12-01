@@ -117,6 +117,12 @@ data class LyricsLook(
     val alignment: LyricsAlignment = LyricsAlignment.AUTO,
     /** Lines not being sung are dimmed, so the eye finds the one that is. */
     val dimOtherLines: Boolean = true,
+    /** The lyrics' own typeface; null is the one everything else is in. */
+    val font: FontChoice? = null,
+    val spacing: LyricsSpacing = LyricsSpacing.DEFAULT,
+    /** A soft light round the line being sung. */
+    val glow: Boolean = false,
+    val highlight: LyricsHighlight = LyricsHighlight.COLOUR,
 )
 
 @Serializable

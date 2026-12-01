@@ -27,21 +27,21 @@ object ShadowPicture {
      * Keeps [bytes] as the picture, in [folder] -- Noctorium's own unless a test says otherwise -- in place of any
      * picture kept before, and answers where; null, keeping nothing, when they are no picture or too big for one.
      */
-    fun keep(bytes: ByteArray, folder: Path? = AppDirectories.resolve("settings.json")?.parent): Path? {
+    fun keep(bytes: ByteArray, folder: Path? = AppDirectories.resolve("settings.json")?.parent, name: String = "shadow-picture"): Path? {
         if (bytes.size > LARGEST) return null
         val kind = kind(bytes) ?: return null
         val directory = folder ?: return null
         return runCatching {
             Files.createDirectories(directory)
-            forget(directory)
-            directory.resolve("shadow-picture.$kind").also { Files.write(it, bytes) }
+            forget(directory, name)
+            directory.resolve("$name.$kind").also { Files.write(it, bytes) }
         }.getOrNull()
     }
 
     /** Deletes whatever picture was kept in [folder]. */
-    fun forget(folder: Path? = AppDirectories.resolve("settings.json")?.parent) {
+    fun forget(folder: Path? = AppDirectories.resolve("settings.json")?.parent, name: String = "shadow-picture") {
         val directory = folder ?: return
-        listOf("png", "jpg", "webp", "gif").forEach { runCatching { Files.deleteIfExists(directory.resolve("shadow-picture.$it")) } }
+        listOf("png", "jpg", "webp", "gif").forEach { runCatching { Files.deleteIfExists(directory.resolve("$name.$it")) } }
     }
 
     private fun ByteArray.startsWith(vararg expected: Int): Boolean =

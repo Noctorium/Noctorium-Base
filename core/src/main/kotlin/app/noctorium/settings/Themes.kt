@@ -58,6 +58,13 @@ enum class ThemePreset(
     NOCTORIUM_NIGHT("Night", "Noctorium", ThemeColours(0xFF000000, 0xFF07050A, 0xFF15101C, 0xFFF8F4FF, 0xFFCFC5DA, 0xFFB47CFF)),
     NOCTORIUM_DUSK("Dusk", "Noctorium", ThemeColours(0xFF0D0B12, 0xFF141019, 0xFF1D1826, 0xFFF3F1F8, 0xFFC9C2D6, 0xFFB47CFF)),
     NOCTORIUM_DAY("Day", "Noctorium", ThemeColours(0xFFFAF7FF, 0xFFFFFFFF, 0xFFECE6F6, 0xFF1A1425, 0xFF5B5470, 0xFF7C3AED, light = true)),
+    NOCTORIUM_OCEAN("Ocean", "Noctorium", ThemeColours(0xFF04101A, 0xFF061622, 0xFF0E2436, 0xFFEAF6FF, 0xFFA9C6DA, 0xFF3FB6F0)),
+    NOCTORIUM_FOREST("Forest", "Noctorium", ThemeColours(0xFF07110B, 0xFF0B1810, 0xFF14261A, 0xFFEEF7EF, 0xFFB0C8B5, 0xFF5FCB7E)),
+    NOCTORIUM_SUNSET("Sunset", "Noctorium", ThemeColours(0xFF160A12, 0xFF1F0E18, 0xFF2E1622, 0xFFFFF1E8, 0xFFDDB8B0, 0xFFFF8A4C)),
+    NOCTORIUM_AMBER("Amber", "Noctorium", ThemeColours(0xFF0A0700, 0xFF100B02, 0xFF1C1405, 0xFFFFC766, 0xFFC79A4B, 0xFFFFB000)),
+    NOCTORIUM_SAKURA("Sakura", "Noctorium", ThemeColours(0xFFFFF6F8, 0xFFFFFFFF, 0xFFFBE3EA, 0xFF3A1E28, 0xFF7E5765, 0xFFC2255C, light = true)),
+    NOCTORIUM_PAPER("Paper", "Noctorium", ThemeColours(0xFFF7F3EA, 0xFFFFFDF7, 0xFFE9E2D2, 0xFF2B2620, 0xFF6B6156, 0xFF8A4B2A, light = true)),
+    NOCTORIUM_CONTRAST("High contrast", "Noctorium", ThemeColours(0xFF000000, 0xFF0A0A0A, 0xFF1A1A1A, 0xFFFFFFFF, 0xFFE6E6E6, 0xFFFFE600)),
     /*
      * Pure black pages with red in everything laid on them, for an OLED screen: the page stays off and
      * only the panels, the cards and the accent light up. Three reds, so they are told apart by more than
@@ -76,6 +83,15 @@ enum class ThemePreset(
     GRUVBOX("Gruvbox", "Gruvbox", ThemeColours(0xFF282828, 0xFF1D2021, 0xFF3C3836, 0xFFEBDBB2, 0xFFA89984, 0xFFFE8019)),
     ROSE_PINE("Rosé Pine", "Rosé Pine", ThemeColours(0xFF191724, 0xFF1F1D2E, 0xFF26233A, 0xFFE0DEF4, 0xFF908CAA, 0xFFC4A7E7)),
     TOKYO_NIGHT("Tokyo Night", "Tokyo Night", ThemeColours(0xFF1A1B26, 0xFF16161E, 0xFF24283B, 0xFFC0CAF5, 0xFFA9B1D6, 0xFF7AA2F7)),
+    EVERFOREST_DARK("Everforest Dark", "Everforest", ThemeColours(0xFF2D353B, 0xFF232A2E, 0xFF3D484D, 0xFFD3C6AA, 0xFF9DA9A0, 0xFFA7C080)),
+    EVERFOREST_LIGHT("Everforest Light", "Everforest", ThemeColours(0xFFFDF6E3, 0xFFEFEBD4, 0xFFE6E2CC, 0xFF4D5960, 0xFF5F6C74, 0xFF5E7A13, light = true)),
+    KANAGAWA("Kanagawa", "Kanagawa", ThemeColours(0xFF1F1F28, 0xFF16161D, 0xFF2A2A37, 0xFFDCD7BA, 0xFFC8C093, 0xFF7E9CD8)),
+    MONOKAI("Monokai", "Monokai", ThemeColours(0xFF272822, 0xFF1E1F1C, 0xFF3E3D32, 0xFFF8F8F2, 0xFFB5B19F, 0xFFA6E22E)),
+    ONE_DARK("One Dark", "One Dark", ThemeColours(0xFF282C34, 0xFF21252B, 0xFF3A3F4B, 0xFFBCC3CF, 0xFF9199A8, 0xFF61AFEF)),
+    NIGHT_OWL("Night Owl", "Night Owl", ThemeColours(0xFF011627, 0xFF01111D, 0xFF1D3B53, 0xFFD6DEEB, 0xFF8FA9BF, 0xFF82AAFF)),
+    AYU_DARK("Ayu Dark", "Ayu", ThemeColours(0xFF0B0E14, 0xFF0F131A, 0xFF1C212B, 0xFFBFBDB6, 0xFF8A9199, 0xFFE6B450)),
+    AYU_LIGHT("Ayu Light", "Ayu", ThemeColours(0xFFF8F9FA, 0xFFFFFFFF, 0xFFEBEEF0, 0xFF50565B, 0xFF6E7378, 0xFFA85400, light = true)),
+    SYNTHWAVE("Synthwave", "Synthwave", ThemeColours(0xFF262335, 0xFF1E1B2B, 0xFF34294F, 0xFFF4EEFF, 0xFFB6A9D6, 0xFFFF7EDB)),
     SOLARIZED_DARK("Solarized Dark", "Solarized", ThemeColours(0xFF002B36, 0xFF073642, 0xFF0D3D49, 0xFFEEE8D5, 0xFF93A1A1, 0xFF268BD2)),
     SOLARIZED_LIGHT("Solarized Light", "Solarized", ThemeColours(0xFFFDF6E3, 0xFFEEE8D5, 0xFFE7E0C9, 0xFF073642, 0xFF586E75, 0xFF268BD2, light = true)),
     /*
@@ -106,6 +122,23 @@ enum class ThemePreset(
     SMOKE(
         "Smoke", "Glow", ThemeColours(0xFF0A0A0A, 0xFF0F0F0F, 0xFF141414, 0xFFF7F7F7, 0xFFA7A7A7, 0xFFFFFFFF),
         glow = ThemeGlow(0xFF8C8C8C, placement = GlowPlacement.TOP, strength = .1f),
+    ),
+    // The same light in other colours, each with an accent of its own colour rather than white.
+    AURORA(
+        "Aurora", "Glow", ThemeColours(0xFF080B0B, 0xFF0E1212, 0xFF151A1A, 0xFFF2F7F6, 0xFFA3ADAB, 0xFF5FE0B7),
+        glow = ThemeGlow(0xFF1E7A63, placement = GlowPlacement.TOP, strength = .2f),
+    ),
+    EMBER(
+        "Ember", "Glow", ThemeColours(0xFF0B0908, 0xFF120F0D, 0xFF1B1613, 0xFFF7F2EE, 0xFFADA39C, 0xFFFF9A52),
+        glow = ThemeGlow(0xFFB4480A, placement = GlowPlacement.ARTWORK, strength = .24f),
+    ),
+    LAGOON(
+        "Lagoon", "Glow", ThemeColours(0xFF070A0C, 0xFF0D1114, 0xFF141A1F, 0xFFF1F6F9, 0xFFA1ABB3, 0xFF57C7E8),
+        glow = ThemeGlow(0xFF17607A, placement = GlowPlacement.TOP, strength = .22f),
+    ),
+    NEBULA(
+        "Nebula", "Glow", ThemeColours(0xFF0A080D, 0xFF110E16, 0xFF19151F, 0xFFF5F1FA, 0xFFA9A1B5, 0xFFD29BFF),
+        glow = ThemeGlow(0xFF6A32A8, placement = GlowPlacement.ARTWORK, strength = .3f),
     ),
     /*
      * Two desktops everybody of a certain age can picture. 98 is the grey of its window face with white

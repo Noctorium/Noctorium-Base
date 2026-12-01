@@ -1688,12 +1688,83 @@ class AppState(
             theme = theme,
             accent = if (accent == AccentPreset.ARTWORK) accent else AccentPreset.THEME,
             backgroundDepth = BackgroundDepth.AMOLED,
+            dayAndNight = dayAndNight.picked(theme, minuteOfDay(), systemDark),
         )
+    }
+
+    /** Whether the system is dark, as the app sees it; null where it does not say. */
+    @Volatile private var systemDark: Boolean? = null
+
+    private fun minuteOfDay(): Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+
+    /** Told by each app as it starts and whenever the system changes. See [ThemeMode.SYSTEM]. */
+    fun setSystemDark(dark: Boolean?) {
+        systemDark = dark
+        turnTheme()
+    }
+
+    /** Puts on the theme that is due, if another is on. The accent is left: turning dark is not choosing a theme. */
+    private fun turnTheme() {
+        val now = mutableSettings.value.preferences
+        val due = now.dayAndNight.due(minuteOfDay(), systemDark) ?: return
+        if (due != now.theme) updatePreferences { copy(theme = due) }
+    }
+
+    fun updateDayAndNight(transform: DayAndNight.() -> DayAndNight) {
+        updatePreferences { copy(dayAndNight = dayAndNight.transform()) }
+        turnTheme()
+    }
+
+    /** Keeps the listener's own colours under [name], in place of any kept under it before. */
+    fun saveTheme(name: String, colours: ThemeColours = mutableSettings.value.preferences.customTheme) = updatePreferences {
+        val kept = SavedTheme(SavedTheme.cleanName(name), colours)
+        copy(savedThemes = (savedThemes.filterNot { it.name.equals(kept.name, ignoreCase = true) } + kept).takeLast(SavedTheme.MOST))
+    }
+    fun forgetTheme(name: String) = updatePreferences { copy(savedThemes = savedThemes.filterNot { it.name == name }) }
+    fun wearSavedTheme(theme: SavedTheme) = setCustomTheme(theme.colours)
+
+    /** The theme [code] holds, kept and put on; null, changing nothing, when it is not a theme's code. */
+    fun takeThemeCode(code: String): SavedTheme? = ThemeCode.read(code)?.also { saveTheme(it.name, it.colours); setCustomTheme(it.colours) }
+
+    /** Keeps [bytes] as the picture behind the pages. False, and nothing changed, when they are no picture. */
+    fun setPagePicture(bytes: ByteArray): Boolean {
+        val kept = ShadowPicture.keep(bytes, name = PageBackdrop.FILE) ?: return false
+        // The same name may hold another picture now, and whoever draws it keeps it by its name.
+        updatePreferences { copy(pageBackdrop = pageBackdrop.copy(picture = kept.toString(), stamp = System.currentTimeMillis())) }
+        return true
+    }
+    fun forgetPagePicture() {
+        ShadowPicture.forget(name = PageBackdrop.FILE)
+        updatePreferences { copy(pageBackdrop = pageBackdrop.copy(picture = "")) }
+    }
+    fun updatePageBackdrop(transform: PageBackdrop.() -> PageBackdrop) = updatePreferences { copy(pageBackdrop = pageBackdrop.transform().within()) }
+
+    fun setLikeIcon(icon: LikeIcon) = updatePreferences { copy(likeIcon = icon) }
+    fun setButtonShape(shape: ButtonShape) = updatePreferences { copy(buttonShape = shape) }
+    fun movePlayerButton(button: PlayerButton, by: Int) = updatePreferences { copy(playerButtonOrder = movedButton(playerButtonOrder, button, by)) }
+    fun resetPlayerButtonOrder() = updatePreferences { copy(playerButtonOrder = emptyList()) }
+
+    fun wearLook(look: WholeLook) = updatePreferences { wearing(look) }
+    fun undoLook() = updatePreferences { withoutLook() }
+    fun saveLook(name: String) = updatePreferences {
+        val kept = asLook(name)
+        copy(savedLooks = (savedLooks.filterNot { it.name.equals(kept.name, ignoreCase = true) } + kept).takeLast(WholeLook.MOST))
+    }
+    fun forgetLook(name: String) = updatePreferences { copy(savedLooks = savedLooks.filterNot { it.name == name }) }
+
+    /** The look a file's [text] holds, kept with the others; null, changing nothing, when it is not one. */
+    fun takeLookFile(text: String): WholeLook? = WholeLook.read(text)?.also { look ->
+        updatePreferences { copy(savedLooks = (savedLooks.filterNot { it.name.equals(look.name, ignoreCase = true) } + look).takeLast(WholeLook.MOST)) }
     }
 
     /** Writes the listener's own colours and switches to them. */
     fun setCustomTheme(colours: ThemeColours) = updatePreferences {
-        copy(theme = ThemePreset.CUSTOM, customTheme = colours, accent = if (accent == AccentPreset.ARTWORK) accent else AccentPreset.THEME)
+        copy(
+            theme = ThemePreset.CUSTOM,
+            customTheme = colours,
+            accent = if (accent == AccentPreset.ARTWORK) accent else AccentPreset.THEME,
+            dayAndNight = dayAndNight.picked(ThemePreset.CUSTOM, minuteOfDay(), systemDark),
+        )
     }
     fun setSurfaceStyle(style: SurfaceStyle) = updatePreferences { copy(surfaceStyle = style) }
 
@@ -1740,6 +1811,8 @@ class AppState(
 
     /** The queue table's columns, in this order; the title is kept whatever is asked. See [QueueColumn.normalised]. */
     fun setQueueColumns(columns: List<QueueColumn>) = updatePreferences { copy(queueColumns = QueueColumn.normalised(columns)) }
+    /** How the volume is shown and changed, one part of it at a time. */
+    fun updateVolumeLook(transform: VolumeLook.() -> VolumeLook) = updatePreferences { copy(volumeLook = volumeLook.transform()) }
     fun setStatusBar(shown: Boolean) = updatePreferences { copy(statusBar = shown) }
     fun setIconSet(icons: IconSet) = updatePreferences { copy(iconSet = icons) }
     fun setServiceBadgeStyle(style: ServiceBadgeStyle) = updatePreferences { copy(serviceBadgeStyle = style) }
@@ -7428,6 +7501,13 @@ class AppState(
     }
 
     init {
+        // The day and the night turn by themselves.
+        scope.launch {
+            while (true) {
+                turnTheme()
+                delay(30_000)
+            }
+        }
         // Last of all, so everything it reads is there: syncs Noctorium playlists now, and every few minutes after.
         playlistSync.configure(mutableSettings.value.preferences.playlistCloud)
     }

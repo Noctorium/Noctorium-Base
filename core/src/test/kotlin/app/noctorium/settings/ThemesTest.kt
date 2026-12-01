@@ -27,6 +27,18 @@ class ThemesTest {
     }
 
     @Test
+    fun `High contrast is as much as there is, and a theme's accent can be told from its page`() {
+        val most = ThemePreset.NOCTORIUM_CONTRAST.colours!!
+        listOf(most.background, most.panel, most.card).forEach { page ->
+            listOf(most.text, most.subtext, most.accent).forEach { assertTrue(contrastRatio(it, page) >= 7.0, "${it.toHexColour()} on ${page.toHexColour()}") }
+        }
+        // Newer themes than the rule keep it on the page; every one can be told from it.
+        offeredThemes.mapNotNull { preset -> preset.colours?.let { preset to it } }.forEach { (preset, c) ->
+            assertTrue(contrastRatio(c.accent, c.background) >= 3.0, "${preset.name}: accent on the page is ${contrastRatio(c.accent, c.background)}")
+        }
+    }
+
+    @Test
     fun `the crimson themes are pure black pages with a red accent`() {
         val crimson = ThemePreset.entries.filter { it.family == "Crimson" }
         assertEquals(3, crimson.size)
@@ -219,9 +231,11 @@ class ThemesTest {
     @Test
     fun `the Glow themes come after the palettes and before the Windows ones, each with its light`() {
         val glow = listOf(ThemePreset.AFTERGLOW, ThemePreset.CINDER, ThemePreset.VELVET, ThemePreset.SMOKE)
-        assertEquals(glow, ThemePreset.entries.filter { it.family == "Glow" })
+        val coloured = listOf(ThemePreset.AURORA, ThemePreset.EMBER, ThemePreset.LAGOON, ThemePreset.NEBULA)
+        assertEquals(glow + coloured, ThemePreset.entries.filter { it.family == "Glow" })
         assertEquals(ThemePreset.SOLARIZED_LIGHT.ordinal + 1, ThemePreset.AFTERGLOW.ordinal)
-        assertEquals(ThemePreset.SMOKE.ordinal + 1, ThemePreset.WINDOWS_98.ordinal)
+        assertEquals(ThemePreset.SMOKE.ordinal + 1, ThemePreset.AURORA.ordinal)
+        assertEquals(ThemePreset.NEBULA.ordinal + 1, ThemePreset.WINDOWS_98.ordinal)
         assertEquals(ThemePreset.CUSTOM, ThemePreset.entries.last())
         assertEquals(listOf("Afterglow", "Cinder", "Velvet", "Smoke"), glow.map { it.displayName })
 
@@ -305,7 +319,7 @@ class ThemesTest {
             }
 
             // What an older build finds when a newer one has saved a theme it has never heard of.
-            Files.writeString(file, """{"profileName":"Kept","theme":"AURORA","accent":"MINT","cardSize":"LARGE"}""")
+            Files.writeString(file, """{"profileName":"Kept","theme":"NOT_YET_MADE","accent":"MINT","cardSize":"LARGE"}""")
             val older = repository.load()
             assertEquals("Kept", older.profileName, "the rest of the file was thrown away")
             assertEquals(ThemePreset.NOCTORIUM_NIGHT, older.theme)

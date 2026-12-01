@@ -133,7 +133,7 @@ class LooksTest {
             listOf("Standard", "Rounded", "Outlined", "Sharp", "Filled", "Two-tone", "Line"),
             IconSet.entries.map { it.displayName },
         )
-        assertEquals(listOf(AudioAnalysisKind.SPECTRUM, AudioAnalysisKind.LEVELS, AudioAnalysisKind.NONE), VisualiserStyle.entries.map { it.wants })
+        assertEquals(List(5) { AudioAnalysisKind.SPECTRUM } + listOf(AudioAnalysisKind.LEVELS, AudioAnalysisKind.NONE), VisualiserStyle.entries.map { it.wants })
     }
 
     @Test
