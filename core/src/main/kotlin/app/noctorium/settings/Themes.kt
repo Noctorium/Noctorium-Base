@@ -61,10 +61,10 @@ enum class ThemePreset(
     NOCTORIUM_OCEAN("Ocean", "Noctorium", ThemeColours(0xFF04101A, 0xFF061622, 0xFF0E2436, 0xFFEAF6FF, 0xFFA9C6DA, 0xFF3FB6F0)),
     NOCTORIUM_FOREST("Forest", "Noctorium", ThemeColours(0xFF07110B, 0xFF0B1810, 0xFF14261A, 0xFFEEF7EF, 0xFFB0C8B5, 0xFF5FCB7E)),
     NOCTORIUM_SUNSET("Sunset", "Noctorium", ThemeColours(0xFF160A12, 0xFF1F0E18, 0xFF2E1622, 0xFFFFF1E8, 0xFFDDB8B0, 0xFFFF8A4C)),
-    NOCTORIUM_AMBER("Amber", "Noctorium", ThemeColours(0xFF0A0700, 0xFF100B02, 0xFF1C1405, 0xFFFFC766, 0xFFC79A4B, 0xFFFFB000)),
+    NOCTORIUM_AMBER("Amber", "Noctorium", ThemeColours(0xFF0A0700, 0xFF100B02, 0xFF1C1405, 0xFFFFE2B0, 0xFFC79A4B, 0xFFFF9F1A)),
     NOCTORIUM_SAKURA("Sakura", "Noctorium", ThemeColours(0xFFFFF6F8, 0xFFFFFFFF, 0xFFFBE3EA, 0xFF3A1E28, 0xFF7E5765, 0xFFC2255C, light = true)),
     NOCTORIUM_PAPER("Paper", "Noctorium", ThemeColours(0xFFF7F3EA, 0xFFFFFDF7, 0xFFE9E2D2, 0xFF2B2620, 0xFF6B6156, 0xFF8A4B2A, light = true)),
-    NOCTORIUM_CONTRAST("High contrast", "Noctorium", ThemeColours(0xFF000000, 0xFF0A0A0A, 0xFF1A1A1A, 0xFFFFFFFF, 0xFFE6E6E6, 0xFFFFE600)),
+    NOCTORIUM_CONTRAST("High contrast", "Noctorium", ThemeColours(0xFF000000, 0xFF0A0A0A, 0xFF1A1A1A, 0xFFFFFFFF, 0xFFE6E6E6, 0xFFFFC800)),
     /*
      * Pure black pages with red in everything laid on them, for an OLED screen: the page stays off and
      * only the panels, the cards and the accent light up. Three reds, so they are told apart by more than
@@ -83,13 +83,13 @@ enum class ThemePreset(
     GRUVBOX("Gruvbox", "Gruvbox", ThemeColours(0xFF282828, 0xFF1D2021, 0xFF3C3836, 0xFFEBDBB2, 0xFFA89984, 0xFFFE8019)),
     ROSE_PINE("Rosé Pine", "Rosé Pine", ThemeColours(0xFF191724, 0xFF1F1D2E, 0xFF26233A, 0xFFE0DEF4, 0xFF908CAA, 0xFFC4A7E7)),
     TOKYO_NIGHT("Tokyo Night", "Tokyo Night", ThemeColours(0xFF1A1B26, 0xFF16161E, 0xFF24283B, 0xFFC0CAF5, 0xFFA9B1D6, 0xFF7AA2F7)),
-    EVERFOREST_DARK("Everforest Dark", "Everforest", ThemeColours(0xFF2D353B, 0xFF232A2E, 0xFF3D484D, 0xFFD3C6AA, 0xFF9DA9A0, 0xFFA7C080)),
+    EVERFOREST_DARK("Everforest Dark", "Everforest", ThemeColours(0xFF2D353B, 0xFF232A2E, 0xFF3D484D, 0xFFD3C6AA, 0xFF9DA9A0, 0xFFE69875)),
     EVERFOREST_LIGHT("Everforest Light", "Everforest", ThemeColours(0xFFFDF6E3, 0xFFEFEBD4, 0xFFE6E2CC, 0xFF4D5960, 0xFF5F6C74, 0xFF5E7A13, light = true)),
     KANAGAWA("Kanagawa", "Kanagawa", ThemeColours(0xFF1F1F28, 0xFF16161D, 0xFF2A2A37, 0xFFDCD7BA, 0xFFC8C093, 0xFF7E9CD8)),
     MONOKAI("Monokai", "Monokai", ThemeColours(0xFF272822, 0xFF1E1F1C, 0xFF3E3D32, 0xFFF8F8F2, 0xFFB5B19F, 0xFFA6E22E)),
     ONE_DARK("One Dark", "One Dark", ThemeColours(0xFF282C34, 0xFF21252B, 0xFF3A3F4B, 0xFFBCC3CF, 0xFF9199A8, 0xFF61AFEF)),
     NIGHT_OWL("Night Owl", "Night Owl", ThemeColours(0xFF011627, 0xFF01111D, 0xFF1D3B53, 0xFFD6DEEB, 0xFF8FA9BF, 0xFF82AAFF)),
-    AYU_DARK("Ayu Dark", "Ayu", ThemeColours(0xFF0B0E14, 0xFF0F131A, 0xFF1C212B, 0xFFBFBDB6, 0xFF8A9199, 0xFFE6B450)),
+    AYU_DARK("Ayu Dark", "Ayu", ThemeColours(0xFF0B0E14, 0xFF0F131A, 0xFF1C212B, 0xFFE6E1CF, 0xFF8A9199, 0xFFE6B450)),
     AYU_LIGHT("Ayu Light", "Ayu", ThemeColours(0xFFF8F9FA, 0xFFFFFFFF, 0xFFEBEEF0, 0xFF50565B, 0xFF6E7378, 0xFFA85400, light = true)),
     SYNTHWAVE("Synthwave", "Synthwave", ThemeColours(0xFF262335, 0xFF1E1B2B, 0xFF34294F, 0xFFF4EEFF, 0xFFB6A9D6, 0xFFFF7EDB)),
     SOLARIZED_DARK("Solarized Dark", "Solarized", ThemeColours(0xFF002B36, 0xFF073642, 0xFF0D3D49, 0xFFEEE8D5, 0xFF93A1A1, 0xFF268BD2)),
