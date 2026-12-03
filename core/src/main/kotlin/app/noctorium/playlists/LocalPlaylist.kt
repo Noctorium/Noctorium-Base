@@ -37,6 +37,11 @@ data class LocalPlaylist(
     val synced: Boolean = false,
     /** When it was last changed, in milliseconds, for telling which of two copies is newer. 0 before this was kept. */
     val updatedAtMillis: Long = 0,
+    /**
+     * A smart playlist's rules: its songs are worked out from them whenever it is opened or played (see
+     * [SmartPlaylists]), and [tracks] is left empty. Null for every other playlist.
+     */
+    val smart: SmartRules? = null,
 ) {
     val trackCount: Int get() = tracks.size
 

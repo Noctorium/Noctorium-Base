@@ -171,4 +171,12 @@ class NoctoriumPlaylistSyncTest {
         assertEquals(200_000L, song.durationMs)
         assertTrue(file.toLocal().synced)
     }
+
+    @Test
+    fun `a smart playlist keeps its rules on the way to storage and back`() {
+        val rules = SmartRules(listOf(SmartRule(SmartRuleKind.LIKED)), limit = 25, order = SmartOrder.RANDOM)
+        val smart = LocalPlaylist.create("Liked mix", synced = true).copy(smart = rules)
+        val back = NoctoriumPlaylistFile.decode(NoctoriumPlaylistFile.encode(smart.toFile("Here")))!!.toLocal()
+        assertEquals(rules, back.smart)
+    }
 }

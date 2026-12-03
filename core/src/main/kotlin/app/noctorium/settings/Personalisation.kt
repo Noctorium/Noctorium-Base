@@ -28,13 +28,27 @@ data class EqualizerSettings(
     val customGains: List<Float> = Equalizer.FLAT,
     /** Decibels added before the bands, to make room for a boost or simply to turn everything down. */
     val preampDb: Float = 0f,
+    /**
+     * Voice down, for singing along: how much of what is the same in both channels -- most often the voice -- is
+     * taken out, out of a hundred. Apart from [enabled], which is the curve's. Works on most songs, not all.
+     */
+    val voiceDownPercent: Int = 0,
 ) {
+    /** Left's and right's share of themselves and of each other with [voiceDownPercent]: the centre taken down. */
+    val voiceDown: VoiceDown? get() = voiceDownPercent.coerceIn(0, 100).takeIf { it > 0 }?.let { VoiceDown(1f - it / 200f, -it / 200f) }
+
     /** The curve in force: the preset's, or the listener's own, always ten values within range. */
     val gains: List<Float> get() = Equalizer.normalise(preset.gains ?: customGains)
 
     /** Whether it changes the sound at all; a flat or switched-off equaliser should cost nothing. */
     val shapesSound: Boolean get() = enabled && (gains.any { it != 0f } || preampDb != 0f)
 }
+
+/**
+ * Each channel out is [own] of itself and [other] of the other channel in: the middle (what both share) scaled by
+ * own+other, the sides (what differs) kept whole. At a hundred percent the middle is gone.
+ */
+data class VoiceDown(val own: Float, val other: Float)
 
 object Equalizer {
     /** The centre of each band, an octave apart, as every ten-band equaliser has them. */

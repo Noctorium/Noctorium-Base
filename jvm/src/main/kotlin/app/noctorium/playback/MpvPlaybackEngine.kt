@@ -132,6 +132,9 @@ private const val CUT_SHORT_MARGIN_MS = 10_000L
 /** How far back a recovered track resumes, so nothing is lost across the join. */
 private const val RESUME_OVERLAP_MS = 1_500L
 
+/** How often a crossfade moves the volume: smooth to the ear, and twenty questions a second to mpv. */
+private const val RAMP_STEP_MS = 50L
+
 private const val NETWORK_TIMEOUT_SECONDS = 20
 
 /** How long mpv may wait with nothing left to play: curl, which fetches for it, has no limit of its own. */
@@ -208,6 +211,8 @@ class MpvPlaybackEngine(
      * playing, which is how the live tests hear a song without anybody else hearing it. Null is mpv's choice.
      */
     private val audioOutput: String? = null,
+    /** Where each song is kept once mpv has the whole of it; null keeps nothing, as in the tests. */
+    private val songCache: SongCache? = null,
 ) : PlaybackEngine {
     private val mutableState = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
@@ -325,7 +330,25 @@ class MpvPlaybackEngine(
      * A hook cannot run if the application is killed outright rather than asked to stop; nothing can help
      * there, short of the operating system tying the two together.
      */
-    private val shutdownHook = Thread({ runCatching { process?.destroyForcibly() } }, "noctorium-stop-mpv")
+    private val shutdownHook = Thread({
+        runCatching { process?.destroyForcibly() }
+        fading.forEach { runCatching { it.destroyForcibly() } }
+    }, "noctorium-stop-mpv")
+
+    /** How long one song fades into the next; 0 for none. See [setCrossfade]. */
+    @Volatile private var crossfadeMs = 0L
+
+    /** The players of songs fading out under the next one, each gone once its fade is over. */
+    private val fading = java.util.concurrent.CopyOnWriteArraySet<Process>()
+
+    /** The song that has just started coming up from silence, while it does. */
+    private var fadeIn: Job? = null
+
+    override val crossfades: Boolean get() = true
+
+    override suspend fun setCrossfade(ms: Long) {
+        crossfadeMs = ms.coerceAtLeast(0)
+    }
 
     init {
         runCatching { Runtime.getRuntime().addShutdownHook(shutdownHook) }
@@ -438,6 +461,7 @@ class MpvPlaybackEngine(
      */
     internal suspend fun mediaAddress(track: Track): String =
         downloadedFile(track)?.toString()
+            ?: songCache?.file(track)?.toString()
             // A station's address is its stream already; yt-dlp has nothing to add, and would only be slower.
             ?: if (track.provider == ProviderType.RADIO) track.sourceUrl else resolver.resolveAudio(track.sourceUrl)
 
@@ -472,6 +496,10 @@ class MpvPlaybackEngine(
     private suspend fun start(track: Track, startMs: Long): Unit = playMutex.withLock {
         // The same song brought back after a failure is the same stream; anything else is learnt afresh.
         val sameSong = mutableState.value.track?.queueKey == track.queueKey
+        // Another song chosen while one plays fades into it, with a crossfade set; a recovery never does.
+        val fadeMs = crossfadeMs.takeIf {
+            it > 0 && startMs == 0L && !sameSong && mutableState.value.status == PlaybackStatus.PLAYING && process?.isAlive == true
+        } ?: 0L
         if (!sameSong) {
             streamChannels = null
             streamParams = null
@@ -494,7 +522,7 @@ class MpvPlaybackEngine(
             )
             val supported = withContext(Dispatchers.IO) { optionsOf(mpv) }
             filterSupport = withContext(Dispatchers.IO) { mpvFilterSupport(mpv) }
-            launch(track, mpv, mediaAddress(track), supported, startMs)
+            launch(track, mpv, mediaAddress(track), supported, startMs, fadeMs)
             delay(400)
             // Addresses are remembered for hours now, and one the server has since stopped accepting --
             // a changed network, a VPN switched on -- is refused in the first third of a second. That is
@@ -522,6 +550,12 @@ class MpvPlaybackEngine(
             // chosen since -- while mpv was starting, with nothing yet to send it to -- would otherwise wait for
             // the next change to be heard. Nothing is sent when nothing changed.
             runCatching { applyFilters() }
+            if (fadeMs > 0) {
+                fadeIn = scope.launch {
+                    ramp(fadeMs) { part -> runCatching { sendCommand("set_property", JsonPrimitive("volume"), JsonPrimitive(wantedMpvVolume() * part)) } }
+                    runCatching { filtersMutex.withLock { sendMpvVolume(wantedMpvVolume()) } }
+                }
+            }
             mutableState.update { it.copy(status = PlaybackStatus.PLAYING) }
             PlaybackLog.event("playback_started", mapOf("track" to track.queueKey, "processId" to process?.pid()))
             startProgressTicker()
@@ -571,11 +605,13 @@ class MpvPlaybackEngine(
     }.getOrDefault(false)
 
     /** Stands down whatever was playing and starts mpv on [mediaUrl]. Whether it stays up is the caller's to see. */
-    private suspend fun launch(track: Track, mpv: Path, mediaUrl: String, supported: Set<String>, startMs: Long) {
-        stopProcess()
+    private suspend fun launch(track: Track, mpv: Path, mediaUrl: String, supported: Set<String>, startMs: Long, fadeMs: Long = 0) {
+        if (fadeMs > 0) fadeOutCurrent(fadeMs) else stopProcess()
         // A new process measures its own stream; the last one's length is not this one's.
         streamLengthMs = 0L
         lengthProbes = 0
+        // A stream is kept once it is whole; a file, downloaded or kept already, is not kept again.
+        keepDone = if (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://")) null else track.queueKey
         ipcEndpoint = createIpcEndpoint()
         PlaybackLog.event(
             "playback_starting",
@@ -619,7 +655,8 @@ class MpvPlaybackEngine(
                     log?.let { add("--log-file=$it") }
                     add("--input-ipc-server=${ipcEndpoint!!}")
                     audioOutput?.let { add("--ao=$it") }
-                    add("--volume=${"%.2f".format(Locale.ROOT, volume)}")
+                    // From silence when it fades in; the fade brings it up to the volume.
+                    add("--volume=${"%.2f".format(Locale.ROOT, if (fadeMs > 0) 0.0 else volume)}")
                     if (filters.isNotEmpty()) add("--af=$filters")
                     add("--mute=${if (mutableState.value.isMuted) "yes" else "no"}")
                     // Repeat-one, done by the player: it seeks back to the start out of its own
@@ -644,6 +681,7 @@ class MpvPlaybackEngine(
     override suspend fun resume() = suspendProcess(paused = false)
 
     private suspend fun suspendProcess(paused: Boolean) {
+        if (paused) stopFading()
         process?.takeIf { it.isAlive } ?: return
         sendCommand("set_property", JsonPrimitive("pause"), JsonPrimitive(paused))
         mutableState.update { it.copy(
@@ -866,6 +904,7 @@ class MpvPlaybackEngine(
     }
 
     override suspend fun stop() {
+        stopFading()
         stopProcess()
         mutableState.update { it.copy(status = PlaybackStatus.IDLE, track = null) }
     }
@@ -910,6 +949,52 @@ class MpvPlaybackEngine(
         complaintIn(java.nio.file.Files.readAllLines(log))
     }.getOrNull()
 
+    /**
+     * Lets the song playing go on in its own mpv while it fades out over [fadeMs], and stands everything else of
+     * it down as [stopProcess] does, so the next song has the engine to itself. Its mpv goes once it is silent.
+     */
+    private fun fadeOutCurrent(fadeMs: Long) {
+        val player = process
+        val endpoint = ipcEndpoint
+        val from = mpvVolume ?: wantedMpvVolume()
+        process = null
+        ipcEndpoint = null
+        stopProcess()
+        if (player == null || endpoint == null || !player.isAlive) return
+        fading += player
+        scope.launch(Dispatchers.IO) {
+            try {
+                MpvConnection(endpoint, isWindows).use { connection ->
+                    connection.open()
+                    ramp(fadeMs) { part -> connection.setProperty("volume", JsonPrimitive(from * (1 - part))) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // It went on its own, or would not answer: either way it goes now.
+            } finally {
+                player.destroyForcibly()
+                fading -= player
+                if (!isWindows) runCatching { java.nio.file.Files.deleteIfExists(Path.of(endpoint)) }
+            }
+        }
+    }
+
+    /** Silences at once every song still fading out: a pause or a stop is not to leave one playing. */
+    private fun stopFading() {
+        fading.forEach { runCatching { it.destroyForcibly() } }
+        fading.clear()
+    }
+
+    /** Calls [step] with 0 to 1 over [ms], a twentieth of a second apart. */
+    private suspend fun ramp(ms: Long, step: suspend (Double) -> Unit) {
+        val steps = (ms / RAMP_STEP_MS).coerceAtLeast(1)
+        for (i in 1..steps) {
+            step(i.toDouble() / steps)
+            delay(RAMP_STEP_MS)
+        }
+    }
+
     private fun stopProcess() {
         progressJob?.cancel()
         progressJob = null
@@ -917,6 +1002,8 @@ class MpvPlaybackEngine(
         controllable = false
         volumeHandOver?.cancel()
         volumeHandOver = null
+        fadeIn?.cancel()
+        fadeIn = null
         mpvVolume = null
         process?.takeIf { it.isAlive }?.let { player ->
             // Forcibly, and waited for. Asking politely and moving on leaves the audio playing for as
@@ -958,6 +1045,41 @@ class MpvPlaybackEngine(
         if (rebuilt) filtersMutex.withLock { liveStage = writtenStage }
         runCatching { applyFilters() }
     }
+
+    /** The song whose keeping is settled -- kept, not keepable, or played from a file -- so it is asked about once. */
+    @Volatile private var keepDone: String? = null
+
+    /**
+     * Once mpv holds the whole song, from its first byte to its last, it writes that to the cache as it came: mpv
+     * fetches the whole song by itself (see the song-caching notes), so keeping it costs no second download. A song
+     * whose start mpv already let go of -- longer than its cache -- is not kept.
+     */
+    private suspend fun keepWhenWhole(track: Track?) {
+        val cache = songCache ?: return
+        if (track == null || keepDone == track.queueKey || !cache.on) return
+        val state = propertyOrNull("demuxer-cache-state") as? JsonObject ?: return
+        if ((state["eof-cached"] as? JsonPrimitive)?.booleanOrNull != true) return
+        keepDone = track.queueKey
+        if ((state["bof-cached"] as? JsonPrimitive)?.booleanOrNull != true) return
+        val part = cache.partFor(track) ?: return
+        // Times, not "no": the "no" the manual offers writes nothing in mpv 0.42. A second past the end takes the last packet.
+        val end = (state["cache-end"] as? JsonPrimitive)?.doubleOrNull ?: return
+        val written = runCatching { sendCommand("dump-cache", JsonPrimitive(0), JsonPrimitive(end + 1), JsonPrimitive(part.toString())) }
+        val kept = written.isSuccess && withContext(Dispatchers.IO) { cache.keep(track, part) }
+        if (written.isFailure) runCatching { java.nio.file.Files.deleteIfExists(part) }
+        PlaybackLog.event("song_kept", mapOf("track" to track.queueKey, "kept" to kept, "detail" to written.exceptionOrNull()?.message))
+    }
+
+    override fun setSongCache(on: Boolean, maxBytes: Long) {
+        val cache = songCache ?: return
+        cache.on = on
+        cache.maxBytes = maxBytes
+        // Off keeps what is kept (Settings clears it); a smaller size makes room at once.
+        if (on) scope.launch(Dispatchers.IO) { cache.trim() }
+    }
+
+    override fun songCacheBytes(): Long = songCache?.bytes() ?: 0L
+    override fun clearSongCache() { songCache?.clear() }
 
     private fun startProgressTicker() {
         progressJob?.cancel()
@@ -1041,6 +1163,7 @@ class MpvPlaybackEngine(
                     if (learning || formatTicks % FORMAT_EVERY_TICKS == 0) {
                         refreshFormat(current.track?.queueKey)
                     }
+                    if (formatTicks % FORMAT_EVERY_TICKS == 0) keepWhenWhole(current.track)
                     // The network gone and everything already fetched played: mpv waits, and the clock with it.
                     val stalled = if (stalledSince > 0 || formatTicks % FORMAT_EVERY_TICKS == 0) {
                         (propertyOrNull("paused-for-cache") as? JsonPrimitive)?.booleanOrNull == true
@@ -1264,6 +1387,7 @@ class MpvPlaybackEngine(
     }
 
     override fun close() {
+        stopFading()
         stopProcess()
         // Removing the hook once it has nothing left to do; a hook cannot be removed during shutdown, so
         // the failure that throws there is expected and ignored.

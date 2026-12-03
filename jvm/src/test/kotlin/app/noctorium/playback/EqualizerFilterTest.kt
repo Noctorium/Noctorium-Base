@@ -25,6 +25,15 @@ class EqualizerFilterTest {
     }
 
     @Test
+    fun `voice down takes the middle out, apart from the curve`() {
+        assertEquals(
+            "@noctorium-voice:lavfi=[aformat=channel_layouts=stereo,pan=stereo|c0=0.500*c0-0.500*c1|c1=0.500*c1-0.500*c0]",
+            audioFilterChain(EqualizerSettings(voiceDownPercent = 100), boostPercent = 100),
+        )
+        assertTrue(audioFilterChain(EqualizerSettings(voiceDownPercent = 50), boostPercent = 100).contains("c0=0.750*c0-0.250*c1"))
+    }
+
+    @Test
     fun `the boost on its own is the booster's filter alone`() {
         assertEquals("@noctorium-boost:lavfi=[volume@boost=2.00000,alimiter=limit=0.95]", audioFilterChain(EqualizerSettings(), boostPercent = 200))
     }

@@ -33,6 +33,7 @@ enum class LyricsHighlight(val displayName: String, val description: String) {
     COLOUR("Colour", "The line in the accent or in bright writing, as it has always been."),
     PILL("Pill", "The line on a soft pill of the accent."),
     LARGER("Larger", "The line a size up from the rest."),
+    WORDS("Word by word", "Each word fills with the accent as it is sung, to sing along."),
 }
 
 /** The player's buttons in the listener's own order, forgiving one from a later version. */

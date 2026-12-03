@@ -13,16 +13,9 @@ internal object LyricsParser {
         val timed = syncedLyrics.orEmpty().lineSequence().flatMap { rawLine ->
             val stamps = timestamp.findAll(rawLine).toList()
             val text = rawLine.replace(timestamp, "").replace(enhancedTimestamp, "").trim()
+            val words = wordStarts(rawLine.replace(timestamp, ""), text)
             if (text.isBlank()) emptySequence() else stamps.asSequence().map { match ->
-                val minutes = match.groupValues[1].toLongOrNull() ?: 0
-                val seconds = match.groupValues[2].toLongOrNull() ?: 0
-                val fraction = match.groupValues[3]
-                val milliseconds = when (fraction.length) {
-                    1 -> fraction.toLongOrNull()?.times(100) ?: 0
-                    2 -> fraction.toLongOrNull()?.times(10) ?: 0
-                    else -> fraction.take(3).padEnd(3, '0').toLongOrNull() ?: 0
-                }
-                LyricLine(text, (minutes * 60 + seconds) * 1_000 + milliseconds)
+                LyricLine(text, millis(match.groupValues[1], match.groupValues[2], match.groupValues[3]), words)
             }
         }.sortedBy { it.startTimeMs }.toList()
 
@@ -32,6 +25,42 @@ internal object LyricsParser {
             .filter(String::isNotBlank)
             .map(::LyricLine)
             .toList() to false
+    }
+
+    private fun millis(minutes: String, seconds: String, fraction: String): Long {
+        val ms = when (fraction.length) {
+            1 -> fraction.toLongOrNull()?.times(100) ?: 0
+            2 -> fraction.toLongOrNull()?.times(10) ?: 0
+            else -> fraction.take(3).padEnd(3, '0').toLongOrNull() ?: 0
+        }
+        return ((minutes.toLongOrNull() ?: 0) * 60 + (seconds.toLongOrNull() ?: 0)) * 1_000 + ms
+    }
+
+    private val wordStamp = Regex("""<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>""")
+
+    /**
+     * When each word of [text] starts, from the `<mm:ss.xx>` stamps of an enhanced LRC [line] (without its line
+     * stamps): a word takes the stamp of the piece it starts in. Empty when the line has no such stamps, or a word
+     * comes before the first.
+     */
+    private fun wordStarts(line: String, text: String): List<Long> {
+        val stamps = wordStamp.findAll(line).toList()
+        if (stamps.isEmpty()) return emptyList()
+        // The time of each letter of the line, with the stamps taken out.
+        val times = ArrayList<Long?>()
+        val letters = StringBuilder()
+        var now: Long? = null
+        var at = 0
+        for (stamp in stamps + listOf(null)) {
+            val end = stamp?.range?.first ?: line.length
+            for (c in line.substring(at, end)) { letters.append(c); times.add(now) }
+            if (stamp != null) {
+                now = millis(stamp.groupValues[1], stamp.groupValues[2], stamp.groupValues[3])
+                at = stamp.range.last + 1
+            }
+        }
+        val lead = letters.indexOf(text).takeIf { it >= 0 } ?: return emptyList()
+        return Regex("""\S+""").findAll(text).toList().map { times[lead + it.range.first] ?: return emptyList() }.toList()
     }
 
     fun fromTtml(ttml: String): List<LyricLine> {

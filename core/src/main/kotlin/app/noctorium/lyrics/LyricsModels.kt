@@ -30,6 +30,8 @@ enum class LyricsProviderStatus {
 data class LyricLine(
     val text: String,
     val startTimeMs: Long? = null,
+    /** When each of [text]'s words is sung, from lyrics timed word by word; empty when only the line is timed. */
+    val wordStartsMs: List<Long> = emptyList(),
 )
 
 data class LyricsResult(

@@ -38,6 +38,7 @@ import app.noctorium.domain.namesMatch
 import app.noctorium.domain.ARTIST_NAMED
 import app.noctorium.playback.MusicBackend
 import app.noctorium.playback.QueueManager
+import app.noctorium.playback.Crossfade
 import app.noctorium.playback.RepeatMode
 import app.noctorium.playback.PlaybackLog
 import app.noctorium.playback.SessionProbe
@@ -59,6 +60,10 @@ import app.noctorium.playback.VolumeBoost
 import app.noctorium.playlists.LocalPlaylist
 import app.noctorium.playlists.LocalPlaylistRepository
 import app.noctorium.playlists.PlaylistShareLink
+import app.noctorium.playlists.SmartPlaylists
+import app.noctorium.playlists.SmartRules
+import app.noctorium.radio.Mood
+import app.noctorium.radio.RadioMix
 import app.noctorium.playlists.RecentTracksRepository
 import app.noctorium.playlists.PinnedTracksRepository
 import app.noctorium.playlists.isPinned
@@ -527,6 +532,12 @@ internal fun mergeLikes(
     return others + mine
 }
 
+
+/**
+ * The radio playing: its [name] ("Chill radio"), null when the queue is not one; [starting] while its songs are
+ * looked for; and [problem] when none came back.
+ */
+data class RadioState(val name: String? = null, val starting: Boolean = false, val problem: String? = null)
 
 data class AppUiState(
     val destination: Destination = Destination.HOME,
@@ -1238,6 +1249,7 @@ class AppState(
         observeVolumeBoost()
         observeVisualiser()
         observeSpeed()
+        observeCrossfade()
         observeSleepFade()
         observeUpcoming()
         observeSuggestions()
@@ -1800,6 +1812,9 @@ class AppState(
         if (index in start.indices) start[index] = gainDb.coerceIn(-Equalizer.MAX_GAIN_DB, Equalizer.MAX_GAIN_DB)
         copy(preset = EqualizerPreset.CUSTOM, customGains = start, enabled = true)
     }
+
+    /** Voice down for singing along, out of a hundred; nought is off. */
+    fun setVoiceDown(percent: Int) = updateEqualizer { copy(voiceDownPercent = percent.coerceIn(0, 100)) }
     fun setCardSize(size: CardSize) = updatePreferences { copy(cardSize = size) }
     fun setBadgePolicy(policy: BadgePolicy) = updatePreferences { copy(badgePolicy = policy) }
     fun setHoverControls(controls: HoverControls) = updatePreferences { copy(hoverControls = controls) }
@@ -4189,8 +4204,34 @@ class AppState(
         libraryNotice("Deleted \"${removed.title}\".")
     }
 
+    /** A smart playlist: its songs worked out from [rules] whenever it is opened or played. See [SmartPlaylists]. */
+    fun createSmartPlaylist(title: String, rules: SmartRules, noctorium: Boolean = false): LocalPlaylist? {
+        val cleanTitle = title.trim().take(120)
+        if (cleanTitle.isBlank()) {
+            libraryNotice("Give the playlist a name first.")
+            return null
+        }
+        val created = LocalPlaylist.create(cleanTitle, synced = noctorium).copy(smart = rules)
+        persistPlaylists(mutableLibrary.value.localPlaylists + created)
+        libraryNotice("Created the smart playlist \"$cleanTitle\".")
+        return created
+    }
+
+    /** New rules for a smart playlist; if it is the one open, its songs follow them at once (see [persistPlaylists]). */
+    fun setSmartRules(id: String, rules: SmartRules) = editPlaylist(id) { it.copy(smart = rules) }
+
+    /** The songs a smart playlist's rules choose now; a playlist's own songs for any other. */
+    fun playlistTracks(playlist: LocalPlaylist): List<Track> {
+        val rules = playlist.smart ?: return playlist.tracks
+        return smartTracks(rules, mutableLibrary.value.localPlaylists)
+    }
+
+    private fun smartTracks(rules: SmartRules, playlists: List<LocalPlaylist>) =
+        SmartPlaylists.tracks(rules, history.value, playlists, mutableLikes.value::isLiked)
+
     fun addTrackToPlaylist(playlistId: String, track: Track) {
         val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.id == playlistId } ?: return
+        if (playlist.smart != null) return libraryNotice("\"${playlist.title}\" is a smart playlist: its songs come from its rules.")
         if (playlist.tracks.any { it.queueKey == track.queueKey }) {
             return libraryNotice("${track.title} is already in \"${playlist.title}\".")
         }
@@ -4216,14 +4257,18 @@ class AppState(
     }
 
     fun openLocalPlaylist(playlist: LocalPlaylist) {
-        mutableLibrary.update { it.copy(openLocalPlaylist = playlist, openPlaylist = null) }
+        // A smart playlist opens with the songs its rules choose now, the latest rules as they are kept.
+        val shown = mutableLibrary.value.localPlaylists.firstOrNull { it.id == playlist.id && it.smart != null }
+            ?.let { it.copy(tracks = playlistTracks(it)) } ?: playlist
+        mutableLibrary.update { it.copy(openLocalPlaylist = shown, openPlaylist = null) }
     }
 
     fun closeLocalPlaylist() = mutableLibrary.update { it.copy(openLocalPlaylist = null) }
 
     fun playLocalPlaylist(playlist: LocalPlaylist, startAt: Track? = null) {
-        if (playlist.tracks.isEmpty()) return
-        play(startAt ?: playlist.tracks.first(), PlaybackOrigin.PLAYLIST, playlist.tracks)
+        val tracks = if (playlist.smart != null && playlist.tracks.isEmpty()) playlistTracks(playlist) else playlist.tracks
+        if (tracks.isEmpty()) return
+        play(startAt ?: tracks.first(), PlaybackOrigin.PLAYLIST, tracks)
     }
 
     // --- Sharing ---
@@ -4340,7 +4385,11 @@ class AppState(
             state.copy(
                 localPlaylists = playlists,
                 openLocalPlaylist = state.openLocalPlaylist?.let { open ->
-                    playlists.firstOrNull { it.id == open.id }
+                    // A smart one open keeps the songs it chose, or chooses again under rules changed.
+                    playlists.firstOrNull { it.id == open.id }?.let { kept ->
+                        val rules = kept.smart ?: return@let kept
+                        kept.copy(tracks = if (rules == open.smart) open.tracks else smartTracks(rules, playlists))
+                    }
                 },
             )
         }
@@ -5519,6 +5568,72 @@ class AppState(
         }
     }
 
+    // --- Radio: from a song, an artist or a mood, with some of the listener's own songs mixed in ---
+
+    /** Songs thumbed down in the radio playing: skipped, and kept out of it until another radio starts. */
+    private val radioOut: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val mutableRadio = MutableStateFlow(RadioState())
+
+    /** The radio playing or starting, for a player to name and to show its thumbs down ([notForThisRadio]) beside. */
+    val radio: StateFlow<RadioState> = mutableRadio.asStateFlow()
+
+    /** A radio from [track]: it, then what its service (or YouTube Music) suggests after it. */
+    fun startRadio(track: Track) = startRadioWith("${track.title} radio", track) {
+        suggestionsAfter(track, mutableSettings.value.preferences.autoplayFrom).first
+    }
+
+    /** A radio from an artist, by name: YouTube Music's radio from their best-known song. */
+    fun startArtistRadio(name: String) = startRadioWith("$name radio", null) {
+        youTubeSongSearch(name, 1).firstOrNull()?.let { listOf(it) + youTubeRadio(it.id) }.orEmpty()
+    }
+
+    /** A radio for a [Mood]: YouTube Music's radio from one of the songs its search finds for it. */
+    fun startMoodRadio(mood: Mood) = startRadioWith("${mood.label} radio", null) {
+        youTubeSongSearch(mood.search, 5).randomOrNull()?.let { listOf(it) + youTubeRadio(it.id) }.orEmpty()
+    }
+
+    private fun startRadioWith(name: String, seed: Track?, songs: suspend () -> List<Track>) {
+        mutableRadio.value = RadioState(name, starting = true)
+        scope.launch {
+            radioOut.clear()
+            val found = try {
+                songs()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                emptyList()
+            }
+            val mixed = RadioMix.mix(found.filterNot { it.queueKey == seed?.queueKey }, familiarSongs(), mutableSettings.value.preferences.radioFamiliarPercent)
+            val list = listOfNotNull(seed) + mixed
+            if (list.isEmpty()) {
+                mutableRadio.value = RadioState(problem = "Nothing came back for $name. Is the internet there?")
+                return@launch
+            }
+            play(list.first(), PlaybackOrigin.QUEUE, list)
+            mutableRadio.value = RadioState(name)
+        }
+    }
+
+    /** The listener's own songs, for a radio's familiar share: liked first, then the most played, then the rest kept. */
+    private fun familiarSongs(): List<Track> {
+        val likes = mutableLikes.value
+        val heard = history.value.groupBy { it.track.queueKey }.values.sortedByDescending { it.size }.map { it.first().track }
+        val kept = mutableLibrary.value.localPlaylists.filter { it.smart == null }.flatMap { it.tracks }
+        return (heard + kept).distinctBy(Track::queueKey).sortedByDescending { likes.isLiked(it) }
+    }
+
+    /** Thumbs down in a radio: [track] is skipped if it is playing, taken out of what is to come, and kept out of it. */
+    fun notForThisRadio(track: Track) {
+        radioOut += track.queueKey
+        val state = queue.state.value
+        state.tracks.withIndex().filter { (at, it) -> at > state.currentIndex && it.queueKey == track.queueKey }
+            .map { it.index }.sortedDescending().forEach(queue::removeAt)
+        if (state.current?.queueKey == track.queueKey) next()
+    }
+
+    /** How much of a radio is the listener's own songs, out of a hundred: 0, the default, is all new. */
+    fun setRadioFamiliar(percent: Int) = updatePreferences { copy(radioFamiliarPercent = percent.coerceIn(0, 100)) }
+
     fun setHomePlay(choice: HomePlay) = updatePreferences { copy(homePlay = choice) }
 
     /** How Home is laid out: see [HomeLayout]. */
@@ -5534,6 +5649,8 @@ class AppState(
     ) {
         // Chosen in a room, a song is the room's next, and its next is now for whoever has the controls.
         if (inRoom()) return addToRoom(track, now = true)
+        // Anything else chosen ends a radio; a radio names itself again once its songs are playing.
+        if (mutableRadio.value.name != null) mutableRadio.value = RadioState()
         val index = sourceQueue.indexOfFirst { it.queueKey == track.queueKey }.coerceAtLeast(0)
         val station = track.provider == ProviderType.RADIO
         queue.playQueue(
@@ -5780,6 +5897,56 @@ class AppState(
     /** Lower-quality audio to use less data, where the platform can choose. */
     fun setDataSaver(saver: DataSaver) = updatePreferences { copy(phone = phone.copy(dataSaver = saver)) }
 
+    /** How many seconds one song fades into the next; 0 for none. See [Crossfade]. */
+    fun setCrossfade(seconds: Int) = updatePreferences { copy(crossfadeSeconds = seconds.coerceIn(0, Crossfade.MAX_SECONDS)) }
+
+    /**
+     * Tells the player how long a crossfade is, and starts the next song that long before this one ends, for
+     * a player that can overlap them. What the end of a song does otherwise -- the listen counted, the queue
+     * moved on -- is done here instead, a few seconds early. Not in a room, whose songs change together, and
+     * not while a sleep timer or stop-after-this-song is waiting for the song to end.
+     */
+    fun setSongCache(on: Boolean) = updatePreferences { copy(songCache = on) }
+    fun setSongCacheSize(megabytes: Long) = updatePreferences { copy(songCacheMb = megabytes.coerceIn(64L, 65_536L)) }
+
+    /** How much the kept songs take now, read from the disk: call off the main thread. */
+    fun songCacheBytes(): Long = runCatching { player.songCacheBytes() }.getOrDefault(0L)
+
+    fun clearSongCache() {
+        runCatching { player.clearSongCache() }
+    }
+
+    private fun observeCrossfade() {
+        scope.launch {
+            mutableSettings.map { it.preferences.songCache to it.preferences.songCacheMb }.distinctUntilChanged()
+                .collect { (on, mb) -> runCatching { player.setSongCache(on, mb * app.noctorium.playback.SongCache.MB) } }
+        }
+        scope.launch {
+            combine(mutableSettings.map { it.preferences.crossfadeSeconds }, together.map { it.inRoom }) { seconds, room -> if (room) 0 else seconds }
+                .distinctUntilChanged().collect { seconds -> runCatching { player.setCrossfade(seconds * 1_000L) } }
+        }
+        scope.launch {
+            var startedEarlyFor: String? = null
+            playback.collect { now ->
+                val key = now.track?.queueKey ?: return@collect
+                if (key == startedEarlyFor || !player.crossfades || inRoom() || drivingAnotherDevice()) return@collect
+                val queued = queue.state.value
+                val go = Crossfade.startNextNow(
+                    now,
+                    seconds = mutableSettings.value.preferences.crossfadeSeconds,
+                    hasNext = queued.upcoming != null,
+                    inAlbum = queued.context?.originType == PlaybackOrigin.ALBUM,
+                    repeatOne = queued.repeatMode == RepeatMode.ONE,
+                ) && sleeper.state.value != SleepTimerState.EndOfTrack && !mutableStopAfterCurrent.value
+                if (!go) return@collect
+                startedEarlyFor = key
+                now.track?.let { recordListen(it, now.durationMs, now.durationMs) }
+                fromTheTop = key
+                queue.next(respectRepeatOne = true)?.let { playEnriched(it) }
+            }
+        }
+    }
+
     private fun observeSpeed() {
         scope.launch {
             // In a room everyone hears the song as fast as everyone else does.
@@ -5913,7 +6080,7 @@ class AppState(
     /** Autoplay's songs without the seed, and without what was played lately when that is asked. */
     private fun suggestible(songs: List<Track>, seed: Track, avoidRecent: Boolean): List<Track> {
         val recent = if (avoidRecent) rawRecent.mapTo(HashSet(), Track::queueKey) else emptySet()
-        return songs.filterNot { it.queueKey == seed.queueKey || it.queueKey in recent }
+        return songs.filterNot { it.queueKey == seed.queueKey || it.queueKey in recent || it.queueKey in radioOut }
             .distinctBy(Track::queueKey)
             .take(AUTOPLAY_BATCH)
     }
@@ -6876,6 +7043,22 @@ class AppState(
         val tz = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds / 60
         return accountClient.fullStats(token, range, tz)
     }
+
+    /**
+     * The year in review from the account's stats: the last twelve months, or the last month when the year has too few
+     * plays. Null when signed out, out of reach, or with too few plays either way -- [yearInReviewProblem] says which.
+     */
+    suspend fun yearInReview(): app.noctorium.account.YearInReview? {
+        if (withContext(Dispatchers.IO) { storedNoctoriumToken() } == null) return null
+        val year = accountStats(app.noctorium.account.StatsRange.YEAR) ?: return null
+        return app.noctorium.account.YearInReview.from(year, "Your year")
+            ?: accountStats(app.noctorium.account.StatsRange.MONTH)?.let { app.noctorium.account.YearInReview.from(it, "Your month") }
+    }
+
+    /** Why there is no year in review to show. */
+    suspend fun yearInReviewProblem(): String =
+        if (withContext(Dispatchers.IO) { storedNoctoriumToken() } == null) "Sign in to your Noctorium account to see your year: it is made from your stats."
+        else "Not enough plays yet, or your stats could not be reached. Play some more and look again."
 
     fun refreshListeningStats() {
         scope.launch {

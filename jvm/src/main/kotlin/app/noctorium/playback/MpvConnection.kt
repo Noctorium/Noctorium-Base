@@ -58,6 +58,10 @@ internal class MpvConnection(private val endpoint: String, private val windows: 
         return answer["data"]?.takeUnless { it is JsonNull }
     }
 
+    /** Sets a property; false when mpv said it could not. Throws if mpv has gone. */
+    fun setProperty(name: String, value: JsonElement): Boolean =
+        request(JsonPrimitive("set_property"), JsonPrimitive(name), value) != null
+
     /** Sends a command and reads its answer: null when mpv said it could not, an exception when mpv is gone. */
     private fun request(vararg command: JsonElement): JsonObject? {
         val id = ++nextId

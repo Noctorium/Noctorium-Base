@@ -149,6 +149,13 @@ class RoutingPlaybackEngine(
     }
     override suspend fun setSpeed(speed: Float) = local.setSpeed(speed)
 
+    // Only between two songs both played here: Spotify's own app does its own crossfading, or none.
+    override val crossfades: Boolean get() = active === local && local.crossfades
+    override suspend fun setCrossfade(ms: Long) = local.setCrossfade(ms)
+    override fun setSongCache(on: Boolean, maxBytes: Long) = local.setSongCache(on, maxBytes)
+    override fun songCacheBytes(): Long = local.songCacheBytes()
+    override fun clearSongCache() = local.clearSongCache()
+
     override fun close() {
         mirror?.cancel()
         runCatching { local.close() }

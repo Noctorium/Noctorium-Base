@@ -34,6 +34,8 @@ data class NoctoriumPlaylistFile(
     /** Read a song at a time, so one from a service a later version added costs that song and not the playlist. */
     @Serializable(with = ForgivingTrackList::class)
     val tracks: List<Track> = emptyList(),
+    /** A smart playlist's rules, its tracks then empty. A Noctorium from before 0.51 ignores it and sees an empty playlist. */
+    val smart: SmartRules? = null,
 ) {
     val fileName: String get() = fileNameFor(id)
 
@@ -169,6 +171,7 @@ fun LocalPlaylist.toFile(device: String) = NoctoriumPlaylistFile(
     updatedAtMillis = updatedAtMillisOrSeconds(),
     device = device,
     tracks = tracks,
+    smart = smart,
 )
 
 /** A playlist read from the listener's storage, as one of this device's. */
@@ -180,6 +183,7 @@ fun NoctoriumPlaylistFile.toLocal() = LocalPlaylist(
     updatedAtEpochSeconds = updatedAtMillis / 1000,
     synced = true,
     updatedAtMillis = updatedAtMillis,
+    smart = smart,
 )
 
 /** Reads every Noctorium playlist in [cloud], merges them with this device's, and writes back what changed. */

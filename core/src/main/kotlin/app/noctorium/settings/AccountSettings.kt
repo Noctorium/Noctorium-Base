@@ -624,6 +624,13 @@ data class NoctoriumPreferences(
      * [app.noctorium.playback.EngineChoice].
      */
     val noctoriumEngine: Boolean = false,
+    /**
+     * Each song kept on the device once it has played whole, so playing it again starts at once and works with no
+     * network. On by default, as asked for; [songCacheMb] is the most it takes before the songs played longest
+     * ago make room. See [app.noctorium.playback.SongCache].
+     */
+    val songCache: Boolean = true,
+    val songCacheMb: Long = app.noctorium.playback.SongCache.DEFAULT_MB,
     val startPage: StartPage = StartPage.HOME,
     val settingsButton: SettingsButton = SettingsButton.HOME,
     /**
@@ -748,6 +755,12 @@ data class NoctoriumPreferences(
     /** How fast to play, 1 being as recorded; between [app.noctorium.playback.MIN_SPEED] and MAX_SPEED. */
     val playbackSpeed: Float = 1f,
     /**
+     * How many seconds one song fades into the next, 0 for none (the default), up to [Crossfade.MAX_SECONDS].
+     * Only where the player can overlap two songs ([app.noctorium.playback.PlaybackEngine.crossfades]), and never
+     * inside an album, where the gaps between tracks are part of the record.
+     */
+    val crossfadeSeconds: Int = 0,
+    /**
      * The volume booster's level, as a percentage of the amplitude: 100 is off, 1000 the most there is. See
      * [app.noctorium.playback.VolumeBoost]. Kept, so a restart comes back as loud as it was left -- which is
      * why the booster says so on the volume button whenever it is on.
@@ -780,6 +793,8 @@ data class NoctoriumPreferences(
     val autoplayFrom: AutoplaySource = AutoplaySource.SAME_SERVICE,
     /** Autoplay leaves out songs played lately, so the same few do not come round again. */
     val autoplayAvoidRecent: Boolean = true,
+    /** How much of a radio started from a song, an artist or a mood is the listener's own songs, out of a hundred. 0, all new, is the default. */
+    val radioFamiliarPercent: Int = 0,
     /** The queue is kept when Noctorium closes, and picked up where it was left. */
     val keepQueue: Boolean = true,
     /**
@@ -1101,6 +1116,9 @@ data class DesktopPreferences(
     val closeToTray: Boolean = false,
     /** The one-time note from the tray that Noctorium is still running, so it is said once and not nagged. */
     val trayHintShown: Boolean = false,
+    /** Where the mini player was last left on the screen, its top-left corner; null until it has been moved. */
+    val miniPlayerX: Int? = null,
+    val miniPlayerY: Int? = null,
     /** How the now playing screen is laid out and dressed. */
     val nowPlaying: NowPlayingPreferences = NowPlayingPreferences(),
     /** Buttons left off the player bar. */

@@ -140,10 +140,19 @@ internal fun audioFilterChain(
     meter: String? = null,
     stage: BoostStage = BoostStage.of(boostPercent, 1f),
 ): String = listOfNotNull(
+    voiceFilter(equalizer),
     equalizerFilter(equalizer),
     boostFilter(equalizer, boostPercent, support, stage),
     meter,
 ).joinToString(",")
+
+/** Voice down's filter: each channel less of what both share, or null when it is off. Mono is made stereo first. */
+internal fun voiceFilter(equalizer: EqualizerSettings): String? {
+    val voice = equalizer.voiceDown ?: return null
+    val own = String.format(Locale.ROOT, "%.3f", voice.own)
+    val other = String.format(Locale.ROOT, "%.3f", -voice.other)
+    return "@noctorium-voice:lavfi=[aformat=channel_layouts=stereo,pan=stereo|c0=$own*c0-$other*c1|c1=$own*c1-$other*c0]"
+}
 
 /** The equaliser's own filter, or null when it shapes nothing. */
 internal fun equalizerFilter(equalizer: EqualizerSettings): String? {

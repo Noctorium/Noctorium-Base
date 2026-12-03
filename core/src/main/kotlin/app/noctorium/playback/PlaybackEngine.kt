@@ -94,6 +94,24 @@ interface PlaybackEngine : AutoCloseable {
     suspend fun setSpeed(speed: Float) {}
 
     /**
+     * Whether this engine can overlap two songs: the one playing fading out under the next fading in, when
+     * [play] is called while a song still plays. The application starts the next song [setCrossfade] early only
+     * for an engine that can; any other goes on playing each song to its end.
+     */
+    val crossfades: Boolean get() = false
+
+    /** How long a crossfade lasts, 0 for none: from now on, for every change of song while one plays. */
+    suspend fun setCrossfade(ms: Long) {}
+
+    /** Keeping each song on the disk as it plays, to play it again at once and offline: on or off, and the room it has. */
+    fun setSongCache(on: Boolean, maxBytes: Long) {}
+
+    /** How much the kept songs take now; 0 for an engine that keeps none. */
+    fun songCacheBytes(): Long = 0
+
+    fun clearSongCache() {}
+
+    /**
      * The booster's level, from [VolumeBoost.OFF_PERCENT] (off) to [VolumeBoost.MAX_PERCENT], applied at once
      * -- without a gap where the engine can -- and to every track after. Always behind a limiter, so a high
      * level is loud and not broken. Told at start and on every change, like the equaliser.
