@@ -137,6 +137,21 @@ class DownloadManager(
         running[track.queueKey] = job
     }
 
+    /** Where a sound fetched some other way should be saved to be kept as [track]'s download, without its extension. */
+    fun stemFor(track: Track): Path? = store.stemFor(track)
+
+    /**
+     * Keeps [file], fetched some other way than [download] (a TikTok sound), as [track]'s download, so it plays from
+     * the disk like any other. False when there is no downloads folder or the file is gone.
+     */
+    suspend fun keep(track: Track, file: Path): Boolean {
+        val recorded = withContext(Dispatchers.IO) { store.record(track, file) } ?: return false
+        mutableState.update { state ->
+            state.copy(entries = (state.entries.filterNot { it.queueKey == recorded.queueKey } + recorded).sortedByDescending { it.downloadedAtEpochSeconds })
+        }
+        return true
+    }
+
     /** Stops a download in progress, or clears one that failed. */
     fun cancel(queueKey: String) {
         running.remove(queueKey)?.cancel()

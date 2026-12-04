@@ -170,4 +170,7 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
         wants == AudioAnalysisKind.SPECTRUM && available == AudioAnalysisKind.LEVELS -> LEVEL_METER
         else -> this
     }
+
+    /** The look the player's visualiser button opens: this one, or Bars where the visualiser is off in Settings. */
+    fun orBars(): VisualiserStyle = if (this == OFF) BARS else this
 }

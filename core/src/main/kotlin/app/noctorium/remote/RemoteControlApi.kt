@@ -470,7 +470,8 @@ class RemoteControlApi(
     private fun kindOf(text: String?): SearchKind = when (text?.lowercase()) {
         null, "", "music" -> SearchKind.MUSIC
         "radio" -> SearchKind.RADIO
-        else -> throw BadRequest("kind is music or radio.")
+        "lyrics" -> SearchKind.LYRICS
+        else -> throw BadRequest("kind is music, radio or lyrics.")
     }
 
     private fun waitFor(done: () -> Boolean) {

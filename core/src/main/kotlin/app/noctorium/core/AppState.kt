@@ -287,6 +287,8 @@ enum class SearchKind(val displayName: String) {
     ARTISTS("Artists"),
     /** Playlists by name, from every service searched, each opening as a playlist does. */
     PLAYLISTS("Playlists"),
+    /** Songs from a line of their words, as YouTube Music's own search finds them: see [AppState.searchLyricsLine]. */
+    LYRICS("Lyrics"),
 }
 
 enum class SearchMode(val displayName: String) {
@@ -1155,6 +1157,10 @@ class AppState(
 
     /** Whether there is a newer Noctorium, and how far along getting it is. */
     val updates: StateFlow<UpdateState> = mutableUpdates.asStateFlow()
+
+    /** Whether the player's visualiser button has it open: see [setVisualiserOpen]. Here, before the init that watches it. */
+    private val visualiserOpen = MutableStateFlow(false)
+    val visualiserShown: StateFlow<Boolean> = visualiserOpen.asStateFlow()
 
     init {
         // So that everything else which has to name a version -- the scrobblers, so far -- reports the
@@ -5047,6 +5053,15 @@ class AppState(
             searchRadio(text)
             return
         }
+        // A TikTok link is never searched as words: pasted, it is opened at once; typed out, it waits for Enter.
+        app.noctorium.social.TikTok.findLink(text)?.let { link ->
+            val before = mutableUi.value.searchQuery.trim()
+            val pasted = before.isEmpty() || !text.trim().startsWith(before) || text.trim().length - before.length >= 8
+            searchJob?.cancel()
+            mutableUi.update { it.copy(searchQuery = text, searchBang = null, searchLoading = false, errorMessage = null, searchResults = SearchResults()) }
+            if (pasted) openTikTok(link)
+            return
+        }
         if (playsAsLink(text)) return
         // A link still being typed out waits for Enter (see openSearchLink): searched as words it finds only junk.
         if (playsLinksFromSearch(text)) {
@@ -5060,6 +5075,10 @@ class AppState(
         }
         if (mutableUi.value.searchKind == SearchKind.PLAYLISTS) {
             searchPlaylistsNamed(text)
+            return
+        }
+        if (mutableUi.value.searchKind == SearchKind.LYRICS) {
+            searchLyricsLine(text)
             return
         }
         mutableUi.update { it.copy(searchQuery = text, searchBang = parsed.bang, searchLoading = query.isNotBlank()) }
@@ -5154,6 +5173,33 @@ class AppState(
                         artists = pages.map { page -> Artist(page.id, page.title, page.provider) },
                         playlists = pages,
                     ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Songs for a line of their words. YouTube Music's own search matches lyrics as well as names -- "waiting in a car
+     * waiting for a ride in the dark" finds Midnight City first -- so the line goes there, whatever service the search
+     * page is set to: no other service matches words inside songs.
+     */
+    private fun searchLyricsLine(text: String) {
+        val line = text.trim()
+        mutableUi.update { it.copy(searchQuery = text, searchBang = null, searchLoading = line.isNotBlank(), errorMessage = null) }
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            if (line.isBlank()) {
+                mutableUi.update { it.copy(searchResults = SearchResults(), searchLoading = false) }
+                return@launch
+            }
+            kotlinx.coroutines.delay(350)
+            val found = runCatching { youTubeSongSearch(line, 30) }
+            rawSearchTracks = found.getOrDefault(emptyList())
+            mutableUi.update {
+                it.copy(
+                    searchLoading = false,
+                    errorMessage = found.exceptionOrNull()?.let(::explainFailure),
+                    searchResults = SearchResults(tracks = rawSearchTracks.edited(it.trackEdits)),
                 )
             }
         }
@@ -5492,6 +5538,10 @@ class AppState(
      * the listener asking. True when it was a link; otherwise the box searches as usual.
      */
     fun openSearchLink(text: String): Boolean {
+        if (app.noctorium.social.TikTok.findLink(text) != null) {
+            openTikTok(text)
+            return true
+        }
         if (mutableUi.value.searchKind == SearchKind.RADIO || findMusicLink(text.trim()) == null) return false
         searchJob?.cancel()
         mutableUi.update { it.copy(searchLoading = false, errorMessage = null, searchResults = SearchResults()) }
@@ -5558,6 +5608,120 @@ class AppState(
      * song, not an album. The same choice, [NoctoriumPreferences.homePlay], brings the rest of the [results] back.
      */
     fun playFromSearch(track: Track, results: List<Track> = listOf(track)) = playStartingAutoplay(track, PlaybackOrigin.SEARCH, results)
+
+    /** A song Song Find heard, as something to play here: YouTube Music's best match for its artist and title. */
+    suspend fun playableFound(song: app.noctorium.songfind.FoundSong): Track? =
+        runCatching { youTubeSongSearch(song.query, 3) }.getOrDefault(emptyList()).firstOrNull()
+            ?: runCatching { searchQuietly(song.query) }.getOrDefault(emptyList()).firstOrNull()
+
+    // --- TikTok links ---
+
+    /**
+     * Turns a sound saved on this device into 16 kHz mono samples (twelve seconds is plenty) for Shazam: mpv on the
+     * desktop, Android's own decoder on a phone. Left null where nothing can, and the Shazam step is then skipped.
+     */
+    var soundDecoder: (suspend (Path) -> ShortArray?)? = null
+
+    private val mutableTikTok = MutableStateFlow<app.noctorium.social.TikTokFinding>(app.noctorium.social.TikTokFinding.Idle)
+
+    /** What the TikTok link pasted last is doing. */
+    val tikTok: StateFlow<app.noctorium.social.TikTokFinding> = mutableTikTok.asStateFlow()
+
+    private var tikTokJob: Job? = null
+
+    /**
+     * A TikTok link: the song in it found, downloaded and put in the "From TikTok" playlist. TikTok's own name for the
+     * sound first, when it is a song it knows; then Shazam on the sound itself; and when neither knows it, the sound is
+     * kept as it is and the listener is asked what to call it ([keepTikTokSound]).
+     */
+    fun openTikTok(text: String) {
+        val link = app.noctorium.social.TikTok.findLink(text) ?: return
+        tikTokJob?.cancel()
+        mutableTikTok.value = app.noctorium.social.TikTokFinding.Working("Reading the TikTok…")
+        tikTokJob = scope.launch {
+            mutableTikTok.value = try {
+                val sound = app.noctorium.social.TikTok.open(link)
+                var found: Track? = null
+                if (!sound.original) {
+                    mutableTikTok.value = app.noctorium.social.TikTokFinding.Working("Looking for “${sound.title}”…")
+                    found = playableFound(app.noctorium.songfind.FoundSong(title = sound.title, artist = sound.author))
+                }
+                val keptAs = soundTrack(sound, sound.title)
+                val file = if (found == null && sound.audioUrl != null) {
+                    downloads.stemFor(keptAs)?.let { stem -> app.noctorium.social.TikTok.download(sound, stem.resolveSibling(stem.fileName.toString() + ".mp3")) }
+                } else {
+                    null
+                }
+                val decode = soundDecoder
+                if (found == null && file != null && decode != null) {
+                    mutableTikTok.value = app.noctorium.social.TikTokFinding.Working("Asking Shazam…")
+                    val samples = runCatching { decode(file) }.getOrNull()
+                    val heard = samples?.let { runCatching { app.noctorium.songfind.Shazam().identify(it) }.getOrNull() }
+                    found = heard?.let { playableFound(it) }
+                }
+                when {
+                    found != null -> {
+                        file?.let { withContext(Dispatchers.IO) { Files.deleteIfExists(it) } }
+                        keepFromTikTok(found)
+                        if (canKeep(found)) downloadTrack(found)
+                        app.noctorium.social.TikTokFinding.Done("${found.title} by ${found.artistLine} is in “$FROM_TIKTOK”.", found)
+                    }
+                    file != null -> app.noctorium.social.TikTokFinding.Naming(sound, file)
+                    else -> app.noctorium.social.TikTokFinding.Failed("Nobody knows that TikTok's sound, and TikTok gives no audio for it to keep.")
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: app.noctorium.social.TikTokException) {
+                app.noctorium.social.TikTokFinding.Failed(error.message.orEmpty())
+            } catch (error: Exception) {
+                app.noctorium.social.TikTokFinding.Failed(readableFailure(error, "Could not open that TikTok."))
+            }
+        }
+    }
+
+    /** The sound nobody knew, kept under the name the listener gave it, as a song of its own in "From TikTok". */
+    fun keepTikTokSound(name: String) {
+        val naming = mutableTikTok.value as? app.noctorium.social.TikTokFinding.Naming ?: return
+        val title = name.trim().take(120).ifBlank { naming.sound.caption.take(60).ifBlank { naming.sound.title } }
+        val track = soundTrack(naming.sound, title)
+        scope.launch {
+            mutableTikTok.value = if (downloads.keep(track, naming.file)) {
+                keepFromTikTok(track)
+                app.noctorium.social.TikTokFinding.Done("“$title” is in “$FROM_TIKTOK”.", track)
+            } else {
+                app.noctorium.social.TikTokFinding.Failed("The sound could not be kept: there is no downloads folder here.")
+            }
+        }
+    }
+
+    /** Back to nothing; a sound waiting for a name is thrown away. */
+    fun clearTikTok() {
+        tikTokJob?.cancel()
+        (mutableTikTok.value as? app.noctorium.social.TikTokFinding.Naming)?.let { naming ->
+            scope.launch(Dispatchers.IO) { Files.deleteIfExists(naming.file) }
+        }
+        mutableTikTok.value = app.noctorium.social.TikTokFinding.Idle
+    }
+
+    /** A TikTok sound as a song of its own, played from the file kept for it. */
+    private fun soundTrack(sound: app.noctorium.social.TikTokSound, title: String): Track {
+        val by = sound.author.ifBlank { "TikTok" }
+        return Track(
+            provider = ProviderType.LOCAL,
+            id = "tiktok-${sound.soundId.ifBlank { sound.videoUrl.hashCode().toUInt().toString() }}",
+            title = title,
+            artists = listOf(Artist("${ProviderType.LOCAL.name}:$by", by, ProviderType.LOCAL)),
+            durationMs = sound.durationSeconds?.times(1000L),
+            artworkUrl = sound.coverUrl,
+            sourceUrl = sound.videoUrl,
+        )
+    }
+
+    /** Into "From TikTok", made the first time it is needed. */
+    private fun keepFromTikTok(track: Track) {
+        val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.title == FROM_TIKTOK && it.smart == null }
+        if (playlist == null) createPlaylist(FROM_TIKTOK, track) else addTrackToPlaylist(playlist.id, track)
+    }
 
     private fun playStartingAutoplay(track: Track, origin: PlaybackOrigin, around: List<Track>) {
         val preferences = mutableSettings.value.preferences
@@ -6246,10 +6410,18 @@ class AppState(
     /** Tells the player how much of the sound to measure for the visualiser chosen: once at start, and on every change. */
     private fun observeVisualiser() {
         scope.launch {
-            mutableSettings.map { it.preferences.visualiser }.distinctUntilChanged().collect { style ->
-                runCatching { player.setAnalysis(style.wants) }
-            }
+            combine(mutableSettings.map { it.preferences.visualiser }, visualiserOpen) { style, open -> if (open) style.orBars() else style }
+                .distinctUntilChanged()
+                .collect { style -> runCatching { player.setAnalysis(style.wants) } }
         }
+    }
+
+    /**
+     * The player's visualiser button: the visualiser large, over the cover, while [open] -- measured for Bars even
+     * where Settings has the visualiser off, since the button asked for it.
+     */
+    fun setVisualiserOpen(open: Boolean) {
+        visualiserOpen.value = open
     }
 
     /**
@@ -7849,6 +8021,9 @@ const val PREVIOUS_RESTARTS_AFTER_MS = 5_000L
 /** The exception and its cause, since the outer message is often the less useful of the two. */
 /** How long a link that is playing is watched for the details the player reads. A slow page is seconds. */
 private const val LINK_DETAILS_WAIT_MS = 60_000L
+
+/** The playlist TikTok links' songs go into. */
+const val FROM_TIKTOK = "From TikTok"
 
 internal const val NOT_A_MUSIC_LINK =
     "That isn't a link to a song or a playlist. Paste one from YouTube Music, YouTube, SoundCloud, Bandcamp, " +
