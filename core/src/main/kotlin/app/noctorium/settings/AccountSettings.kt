@@ -834,6 +834,15 @@ data class NoctoriumPreferences(
      * skipped, however often Noctorium is closed in between.
      */
     val setupDone: Boolean = true,
+    /** Where the setup was left, and which way through: closed halfway, it opens there again. */
+    val setupStep: SetupStep = SetupStep.WELCOME,
+    val setupQuick: Boolean = true,
+    /** The artists and moods the listener likes: see [Taste]. */
+    val taste: Taste = Taste(),
+    /** A playlist of songs not heard before, made again each Monday: see [app.noctorium.radio.Discovery]. */
+    val discoverWeekly: Boolean = false,
+    /** The week "Discover weekly" was last made for, as [app.noctorium.radio.Discovery.week] gives it. */
+    val discoverWeek: String? = null,
     /**
      * The services that answer a Hybrid search. Each still has to be signed in where it needs that. Read a service
      * at a time, so one from a later version is left out rather than costing every setting in the file.

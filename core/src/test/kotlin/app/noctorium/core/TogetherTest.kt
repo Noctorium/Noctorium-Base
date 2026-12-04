@@ -119,6 +119,20 @@ class TogetherTest {
     }
 
     @Test
+    fun `a party is the host's to start, and has a page for its guests`() = together { state, _ ->
+        view = view.copy(room = playing())
+        state.joined()
+        assertNull(state.together.value.partyLink, "no party yet")
+        state.setRoomParty(true)
+        waitFor("the party asked for") { acts.any { it["type"]?.jsonPrimitive?.contentOrNull == "party" } }
+        assertEquals("true", acts.last { it["type"]?.jsonPrimitive?.contentOrNull == "party" }["on"]?.jsonPrimitive?.contentOrNull)
+        tell(view.room.copy(party = true))
+        waitFor("the party") { state.together.value.partyLink != null }
+        assertTrue(state.together.value.partyLink!!.endsWith("/party/ABCDEF"))
+        assertTrue("Party" in state.together.value.says)
+    }
+
+    @Test
     fun `the room's changes are this player's`() = together { state, engine ->
         view = view.copy(room = playing())
         state.joined()

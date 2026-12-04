@@ -63,6 +63,8 @@ import app.noctorium.playlists.PlaylistShareLink
 import app.noctorium.playlists.SmartPlaylists
 import app.noctorium.playlists.SmartRules
 import app.noctorium.radio.Mood
+import app.noctorium.radio.Discovery
+import app.noctorium.radio.interleave
 import app.noctorium.radio.RadioMix
 import app.noctorium.playlists.RecentTracksRepository
 import app.noctorium.playlists.PinnedTracksRepository
@@ -230,7 +232,8 @@ import kotlin.math.min
 enum class Destination { HOME, SEARCH, LINK, LIBRARY, DOWNLOADS, NOW_PLAYING, QUEUE, SETTINGS, CONNECT, ACCOUNT }
 
 /** What to do with a pasted link. Playing it is what pasting means; the rest are one tap away. */
-enum class LinkAction { PLAY, QUEUE, DOWNLOAD, SAVE }
+/** What a pasted link is for. KEEP: its songs as a playlist in the library, which the setup's "Bring your music" uses. */
+enum class LinkAction { PLAY, QUEUE, DOWNLOAD, SAVE, KEEP }
 
 enum class LinkStatus { IDLE, OPENING, DONE, FAILED }
 
@@ -4292,6 +4295,19 @@ class AppState(
     }
 
     /** Copies the provider page for one track, which anyone can open with or without Noctorium. */
+    /**
+     * Keeps a share card -- [png], drawn by the player from [app.noctorium.share.ShareCard] -- for [track] in the
+     * export folder, or Pictures, and says where. Null when it could not be written.
+     */
+    fun saveShareCard(track: Track, png: ByteArray): java.nio.file.Path? = runCatching {
+        val folder = exportFolder() ?: java.nio.file.Path.of(System.getProperty("user.home"), "Pictures", "Noctorium")
+        java.nio.file.Files.createDirectories(folder)
+        val name = (track.title + " - " + track.artistLine).replace(Regex("[\\\\/:*?\"<>|]"), "").trim().take(80).ifBlank { "Noctorium" }
+        folder.resolve("$name - share card.png").also { java.nio.file.Files.write(it, png) }
+    }.onSuccess { libraryNotice("Share card saved to ${it.parent}.") }
+        .onFailure { libraryNotice("The share card could not be saved: ${it.message}", problem = true) }
+        .getOrNull()
+
     fun copyTrackLink(track: Track) {
         runCatching { system.copyToClipboard(track.pageUrl) }
             .onSuccess { libraryNotice("Link to ${track.title} copied.") }
@@ -4847,9 +4863,11 @@ class AppState(
             val homeProviders = providers.filter { it.type != ProviderType.YOUTUBE_VIDEO }
             // Personal rows first: what the account actually holds beats a canned search query.
             val personal = async { runCatching { personalHomeSections() }.getOrDefault(emptyList()) }
+            val taste = async { runCatching { tasteHomeSections() }.getOrDefault(emptyList()) }
             val results = homeProviders.map { provider -> async { runCatching { provider.getHome() } } }.awaitAll()
             val discovery = results.flatMap { it.getOrDefault(emptyList()) }
-            val sections = personal.await() + discovery
+            val sections = personal.await() + taste.await() + discovery
+            makeDiscoveryIfDue()
             val error = if (sections.isEmpty()) results.firstNotNullOfOrNull { it.exceptionOrNull()?.let(::explainFailure) } else null
             rawHomeSections = sections
             mutableUi.update { it.copy(homeSections = sections.map { section -> section.edited(it.trackEdits) }, homeLoading = false, errorMessage = error) }
@@ -4986,6 +5004,22 @@ class AppState(
     }
 
     /** Rows built from the signed-in account rather than from a search. */
+    /**
+     * Rows from the taste chosen in the setup -- an artist's songs, a mood's -- for somebody new, while there is too
+     * little history for Home to know them by. They step back once [TASTE_ROWS_UNTIL] songs have been played.
+     */
+    private suspend fun tasteHomeSections(): List<HomeSection> = supervisorScope {
+        val taste = mutableSettings.value.preferences.taste
+        if (taste.isEmpty || history.value.size >= TASTE_ROWS_UNTIL) return@supervisorScope emptyList()
+        val artists = taste.artists.take(4).map { name ->
+            async { HomeSection("taste:artist:$name", "For you: $name", ProviderType.YOUTUBE_MUSIC, "Because you like them", youTubeSongSearch(name, 12)) }
+        }
+        val moods = taste.moods.take(3).map { mood ->
+            async { HomeSection("taste:mood:${mood.name}", "${mood.label} mix", ProviderType.YOUTUBE_MUSIC, "A mood you chose", youTubeSongSearch(mood.search, 12)) }
+        }
+        (artists + moods).mapNotNull { runCatching { it.await() }.getOrNull()?.takeIf { row -> row.tracks.isNotEmpty() } }
+    }
+
     private suspend fun personalHomeSections(): List<HomeSection> = supervisorScope {
         val username = mutableSettings.value.preferences.soundCloudUsername
         if (username.isBlank()) return@supervisorScope emptyList()
@@ -5804,7 +5838,78 @@ class AppState(
     fun setHomeLayout(choice: app.noctorium.settings.HomeLayout) = updatePreferences { copy(homeLayout = choice) }
 
     /** The first-time setup, finished or skipped: it is not offered again. See [NoctoriumPreferences.setupDone]. */
-    fun finishSetup() = updatePreferences { copy(setupDone = true) }
+    fun finishSetup() = updatePreferences { copy(setupDone = true, setupStep = SetupStep.WELCOME) }
+
+    /** The setup is at [step], on the quick way or the whole one: kept, so closing Noctorium halfway comes back there. */
+    fun setSetupStep(step: SetupStep, quick: Boolean) = updatePreferences { copy(setupStep = step, setupQuick = quick) }
+
+    /** Settings' "Redo first-time setup": from the start, with everything chosen so far kept. */
+    fun redoSetup() = updatePreferences { copy(setupDone = false, setupStep = SetupStep.WELCOME) }
+
+    fun setTaste(taste: Taste) = updatePreferences { copy(taste = taste) }
+    fun toggleTasteArtist(name: String) = updatePreferences { copy(taste = taste.toggleArtist(name)) }
+    fun toggleTasteMood(mood: Mood) = updatePreferences { copy(taste = taste.toggleMood(mood)) }
+
+    fun applySoundPreset(preset: SoundPreset) = updatePreferences { preset.applied(this) }
+
+    /**
+     * The setup's last button: it is finished, and a mix of the artists and moods the listener chose starts playing --
+     * a few songs from each one's radio, taken in turn. With nothing chosen, nothing starts; Home is there instead.
+     */
+    fun startFirstMix() {
+        finishSetup()
+        val taste = mutableSettings.value.preferences.taste
+        if (taste.isEmpty) return
+        // Home was read before there was a taste to make rows from.
+        refreshHome()
+        startRadioWith("Your first mix", null) {
+            supervisorScope {
+                val fromArtists = taste.artists.take(4).map { name ->
+                    async { runCatching { youTubeSongSearch(name, 1).firstOrNull()?.let { listOf(it) + youTubeRadio(it.id).take(6) } }.getOrNull().orEmpty() }
+                }
+                val fromMoods = taste.moods.take(3).map { mood ->
+                    async { runCatching { youTubeSongSearch(mood.search, 6) }.getOrDefault(emptyList()) }
+                }
+                interleave((fromArtists + fromMoods).awaitAll())
+            }
+        }
+    }
+
+    /** Weekly discovery on or off; on, it is made at once when this week's is not there yet. */
+    fun setDiscoverWeekly(on: Boolean) {
+        updatePreferences { copy(discoverWeekly = on) }
+        if (on) makeDiscoveryIfDue()
+    }
+
+    /**
+     * Makes "Discover weekly" again when it is on and this week's is not made yet: radios of the most played artists
+     * (or the ones in the taste), without anything heard, liked or kept. Its songs replace the last week's.
+     */
+    fun makeDiscoveryIfDue(today: java.time.LocalDate = java.time.LocalDate.now()) {
+        val preferences = mutableSettings.value.preferences
+        if (!preferences.discoverWeekly || !Discovery.due(preferences.discoverWeek, today)) return
+        scope.launch {
+            val seeds = Discovery.seeds(history.value.mapNotNull { it.track.artists.firstOrNull()?.name ?: it.track.artistLine }, preferences.taste.artists)
+            if (seeds.isEmpty()) return@launch
+            val radios = supervisorScope {
+                seeds.map { name -> async { runCatching { youTubeSongSearch(name, 1).firstOrNull()?.let { youTubeRadio(it.id) } }.getOrNull().orEmpty() } }.awaitAll()
+            }
+            val heard = buildSet {
+                history.value.forEach { add(it.track.queueKey) }
+                mutableLibrary.value.localPlaylists.forEach { playlist -> if (playlist.title != Discovery.TITLE) playlist.tracks.forEach { add(it.queueKey) } }
+            }
+            val likes = mutableLikes.value
+            val songs = Discovery.pick(radios.map { radio -> radio.filterNot(likes::isLiked) }, heard, seeds)
+            if (songs.isEmpty()) return@launch
+            val existing = mutableLibrary.value.localPlaylists.firstOrNull { it.title == Discovery.TITLE && it.smart == null }
+            if (existing == null) {
+                persistPlaylists(mutableLibrary.value.localPlaylists + LocalPlaylist.create(Discovery.TITLE).copy(tracks = songs))
+            } else {
+                editPlaylist(existing.id) { it.copy(tracks = songs) }
+            }
+            updatePreferences { copy(discoverWeek = Discovery.week(today)) }
+        }
+    }
 
     fun play(
         track: Track,
@@ -6984,6 +7089,9 @@ class AppState(
     /** Whether everyone in the room has the controls, or the host alone; the host's to say. */
     fun setRoomForEveryone(everyone: Boolean) = togetherManager.send(RoomAction.everyone(everyone))
 
+    /** Starts or ends a party in the room this player hosts: see [TogetherState.partyLink]. */
+    fun setRoomParty(on: Boolean) = togetherManager.send(RoomAction.party(on))
+
     fun dismissTogetherMessage() = togetherManager.say(null)
 
     private fun inRoom(): Boolean = together.value.inRoom
@@ -7522,6 +7630,11 @@ class AppState(
                     LinkAction.QUEUE -> tracks.forEach(::addToQueue)
                     LinkAction.DOWNLOAD -> downloadAll(tracks)
                     LinkAction.SAVE -> exportAll(tracks)
+                    // The setup's "Bring your music": a playlist of Noctorium's own, under the name the page gives.
+                    LinkAction.KEEP -> persistPlaylists(
+                        mutableLibrary.value.localPlaylists +
+                            LocalPlaylist.create(publicPage?.title?.takeIf(String::isNotBlank) ?: "From ${link.provider.displayName}").copy(tracks = tracks),
+                    )
                 }
                 val cutShort = publicPage?.mayBeLonger == true
                 mutableLink.value = LinkState(
@@ -8022,6 +8135,9 @@ const val PREVIOUS_RESTARTS_AFTER_MS = 5_000L
 /** How long a link that is playing is watched for the details the player reads. A slow page is seconds. */
 private const val LINK_DETAILS_WAIT_MS = 60_000L
 
+/** How many songs played before Home's rows from the setup's taste step back for what the history says. */
+const val TASTE_ROWS_UNTIL = 20
+
 /** The playlist TikTok links' songs go into. */
 const val FROM_TIKTOK = "From TikTok"
 
@@ -8040,6 +8156,7 @@ internal fun linkDoneMessage(action: LinkAction, link: MusicLink, count: Int): S
         LinkAction.QUEUE -> "Added $what to the queue."
         LinkAction.DOWNLOAD -> "Downloading $what. It will play with no connection once it is done."
         LinkAction.SAVE -> "Saving $what as a file."
+        LinkAction.KEEP -> "Brought in $what as a playlist in your library."
     }
 }
 

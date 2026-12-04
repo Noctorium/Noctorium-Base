@@ -2,6 +2,7 @@ package app.noctorium.settings
 
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -38,6 +39,41 @@ class FirstTimeSetupTest {
         // And after that, every restart and every other change keeps it done.
         repository.save(repository.load().copy(profileName = "Somebody else"))
         assertTrue(repository.load().setupDone)
+    }
+
+    @Test
+    fun `the quick way is a look, a taste and listening, and the whole way is every step`() {
+        assertEquals(listOf(SetupStep.WELCOME, SetupStep.LOOK, SetupStep.TASTE, SetupStep.DONE), generateSequence(SetupStep.WELCOME) { it.next(quick = true) }.toList())
+        assertEquals(SetupStep.entries, generateSequence(SetupStep.WELCOME) { it.next(quick = false) }.toList())
+        assertEquals(SetupStep.TASTE, SetupStep.DONE.previous(quick = true))
+        assertEquals("Step 3 of 4", SetupStep.progress(SetupStep.TASTE, quick = true))
+        // A step off the quick way, as after switching ways halfway, counts on the whole way.
+        assertEquals("Step 6 of 8", SetupStep.progress(SetupStep.SOUND, quick = true))
+    }
+
+    @Test
+    fun `where the setup was left is kept`() = inFolder { path ->
+        val repository = SettingsRepository(path)
+        repository.save(repository.load().copy(setupStep = SetupStep.TASTE, setupQuick = false, taste = Taste().toggleArtist("Saltmarsh")))
+        val back = repository.load()
+        assertEquals(SetupStep.TASTE, back.setupStep)
+        assertFalse(back.setupQuick)
+        assertEquals(listOf("Saltmarsh"), back.taste.artists)
+    }
+
+    @Test
+    fun `an artist tapped twice is taken out, whatever its case`() {
+        val taste = Taste().toggleArtist("Saltmarsh").toggleArtist("  ").toggleArtist("saltmarsh")
+        assertTrue(taste.isEmpty)
+        assertEquals(setOf(app.noctorium.radio.Mood.FOCUS), Taste().toggleMood(app.noctorium.radio.Mood.FOCUS).moods)
+    }
+
+    @Test
+    fun `each sound preset is recognised once applied, and set by hand it is none`() {
+        val start = NoctoriumPreferences()
+        SoundPreset.entries.forEach { preset -> assertEquals(preset, SoundPreset.of(preset.applied(start))) }
+        assertEquals(DataSaver.ALWAYS, SoundPreset.SAVE_DATA.applied(start).phone.dataSaver)
+        assertEquals(null, SoundPreset.of(SoundPreset.BEST.applied(start).copy(crossfadeSeconds = 7)))
     }
 
     @Test
