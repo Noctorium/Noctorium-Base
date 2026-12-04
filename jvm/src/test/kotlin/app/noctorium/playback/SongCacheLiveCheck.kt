@@ -68,6 +68,140 @@ class SongCacheLiveCheck {
         }
     }
 
+    /** Repeat-one goes round, streamed with the cache on and again from the kept file. */
+    @Test
+    fun `repeat-one loops a streamed song and its kept copy`() {
+        if (!enabled) return
+        val mpv = System.getenv("NOCTORIUM_MPV")?.let(Path::of) ?: BackendLocator.mpv() ?: return
+        val song = tone(mpv, 6)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/song.webm") { exchange ->
+                val from = exchange.requestHeaders.getFirst("Range")?.substringAfter("bytes=")?.substringBefore('-')?.toIntOrNull()
+                exchange.responseHeaders.add("Content-Type", "audio/webm")
+                exchange.responseHeaders.add("Accept-Ranges", "bytes")
+                if (from != null) exchange.responseHeaders.add("Content-Range", "bytes $from-${song.size - 1}/${song.size}")
+                val start = from ?: 0
+                exchange.sendResponseHeaders(if (from != null) 206 else 200, (song.size - start).toLong())
+                runCatching { exchange.responseBody.use { it.write(song, start, song.size - start) } }
+            }
+            start()
+        }
+        val folder = Files.createTempDirectory("song-cache-loop")
+        val cache = SongCache { folder }
+        val resolver = YtDlpService()
+        val track = Track(ProviderType.YOUTUBE_MUSIC, "loopcheck1", "Loop check", listOf(Artist("n", "Nobody", ProviderType.YOUTUBE_MUSIC)),
+            durationMs = 6_000, sourceUrl = "https://music.youtube.com/watch?v=loopcheck1")
+        resolver.rememberAudio(track.sourceUrl, "http://127.0.0.1:${server.address.port}/song.webm")
+        val engine = MpvPlaybackEngine(resolver, executable = { mpv }, audioOutput = "null", songCache = cache)
+        try {
+            runBlocking {
+                engine.setLooping(true)
+                for (round in listOf("streamed", "kept")) {
+                    engine.play(track)
+                    val looped = withTimeoutOrNull(20_000) { while (engine.state.value.loops < 2) delay(200); true }
+                    println("$round: ${engine.state.value.status} loops=${engine.state.value.loops} at ${engine.state.value.positionMs} kept=${cache.file(track) != null}")
+                    assertNotNull(looped, "$round went round twice; ${engine.state.value}")
+                    assertEquals(PlaybackStatus.PLAYING, engine.state.value.status, round)
+                    engine.stop()
+                }
+            }
+        } finally {
+            engine.close()
+            server.stop(0)
+            folder.toFile().deleteRecursively()
+        }
+    }
+
+    /** How loud each whole second of a WAV mpv wrote is, from its fmt chunk: 16-bit or float. */
+    private fun secondsLoudness(wav: Path): List<Double> {
+        // The first 20 seconds at most: mpv writes a file far faster than it would play, and on repeat without end.
+        val head = Files.newInputStream(wav).use { it.readNBytes(4_000_000) }
+        val b = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+        var at = 12
+        var channels = 2; var rate = 48_000; var bits = 16; var float = false
+        while (at + 8 <= b.limit()) {
+            val id = String(ByteArray(4) { b.get(at + it) })
+            val size = b.getInt(at + 4)
+            if (id == "fmt ") { float = b.getShort(at + 8).toInt() == 3; channels = b.getShort(at + 10).toInt(); rate = b.getInt(at + 12); bits = b.getShort(at + 22).toInt() }
+            if (id == "data") { at += 8; break }
+            at += 8 + size
+        }
+        val frame = channels * bits / 8
+        val frames = (b.limit() - at) / frame
+        return (0 until frames / rate).map { s ->
+            var sum = 0.0
+            for (f in 0 until rate) {
+                val p = at + (s * rate + f) * frame
+                val v = if (float) b.getFloat(p).toDouble() else b.getShort(p) / 32768.0
+                sum += v * v
+            }
+            kotlin.math.sqrt(sum / rate)
+        }
+    }
+
+    /**
+     * What the speaker gets, not only where the clock is: mpv writes its sound to a WAV, and every second of it has the tone,
+     * on repeat-one past the first time round, and played once to its end with the player finishing.
+     */
+    @Test
+    fun `repeat-one keeps its sound, and a song played to its end finishes`() {
+        if (!enabled) return
+        val mpv = System.getenv("NOCTORIUM_MPV")?.let(Path::of) ?: BackendLocator.mpv() ?: return
+        val song = tone(mpv, 6)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/song.webm") { exchange ->
+                val from = exchange.requestHeaders.getFirst("Range")?.substringAfter("bytes=")?.substringBefore('-')?.toIntOrNull()
+                exchange.responseHeaders.add("Content-Type", "audio/webm")
+                exchange.responseHeaders.add("Accept-Ranges", "bytes")
+                if (from != null) exchange.responseHeaders.add("Content-Range", "bytes $from-${song.size - 1}/${song.size}")
+                val start = from ?: 0
+                exchange.sendResponseHeaders(if (from != null) 206 else 200, (song.size - start).toLong())
+                runCatching { exchange.responseBody.use { it.write(song, start, song.size - start) } }
+            }
+            start()
+        }
+        val folder = Files.createTempDirectory("song-cache-sound")
+        val cache = SongCache { folder }
+        val resolver = YtDlpService()
+        val track = Track(ProviderType.YOUTUBE_MUSIC, "soundcheck1", "Sound check", listOf(Artist("n", "Nobody", ProviderType.YOUTUBE_MUSIC)),
+            durationMs = 6_000, sourceUrl = "https://music.youtube.com/watch?v=soundcheck1")
+        resolver.rememberAudio(track.sourceUrl, "http://127.0.0.1:${server.address.port}/song.webm")
+        // mpv's pcm output writes audiodump.wav where mpv runs, which is here.
+        val wav = Path.of("audiodump.wav")
+        val engine = MpvPlaybackEngine(resolver, executable = { mpv }, audioOutput = "pcm", songCache = cache)
+        try {
+            runBlocking {
+                for (round in listOf("streamed", "kept")) {
+                    Files.deleteIfExists(wav)
+                    engine.setLooping(true)
+                    engine.play(track)
+                    delay(2_000)
+                    val loudness = secondsLoudness(wav)
+                    println("repeat-one $round: ${loudness.size} s written, quietest second ${loudness.minOrNull()}")
+                    assertTrue(loudness.size >= 13, "$round: past the first time round, ${loudness.size} s")
+                    engine.stop()
+                    // The last second may be cut where it stopped.
+                    assertTrue(loudness.dropLast(1).all { it > 0.05 }, "$round: sound in every second: $loudness")
+                }
+                // At the speed it plays, so the end is the end and not a stream cut short: mpv's file output races ahead.
+                val live = MpvPlaybackEngine(resolver, executable = { mpv }, audioOutput = "null", songCache = cache)
+                try {
+                    live.play(track)
+                    val ended = withTimeoutOrNull(15_000) { while (live.state.value.status != PlaybackStatus.IDLE) delay(100); true }
+                    println("played once to its end: ${live.state.value.status}")
+                    assertNotNull(ended, "a song played to its end finishes, for the queue to move on: ${live.state.value}")
+                } finally {
+                    live.close()
+                }
+            }
+        } finally {
+            engine.close()
+            server.stop(0)
+            Files.deleteIfExists(wav)
+            folder.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun `a streamed song is kept and plays again with the server gone`() {
         if (!enabled) return
