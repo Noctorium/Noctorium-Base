@@ -173,6 +173,14 @@ enum class ThemePreset(
     SHADOW_CHAOS("Shadow · Chaos Control", "Secret",
         ThemeColours(0xFF050608, 0xFF0C0E12, 0xFF17191F, 0xFFFFF8EE, 0xFFBDB5B0, 0xFFFF3546),
         glow = ThemeGlow(0xFFB50922, placement = GlowPlacement.TOP, strength = .18f), hidden = true),
+    /*
+     * The seasons' own, put on by "Seasons" for a while each year (see [Season]) and offered nowhere else: ice on a
+     * winter night, spring's green on white, a summer evening's warmth, and Halloween's orange on purple-black.
+     */
+    SEASON_WINTER("Winter", "Seasons", ThemeColours(0xFF07101C, 0xFF0B1624, 0xFF142236, 0xFFF0F6FF, 0xFFB4C4D8, 0xFF9FD8FF), hidden = true),
+    SEASON_SPRING("Spring", "Seasons", ThemeColours(0xFFF4FAF2, 0xFFFFFFFF, 0xFFE3F0DF, 0xFF1C2A1E, 0xFF55685A, 0xFF2F7D45, light = true), hidden = true),
+    SEASON_SUMMER("Summer", "Seasons", ThemeColours(0xFF140C06, 0xFF1C1209, 0xFF2A1B0E, 0xFFFFF3E2, 0xFFDCC0A0, 0xFFFFB347), hidden = true),
+    SEASON_HALLOWEEN("Halloween", "Seasons", ThemeColours(0xFF0A0610, 0xFF110A18, 0xFF1E1228, 0xFFFFF1E6, 0xFFC9B4C8, 0xFFFF7A1A), hidden = true),
     CUSTOM("Custom", "Yours", null),
 }
 

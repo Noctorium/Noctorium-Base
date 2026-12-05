@@ -1320,7 +1320,20 @@ class AppState(
         }
     }
 
-    fun navigate(destination: Destination) = mutableUi.update { it.copy(destination = destination) }
+    fun navigate(destination: Destination) {
+        if (mutableUi.value.destination != destination) sound(app.noctorium.sound.UiSound.CLICK)
+        mutableUi.update { it.copy(destination = destination) }
+    }
+
+    private val mutableUiSounds = MutableSharedFlow<app.noctorium.sound.UiSound>(extraBufferCapacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+
+    /** The button sounds due, for an app to play with the listener's [NoctoriumPreferences.uiSounds]; none while the pack is None. */
+    val uiSounds: SharedFlow<app.noctorium.sound.UiSound> = mutableUiSounds.asSharedFlow()
+
+    /** Asks for a button sound: a click, a like, a song queued. Nothing while sounds are off. */
+    fun sound(sound: app.noctorium.sound.UiSound) {
+        if (mutableSettings.value.preferences.uiSounds.pack != UiSoundPack.NONE) mutableUiSounds.tryEmit(sound)
+    }
     fun setFilter(filter: ProviderFilter) = mutableUi.update { it.copy(providerFilter = filter) }
     /**
      * Music or Radio, from the search box's own menu. The words typed stay, and are searched again as the other
@@ -1585,12 +1598,14 @@ class AppState(
     }
 
     fun addToQueue(track: Track) {
+        sound(app.noctorium.sound.UiSound.QUEUE)
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.ADD, tracks = listOf(track.toWire()), enabled = false) }
         if (inRoom()) return addToRoom(track)
         queue.addToQueue(track)
     }
 
     fun playNext(track: Track) {
+        sound(app.noctorium.sound.UiSound.QUEUE)
         if (drivingAnotherDevice()) return connectManager.control { Command(CommandType.ADD, tracks = listOf(track.toWire()), enabled = true) }
         if (inRoom()) return addToRoom(track, next = true)
         queue.playNext(track)
@@ -1726,9 +1741,61 @@ class AppState(
 
     /** Puts on the theme that is due, if another is on. The accent is left: turning dark is not choosing a theme. */
     private fun turnTheme() {
+        turnSeason()
         val now = mutableSettings.value.preferences
+        // A season's theme stands while it lasts; day and night take over again after it.
+        if (now.seasonApplied != null) return
         val due = now.dayAndNight.due(minuteOfDay(), systemDark) ?: return
         if (due != now.theme) updatePreferences { copy(theme = due) }
+    }
+
+    /** Today, for the seasons; a test sets it. */
+    internal var today: () -> java.time.LocalDate = { java.time.LocalDate.now() }
+
+    /**
+     * Puts the season's theme on as a season starts, keeping the one it replaces, and that one back as it ends.
+     *
+     * Once a season: a theme chosen by hand while it lasts is the listener's, and stays; it is put back only if the
+     * season's own is still on when the season is over.
+     */
+    private fun turnSeason() {
+        val now = mutableSettings.value.preferences
+        val season = if (now.seasons) Seasons.seasonFor(today()) else null
+        when {
+            season != null && now.seasonApplied != season.name -> updatePreferences {
+                copy(
+                    themeBeforeSeason = if (theme in Seasons.THEMES) themeBeforeSeason else theme,
+                    theme = season.theme,
+                    seasonApplied = season.name,
+                )
+            }
+            season == null && now.seasonApplied != null -> updatePreferences { seasonPutAway() }
+        }
+    }
+
+    private fun NoctoriumPreferences.seasonPutAway(): NoctoriumPreferences = copy(
+        theme = if (theme in Seasons.THEMES) themeBeforeSeason ?: ThemePreset.NOCTORIUM_NIGHT else theme,
+        themeBeforeSeason = null,
+        seasonApplied = null,
+    )
+
+    /** Seasons on or off. Off puts the listener's own theme back at once, if a season's is on. */
+    fun setSeasons(on: Boolean) {
+        updatePreferences { if (on) copy(seasons = true) else copy(seasons = false).let { if (it.seasonApplied != null) it.seasonPutAway() else it } }
+        turnTheme()
+    }
+
+    /** The season now, while seasons are on, and its last day: what Settings says. */
+    fun seasonNow(): Pair<Season, java.time.LocalDate>? = Seasons.seasonFor(today())?.let { it to it.lastDay(today()) }
+
+    fun setPageMotion(motion: PageMotion) = updatePreferences { copy(pageMotion = motion) }
+    fun setMotionWithBeat(on: Boolean) = updatePreferences { copy(motionWithBeat = on) }
+    fun setDensity(density: LayoutDensity) = updatePreferences { copy(density = density) }
+    fun setQueueCovers(on: Boolean) = updatePreferences { copy(queueCovers = on) }
+    fun setMiniPlayerSkin(skin: MiniPlayerSkin) = updatePreferences { copy(miniPlayerSkin = skin) }
+    fun updateSidebar(transform: SidebarLook.() -> SidebarLook) = updatePreferences { copy(sidebar = sidebar.transform()) }
+    fun updateUiSounds(transform: UiSoundsLook.() -> UiSoundsLook) = updatePreferences {
+        copy(uiSounds = uiSounds.transform().let { it.copy(volume = it.volume.coerceIn(0, 100)) })
     }
 
     fun updateDayAndNight(transform: DayAndNight.() -> DayAndNight) {
@@ -2937,6 +3004,7 @@ class AppState(
         if (track.provider == ProviderType.LOCAL) return likeMessage("Local files cannot be liked on a service.")
         if (track.provider == ProviderType.RADIO) return likeMessage("Radio stations cannot be liked on a service.")
         val liking = !mutableLikes.value.isLiked(track)
+        if (liking) sound(app.noctorium.sound.UiSound.LIKE)
         scope.launch {
             mutableLikes.update { state ->
                 state.copy(
@@ -7971,12 +8039,16 @@ class AppState(
     }
 
     init {
-        // The day and the night turn by themselves.
+        // The day and the night turn by themselves, and the seasons with them.
         scope.launch {
             while (true) {
                 turnTheme()
                 delay(30_000)
             }
+        }
+        // A sound for something gone wrong, once for each message.
+        scope.launch {
+            mutableUi.map { it.errorMessage }.distinctUntilChanged().filterNotNull().collect { sound(app.noctorium.sound.UiSound.ERROR) }
         }
         // Last of all, so everything it reads is there: syncs Noctorium playlists now, and every few minutes after.
         playlistSync.configure(mutableSettings.value.preferences.playlistCloud)

@@ -343,10 +343,11 @@ class ThemesTest {
     @Test
     fun `the secret theme is in no list of themes, but is kept like any once it is chosen`() {
         assertTrue(ThemePreset.SHADOW.hidden)
-        assertEquals(listOf(ThemePreset.SHADOW, ThemePreset.SHADOW_CHAOS), ThemePreset.entries.filter { it.hidden })
+        // The seasons' own themes are hidden too: a season puts them on, no list offers them.
+        assertEquals(listOf(ThemePreset.SHADOW, ThemePreset.SHADOW_CHAOS) + Seasons.THEMES, ThemePreset.entries.filter { it.hidden })
         assertTrue(ThemePreset.SHADOW !in offeredThemes)
         assertTrue(ThemePreset.SHADOW_CHAOS !in offeredThemes)
-        assertEquals(ThemePreset.entries.size - 2, offeredThemes.size)
+        assertEquals(ThemePreset.entries.count { !it.hidden }, offeredThemes.size)
         assertEquals(ThemePreset.CUSTOM, offeredThemes.last())
 
         val directory = Files.createTempDirectory("noctorium-secret-theme")

@@ -117,7 +117,7 @@ data class WholeLook(
                 likeIcon = LikeIcon.HEART, buttons = ButtonShape.PLAIN, home = HomeLayout.COMPACT, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.PLAIN,
             ),
             WholeLook(
-                "Retro", ThemePreset.WINDOWS_98_NOCTORIUM, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.DEFAULT,
+                "Retro", ThemePreset.WINDOWS_98_NOCTORIUM, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.VT323,
                 corners = CornerStyle.SHARP, seekBar = ProgressBarStyle.CLASSIC, playerBar = PlayerBarStyle.TASKBAR, phoneBar = PhonePlayerBarStyle.TASKBAR,
                 volume = VolumeLook(VolumeShape.VERTICAL, VolumeStyle.RETRO), lyrics = LyricsLook(), visualiser = VisualiserStyle.BARS, icons = IconSet.SHARP,
                 likeIcon = LikeIcon.STAR, buttons = ButtonShape.SQUARE, home = HomeLayout.CLASSIC, cover = CoverStyle.SQUARE, backdrop = NowPlayingBackdrop.PLAIN,
@@ -135,7 +135,7 @@ data class WholeLook(
                 likeIcon = LikeIcon.HEART, buttons = ButtonShape.ROUND, home = HomeLayout.CLASSIC, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.WASH,
             ),
             WholeLook(
-                "Cosy", ThemePreset.NOCTORIUM_PAPER, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.SERIF,
+                "Cosy", ThemePreset.NOCTORIUM_PAPER, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.NUNITO,
                 corners = CornerStyle.ROUND, seekBar = ProgressBarStyle.THICK, playerBar = PlayerBarStyle.CENTERED, phoneBar = PhonePlayerBarStyle.CLASSIC,
                 volume = VolumeLook(VolumeShape.PILL, VolumeStyle.PAPER), lyrics = LyricsLook(spacing = LyricsSpacing.WIDE), visualiser = VisualiserStyle.WAVE, icons = IconSet.ROUNDED,
                 likeIcon = LikeIcon.HEART, buttons = ButtonShape.ROUND, home = HomeLayout.TILES, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.PLAIN,

@@ -817,6 +817,22 @@ data class NoctoriumPreferences(
     val savedThemes: List<SavedTheme> = emptyList(),
     /** The listener's own picture behind the pages. This device's alone. */
     val pageBackdrop: PageBackdrop = PageBackdrop(),
+    /** Something moving behind the pages: see [PageMotion] and [pageMotionNow]. */
+    val pageMotion: PageMotion = PageMotion.NONE,
+    /** The moving background swells a little with the music, where the player can hear it. */
+    val motionWithBeat: Boolean = false,
+    /** How close together rows and cards sit. */
+    val density: LayoutDensity = LayoutDensity.COMFORTABLE,
+    /** The queue's rows with their covers, as they have always had them. */
+    val queueCovers: Boolean = true,
+    /** Themes that come by themselves at the time of year: see [Season]. */
+    val seasons: Boolean = false,
+    /** The season whose theme was put on, and the theme it took the place of, to put back when it is over. */
+    val seasonApplied: String? = null,
+    val themeBeforeSeason: ThemePreset? = null,
+    val miniPlayerSkin: MiniPlayerSkin = MiniPlayerSkin.STANDARD,
+    val sidebar: SidebarLook = SidebarLook(),
+    val uiSounds: UiSoundsLook = UiSoundsLook(),
     val likeIcon: LikeIcon = LikeIcon.HEART,
     val buttonShape: ButtonShape = ButtonShape.ROUND,
     /** The player's buttons in the listener's order; empty is as each bar has them. See [inOrder]. */
@@ -1284,6 +1300,14 @@ enum class NowPlayingBackdrop(val displayName: String, val description: String) 
     WASH("Colour wash", "A gradient of two colours taken from the cover."),
     COVER("Blurred cover", "The cover itself, enlarged and blurred behind everything."),
     PLAIN("Plain", "The theme's own background, and nothing else."),
+    VISUALISER("Visualiser", "The visualiser, large and faint, behind everything."),
+    PARTICLES("Particles", "Specks in the cover's colours, drifting."),
+    DRIFT("Slow zoom", "The cover, large and blurred, slowly moving."),
+    AURA("Aura", "A soft glow from the cover's colour, breathing with the music."),
+    ;
+
+    /** One that moves, chosen on purpose: drawn whatever the theme. */
+    val moving: Boolean get() = this == VISUALISER || this == PARTICLES || this == DRIFT || this == AURA
 }
 
 /**
@@ -1301,7 +1325,7 @@ enum class NowPlayingBackdrop(val displayName: String, val description: String) 
 val NoctoriumPreferences.nowPlayingBackdrop: NowPlayingBackdrop
     get() = when {
         !ambientBackdrop -> NowPlayingBackdrop.PLAIN
-        desktop.nowPlaying.backdrop == NowPlayingBackdrop.COVER -> NowPlayingBackdrop.COVER
+        desktop.nowPlaying.backdrop == NowPlayingBackdrop.COVER || desktop.nowPlaying.backdrop.moving -> desktop.nowPlaying.backdrop
         themeGlow != null -> NowPlayingBackdrop.PLAIN
         else -> NowPlayingBackdrop.WASH
     }

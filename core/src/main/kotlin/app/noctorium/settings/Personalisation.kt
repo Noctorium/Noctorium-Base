@@ -113,15 +113,52 @@ enum class EqualizerPreset(val displayName: String, val gains: List<Float>?) {
 /**
  * The typeface the whole interface is set in.
  *
- * The three every platform has without anything being downloaded: the system's own, a serif for a page that
- * reads like a sleeve note, and a monospace for anybody who would rather their music player looked like
- * their terminal.
+ * The first three every platform has of its own: the system's typeface, a serif and a monospace. The rest are
+ * built in -- free fonts under the SIL Open Font License, each with its licence beside it -- in the core's
+ * resources as `fonts/<file>_regular.ttf`, `fonts/<file>_bold.ttf` where there is a bold, and `fonts/<file>_ofl.txt`.
+ * A player with no bold draws it bolder itself.
+ *
+ * [scale] is how big it is set against the others: a pixel font is drawn wide, and would push everything out of
+ * its place at the size the rest are.
  */
 @Serializable
-enum class FontChoice(val displayName: String, val description: String) {
+enum class FontChoice(
+    val displayName: String,
+    val description: String,
+    /** The fonts' own name for themselves; null for the three each platform has. */
+    val family: String? = null,
+    /** The files' name in `fonts/`, without `_regular.ttf`. */
+    val file: String? = null,
+    val hasBold: Boolean = true,
+    val scale: Float = 1f,
+) {
     DEFAULT("Default", "The system's own typeface."),
     SERIF("Serif", "A book face, like the notes in a record sleeve."),
     MONO("Monospace", "Every letter the same width, like a terminal."),
+    INTER("Inter", "Clear and plain, made for screens.", "Inter", "inter"),
+    MANROPE("Manrope", "Modern and a little rounded.", "Manrope", "manrope"),
+    SPACE_GROTESK("Space Grotesk", "A grotesque with quirks in its letters.", "Space Grotesk", "space_grotesk"),
+    POPPINS("Poppins", "Geometric, round and friendly.", "Poppins", "poppins"),
+    NUNITO("Nunito", "Soft, with rounded ends.", "Nunito", "nunito"),
+    LORA("Lora", "A book serif, warm and easy to read.", "Lora", "lora"),
+    PLAYFAIR("Playfair Display", "A fashion magazine's high-contrast serif.", "Playfair Display", "playfair_display"),
+    DM_SERIF("DM Serif Display", "A bold display serif, like a poster.", "DM Serif Display", "dm_serif_display", hasBold = false),
+    JETBRAINS_MONO("JetBrains Mono", "A coder's monospace.", "JetBrains Mono", "jetbrains_mono"),
+    VT323("VT323", "An old terminal's glowing letters.", "VT323", "vt323", hasBold = false, scale = 1.25f),
+    PRESS_START("Press Start 2P", "Pixels, like an arcade machine.", "Press Start 2P", "press_start_2p", hasBold = false, scale = .62f),
+    ORBITRON("Orbitron", "Square and space-age.", "Orbitron", "orbitron", scale = .9f),
+    ATKINSON("Atkinson Hyperlegible", "Made to tell every letter apart, for low vision.", "Atkinson Hyperlegible", "atkinson_hyperlegible"),
+    COMIC_NEUE("Comic Neue", "Casual and hand-drawn, but tidy.", "Comic Neue", "comic_neue"),
+    CAVEAT("Caveat", "Handwriting.", "Caveat", "caveat", scale = 1.2f),
+    ;
+
+    /** Whether it is one of the built-in files rather than the platform's own. */
+    val builtIn: Boolean get() = file != null
+
+    /** The resource path of its regular file, and of its bold one where it has one. */
+    val regularFile: String? get() = file?.let { "fonts/${it}_regular.ttf" }
+    val boldFile: String? get() = file?.takeIf { hasBold }?.let { "fonts/${it}_bold.ttf" }
+    val licenceFile: String? get() = file?.let { "fonts/${it}_ofl.txt" }
 }
 
 /** How the lyrics are set, wherever they are shown. The defaults are how they have always looked. */
