@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -47,7 +46,9 @@ class ChosenPlaybackEngine(
     private val active = MutableStateFlow(standard)
 
     /** Which player is playing now: true for ours. The phone's media session follows it. */
-    val oursActive: StateFlow<Boolean> = active.map { it !== standard }.stateIn(scope, SharingStarted.Eagerly, false)
+    // Set with the switch itself, not derived on another thread: whoever reads it right after play() sees the truth.
+    private val mutableOursActive = MutableStateFlow(false)
+    val oursActive: StateFlow<Boolean> = mutableOursActive.asStateFlow()
 
     override val state: StateFlow<PlaybackState> = active.flatMapLatest { it.state }.stateIn(scope, SharingStarted.Eagerly, standard.state.value)
     override val analysis: StateFlow<AudioAnalysis?> = active.flatMapLatest { it.analysis }.stateIn(scope, SharingStarted.Eagerly, null)
@@ -106,6 +107,7 @@ class ChosenPlaybackEngine(
         if (was === engine) return
         runCatching { was.stop() }
         active.value = engine
+        mutableOursActive.value = engine !== standard
     }
 
     override suspend fun pause() = active.value.pause()
