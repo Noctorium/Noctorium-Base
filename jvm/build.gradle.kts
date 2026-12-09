@@ -19,10 +19,12 @@ kotlin {
 }
 
 apply(from = "../engine.gradle.kts")
+apply(from = "../player.gradle.kts")
 
 dependencies {
     api(project(":core"))
     api(files(tasks.named("fetchEngineJar")))
+    api(files(tasks.named("playerJar")))
 
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

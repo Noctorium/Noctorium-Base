@@ -625,6 +625,11 @@ data class NoctoriumPreferences(
      */
     val noctoriumEngine: Boolean = false,
     /**
+     * Songs play on Noctorium's own player rather than the standard one (mpv on a computer, Media3 on a phone). Off
+     * until chosen; what it cannot play yet the standard one still does. See [app.noctorium.playback.ChosenPlaybackEngine].
+     */
+    val noctoriumPlayer: Boolean = false,
+    /**
      * Each song kept on the device once it has played whole, so playing it again starts at once and works with no
      * network. On by default, as asked for; [songCacheMb] is the most it takes before the songs played longest
      * ago make room. See [app.noctorium.playback.SongCache].

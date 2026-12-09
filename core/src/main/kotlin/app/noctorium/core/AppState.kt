@@ -120,6 +120,7 @@ import app.noctorium.spotify.SpotifyAccess
 import app.noctorium.spotify.SpotifyAccessLevel
 import app.noctorium.spotify.SpotifyConnectEngine
 import app.noctorium.playback.RoutingPlaybackEngine
+import app.noctorium.playback.ChosenPlaybackEngine
 import app.noctorium.spotify.SpotifyApplication
 import app.noctorium.spotify.SpotifyAuth
 import app.noctorium.spotify.SpotifyClient
@@ -596,6 +597,8 @@ class AppState(
     private val system: SystemBridge,
     private val downloads: DownloadManager = DownloadManager(ytDlp),
     playbackEngine: PlaybackEngine,
+    /** The choice between the standard player and Noctorium's own, when the app offers it; see [ChosenPlaybackEngine]. */
+    private val chosenPlayer: ChosenPlaybackEngine? = playbackEngine as? ChosenPlaybackEngine,
     /** Left null so the real set can be built below, where a provider can be handed one of these methods. */
     private val injectedProviders: List<MusicProvider>? = null,
     private val lyricsRepository: LyricsRepository = LyricsRepository(),
@@ -4782,6 +4785,7 @@ class AppState(
 
     private fun applyAccountPreferences(preferences: NoctoriumPreferences) {
         ytDlp.useNoctoriumEngine(preferences.noctoriumEngine)
+        chosenPlayer?.useOurs = preferences.noctoriumPlayer
         // The session itself, not the flags one backend happens to want from it: turning a CookieSource
         // into yt-dlp arguments is yt-dlp's own business, and the phone reads the same source differently.
         ytDlp.useSession(ProviderType.YOUTUBE_MUSIC, preferences.youtubeCookies)
@@ -4992,6 +4996,12 @@ class AppState(
 
     /** Which engine finds songs: Noctorium's own, or the original. Songs found already stay as they are. */
     fun setNoctoriumEngine(enabled: Boolean) = updatePreferences { copy(noctoriumEngine = enabled) }
+
+    /** Which player plays: Noctorium's own, or the standard one (mpv, Media3). Followed from the next song. */
+    fun setNoctoriumPlayer(enabled: Boolean) = updatePreferences { copy(noctoriumPlayer = enabled) }
+
+    /** Why the last song played on the standard player though Noctorium's was chosen; null when it did not. */
+    val playerFallback: StateFlow<String?> = chosenPlayer?.fallback ?: MutableStateFlow<String?>(null).asStateFlow()
 
     // --- The parts of a YouTube video that are not the music ---
 
