@@ -3,7 +3,11 @@ package app.noctorium.playback
 import app.noctorium.core.AppStateHarness
 import app.noctorium.core.AppStateHarness.song
 import app.noctorium.domain.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -50,8 +54,8 @@ class ChosenPlaybackEngineTest {
         engine.play(song("1"))
         yield()
         ours.mutable.update { it.copy(positionMs = 1234) }
-        kotlinx.coroutines.delay(10)
-        assertEquals(1234, engine.state.value.positionMs)
+        // The state follows on another thread: wait in real time (runTest's delay takes none).
+        withContext(Dispatchers.Default) { withTimeout(5_000) { engine.state.first { it.positionMs == 1234L } } }
     }
 
     @Test
