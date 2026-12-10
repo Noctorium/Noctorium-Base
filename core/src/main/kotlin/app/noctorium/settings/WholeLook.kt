@@ -81,6 +81,8 @@ data class WholeLook(
     val cover: CoverStyle? = null,
     val backdrop: NowPlayingBackdrop? = null,
     val animations: Boolean? = null,
+    val customBar: CustomPlayerBar? = null,
+    val customNowPlaying: CustomNowPlaying? = null,
 ) {
     companion object {
         const val MOST = 30
@@ -176,6 +178,8 @@ fun NoctoriumPreferences.asLook(name: String): WholeLook = WholeLook(
     cover = desktop.nowPlaying.cover,
     backdrop = desktop.nowPlaying.backdrop,
     animations = animations,
+    customBar = customPlayerBar,
+    customNowPlaying = customNowPlaying,
 )
 
 /**
@@ -205,6 +209,8 @@ fun NoctoriumPreferences.wearing(look: WholeLook): NoctoriumPreferences = copy(
     homeLayout = look.home ?: homeLayout,
     desktop = desktop.copy(nowPlaying = desktop.nowPlaying.copy(cover = look.cover ?: desktop.nowPlaying.cover, backdrop = look.backdrop ?: desktop.nowPlaying.backdrop)),
     animations = look.animations ?: animations,
+    customPlayerBar = look.customBar?.normalised() ?: customPlayerBar,
+    customNowPlaying = look.customNowPlaying?.normalised() ?: customNowPlaying,
 )
 
 /** As they were before the last look was put on. */

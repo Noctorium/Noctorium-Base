@@ -20,6 +20,10 @@ data class Person(
     val visible: Boolean = true,
     val followers: Int? = null,
     val followed: Int? = null,
+    /** What they play now; null when nothing, or where it may not be seen. */
+    val nowPlaying: PersonTrack? = null,
+    /** Their last plays, newest first; null where they may not be seen or are not shared. */
+    val recentPlays: List<PersonPlay>? = null,
 ) {
     /** Under their name, in every player's words. */
     val line: String get() = "@$username" + when {
@@ -43,6 +47,21 @@ data class Person(
         else -> "${if (followers == 1) "1 follower" else "$followers followers"} · follows ${followed ?: 0}"
     }
 }
+
+/** A song somebody is playing, as their player said it. */
+@Serializable
+data class PersonTrack(
+    val title: String,
+    val artist: String = "",
+    val album: String? = null,
+    val artworkUrl: String? = null,
+    val url: String? = null,
+    val provider: String? = null,
+)
+
+/** A song somebody played, and when (ISO 8601). */
+@Serializable
+data class PersonPlay(val title: String, val artist: String = "", val provider: String = "", val playedAt: String = "")
 
 enum class PeopleList(val label: String) {
     FRIENDS("Friends"),

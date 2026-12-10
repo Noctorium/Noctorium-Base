@@ -293,6 +293,8 @@ enum class SearchKind(val displayName: String) {
     PLAYLISTS("Playlists"),
     /** Songs from a line of their words, as YouTube Music's own search finds them: see [AppState.searchLyricsLine]. */
     LYRICS("Lyrics"),
+    /** People on Noctorium, each opening their profile: what they play now and played last, as they let it be seen. */
+    USERS("Users"),
 }
 
 enum class SearchMode(val displayName: String) {
@@ -1356,7 +1358,11 @@ class AppState(
     }
 
     /** Music, Radio, Artists, Playlists and round again: what Ctrl+F does a second time, so the switch is there without the mouse. */
-    fun toggleSearchKind() = setSearchKind(SearchKind.entries[(mutableUi.value.searchKind.ordinal + 1) % SearchKind.entries.size])
+    fun toggleSearchKind() = searchKinds().let { kinds -> setSearchKind(kinds[(kinds.indexOf(mutableUi.value.searchKind) + 1) % kinds.size]) }
+
+    /** What the search can look for here: Users only once signed in to a Noctorium account, which finding people needs. */
+    fun searchKinds(): List<SearchKind> =
+        if (mutableAccount.value.user != null) SearchKind.entries else SearchKind.entries - SearchKind.USERS
 
     /** Whether a link pasted into the search box plays at once, rather than being searched for. */
     fun setPlayLinksFromSearch(enabled: Boolean) = updatePreferences { copy(playLinksFromSearch = enabled) }
@@ -1837,6 +1843,12 @@ class AppState(
         updatePreferences { copy(playerButtonOrder = movedButton(playerButtonOrder.ifEmpty { asShown }, button, by)) }
     fun resetPlayerButtonOrder() = updatePreferences { copy(playerButtonOrder = emptyList()) }
 
+    /** The editor's player bar, changed by [change]. */
+    fun editPlayerBar(change: CustomPlayerBar.() -> CustomPlayerBar) = updatePreferences { copy(customPlayerBar = customPlayerBar.normalised().change().normalised()) }
+
+    /** The editor's Now playing, changed by [change]. */
+    fun editNowPlaying(change: CustomNowPlaying.() -> CustomNowPlaying) = updatePreferences { copy(customNowPlaying = customNowPlaying.normalised().change().normalised()) }
+
     fun wearLook(look: WholeLook) = updatePreferences { wearing(look) }
     fun undoLook() = updatePreferences { withoutLook() }
     fun saveLook(name: String) = updatePreferences {
@@ -1860,6 +1872,8 @@ class AppState(
         )
     }
     fun setSurfaceStyle(style: SurfaceStyle) = updatePreferences { copy(surfaceStyle = style) }
+
+    fun setMaterialExpressive(on: Boolean) = updatePreferences { copy(materialExpressive = on) }
 
     /** The page behind the content as solid or as the wash glass bends, apart from the buttons' surface. */
     fun setBackgroundSurface(style: SurfaceStyle) = updatePreferences { copy(backgroundSurface = style) }
@@ -1904,6 +1918,8 @@ class AppState(
 
     fun setSettingsButton(placement: SettingsButton) = updatePreferences { copy(settingsButton = placement) }
     fun setVisualiser(style: VisualiserStyle) = updatePreferences { copy(visualiser = style) }
+
+    fun setVisualiserPlace(place: app.noctorium.settings.VisualiserPlace) = updatePreferences { copy(visualiserPlace = place) }
 
     /** The queue table's columns, in this order; the title is kept whatever is asked. See [QueueColumn.normalised]. */
     fun setQueueColumns(columns: List<QueueColumn>) = updatePreferences { copy(queueColumns = QueueColumn.normalised(columns)) }
@@ -5193,6 +5209,13 @@ class AppState(
             searchLyricsLine(text)
             return
         }
+        // People are found by the account's own search, shown from [people] rather than the search results.
+        if (mutableUi.value.searchKind == SearchKind.USERS) {
+            searchJob?.cancel()
+            mutableUi.update { it.copy(searchQuery = text, searchBang = null, searchLoading = false, errorMessage = null, searchResults = SearchResults()) }
+            searchPeople(text)
+            return
+        }
         mutableUi.update { it.copy(searchQuery = text, searchBang = parsed.bang, searchLoading = query.isNotBlank()) }
         searchJob?.cancel()
         searchJob = scope.launch {
@@ -6938,15 +6961,37 @@ class AppState(
         return if (token.isNullOrBlank()) PeopleReply(error = "Sign in again first.") else ask(token)
     }
 
-    /** Shows somebody's profile, as much of it as the listener may see. */
+    private var personJob: Job? = null
+
+    /**
+     * Shows somebody's profile, as much of it as the listener may see, and asks again every [PERSON_REFRESH_MS] while it
+     * stays open, so what they play now is what they play now.
+     */
     fun openPerson(username: String) {
-        scope.launch {
-            val reply = withPeopleToken { accountClient.person(it, username) }
-            mutablePeople.update { it.copy(opened = reply.people.firstOrNull() ?: it.opened, error = reply.error) }
+        personJob?.cancel()
+        personJob = scope.launch {
+            while (true) {
+                val reply = withPeopleToken { accountClient.person(it, username) }
+                mutablePeople.update { it.copy(opened = reply.people.firstOrNull() ?: it.opened, error = reply.error) }
+                delay(PERSON_REFRESH_MS)
+                if (mutablePeople.value.opened?.username != username) break
+            }
         }
     }
 
-    fun closePerson() = mutablePeople.update { it.copy(opened = null) }
+    fun closePerson() {
+        personJob?.cancel()
+        mutablePeople.update { it.copy(opened = null) }
+    }
+
+    /** Plays here the song somebody is playing: YouTube Music's best match for its artist and title. */
+    fun playWhatTheyPlay(track: app.noctorium.account.PersonTrack) {
+        scope.launch {
+            val found = playableFound(app.noctorium.songfind.FoundSong(title = track.title, artist = track.artist))
+            if (found == null) mutableUi.update { it.copy(errorMessage = "\"${track.title}\" was not found to play here.") }
+            else playFromSearch(found)
+        }
+    }
 
     /** Follows [person], or stops following them. */
     fun followPerson(person: Person) = actOnPerson(person, if (person.following) "unfollow" else "follow")
@@ -8260,6 +8305,7 @@ private const val RELEASES_PAGE = "https://github.com/Noctorium/Noctorium-Instal
 /** Credential-store key for the Noctorium account session. The password itself is never kept. */
 /** A letter typed after another starts the search again, so a name typed is one search and not ten. */
 private const val PEOPLE_TYPING_MS = 300L
+private const val PERSON_REFRESH_MS = 15_000L
 
 private const val NOCTORIUM_TOKEN = "noctorium.session_token"
 

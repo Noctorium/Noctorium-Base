@@ -174,3 +174,11 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
     /** The look the player's visualiser button opens: this one, or Bars where the visualiser is off in Settings. */
     fun orBars(): VisualiserStyle = if (this == OFF) BARS else this
 }
+
+/** Where Now playing shows the visualiser. Its button, as before, unless another place is chosen. */
+@Serializable
+enum class VisualiserPlace(val displayName: String, val description: String) {
+    BUTTON("On its button", "Shown where the cover is, while its button is on."),
+    UNDER_COVER("Under the cover", "A slim band under the cover, always moving with the music."),
+    BEHIND("Behind everything", "Large and soft behind Now playing, the cover and controls over it."),
+}

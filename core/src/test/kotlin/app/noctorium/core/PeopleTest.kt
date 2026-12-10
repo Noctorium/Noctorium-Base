@@ -20,7 +20,7 @@ class PeopleTest {
     private val asked = CopyOnWriteArrayList<String>()
     @Volatile private var following = false
 
-    private fun bo() = """{"username":"bo","name":"Bo","avatarUrl":null,"private":true,"following":$following,"followsYou":true,"friends":$following,"you":false,"visible":$following,"followers":${if (following) 2 else "null"},"followed":${if (following) 1 else "null"},"joined":null}"""
+    private fun bo() = """{"username":"bo","name":"Bo","avatarUrl":null,"private":true,"following":$following,"followsYou":true,"friends":$following,"you":false,"visible":$following,"followers":${if (following) 2 else "null"},"followed":${if (following) 1 else "null"},"joined":null,"nowPlaying":{"title":"Song","artist":"Band","updatedAt":"2026-12-10T10:00:00Z"},"recentPlays":[{"title":"Old","artist":"Band","provider":"YOUTUBE_MUSIC","playedAt":"2026-12-10T09:00:00Z"}]}"""
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { x ->
@@ -101,6 +101,21 @@ class PeopleTest {
         waitFor("the removal") { asked.any { "\"remove\"" in it } }
         state.closePerson()
         assertNull(state.people.value.opened)
+    }
+
+    @Test
+    fun `Users searches people, is offered only signed in, and an opened profile says what they play`() = signedIn { state ->
+        assertTrue(SearchKind.USERS in state.searchKinds())
+        state.setSearchKind(SearchKind.USERS)
+        state.search("bo")
+        waitFor("them") { state.people.value.found.isNotEmpty() }
+        assertEquals("bo", state.ui.value.searchQuery)
+        assertTrue(asked.any { "q=bo" in it })
+        state.openPerson("bo")
+        waitFor("their profile") { state.people.value.opened != null }
+        assertEquals("Song", state.people.value.opened!!.nowPlaying?.title)
+        assertEquals("Old", state.people.value.opened!!.recentPlays?.single()?.title)
+        state.closePerson()
     }
 
     @Test

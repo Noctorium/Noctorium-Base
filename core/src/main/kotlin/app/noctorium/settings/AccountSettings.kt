@@ -592,6 +592,11 @@ data class NoctoriumPreferences(
     /** Panels as solid colour, or as glass over a blurred wash of the cover. See [SurfaceStyle]. */
     val surfaceStyle: SurfaceStyle = SurfaceStyle.SOLID,
     /**
+     * Material 3 Expressive: big rounded shapes, and on a phone from Android 12 the colours of the wallpaper. Off,
+     * so the look is Noctorium's own until it is asked for; the Windows themes keep theirs either way.
+     */
+    val materialExpressive: Boolean = false,
+    /**
      * The page behind the content, apart from the buttons: solid, or the cover's wash that glass bends. Null follows
      * [surfaceStyle], which is how everyone who chose glass before the two came apart keeps what they had.
      */
@@ -777,6 +782,8 @@ data class NoctoriumPreferences(
     val volumeLook: VolumeLook = VolumeLook(),
     /** What the visualiser draws, where there is one on screen. Shared by every player, like the equaliser. */
     val visualiser: VisualiserStyle = VisualiserStyle.BARS,
+    /** Where Now playing shows it: see [VisualiserPlace]. */
+    val visualiserPlace: VisualiserPlace = VisualiserPlace.BUTTON,
     /** The columns of the queue's table in the Playlist layout, in their order. Read through [QueueColumn.normalised]. */
     @Serializable(with = QueueColumnListSerializer::class)
     val queueColumns: List<QueueColumn> = QueueColumn.DEFAULT,
@@ -843,6 +850,10 @@ data class NoctoriumPreferences(
     /** The player's buttons in the listener's order; empty is as each bar has them. See [inOrder]. */
     @Serializable(with = PlayerButtonListSerializer::class)
     val playerButtonOrder: List<PlayerButton> = emptyList(),
+    /** The player bar the listener built in its editor; off until turned on. See [CustomPlayerBar]. */
+    val customPlayerBar: CustomPlayerBar = CustomPlayerBar(),
+    /** Now playing as the listener built it in its editor; off until turned on. See [CustomNowPlaying]. */
+    val customNowPlaying: CustomNowPlaying = CustomNowPlaying(),
     /** Whole looks the listener kept, and how things were before the last one was put on, for Undo. */
     val savedLooks: List<WholeLook> = emptyList(),
     val lookBefore: WholeLook? = null,

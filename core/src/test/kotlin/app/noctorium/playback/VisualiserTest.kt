@@ -131,4 +131,36 @@ class VisualiserTest {
         AppStateHarness.waitFor("nobody to be watching again") { elsewhere.feed.subscriptionCount.value == 0 }
         scope.cancel()
     }
+    @Test
+    fun `the bars spread smoothly from the bands, through each band's own height`() {
+        val bands = listOf(.8f, .6f, .4f, .2f, .5f, .5f, .5f, .5f, .5f, 0f)
+        val bars = VisualiserMotion.spread(bands, 10)
+        assertEquals(.8f, bars[0], absoluteTolerance = .001f)
+        assertEquals(.6f + VisualiserMotion.TILT_PER_BAND, bars[1], absoluteTolerance = .001f)
+        assertEquals(0f, bars[9], "a silent band is not lifted")
+        val many = VisualiserMotion.spread(bands, 48)
+        assertEquals(48, many.size)
+        assertTrue(many.all { it in 0f..1f })
+        assertTrue(VisualiserMotion.spread(emptyList(), 48).all { it == 0f })
+    }
+
+    @Test
+    fun `bars rise eased, fall under gravity, and the caps wait before falling`() {
+        val motion = VisualiserMotion(4)
+        val loud = AudioAnalysis(bands = List(10) { .9f }, rms = listOf(.7f), peaks = listOf(.8f))
+        motion.step(loud, 1f / 60)
+        assertTrue(motion.bars[0] in .3f..<.9f, "not all at once: ${motion.bars[0]}")
+        repeat(30) { motion.step(loud, 1f / 60) }
+        assertEquals(.9f, motion.bars[0], absoluteTolerance = .01f)
+        assertEquals(.7f, motion.rms[1], absoluteTolerance = .01f, "one channel stands for both")
+        motion.step(null, 1f / 60)
+        val first = .9f - motion.bars[0]
+        motion.step(null, 1f / 60)
+        assertTrue(.9f - motion.bars[0] > first * 2, "falling faster as it goes")
+        assertTrue(motion.caps[0] > .89f, "the cap holds")
+        repeat(120) { motion.step(null, 1f / 60) }
+        assertTrue(motion.silent)
+        motion.step(loud, 1f / 60, moving = false)
+        assertEquals(.9f, motion.bars[0], absoluteTolerance = .001f)
+    }
 }

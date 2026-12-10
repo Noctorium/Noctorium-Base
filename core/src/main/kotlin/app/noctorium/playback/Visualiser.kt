@@ -1,6 +1,8 @@
 package app.noctorium.playback
 
 import app.noctorium.settings.Equalizer
+import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.log10
 
 /** What an engine can tell about the sound it is playing: a spectrum, the channels' levels, or nothing. */
@@ -78,5 +80,103 @@ object Visualiser {
             sums[bandOf(k * binHz)] += power.toDouble()
         }
         return sums.map { sum -> if (sum <= 0.0) 0f else level((10 * log10(sum)).toFloat()) }
+    }
+}
+
+/**
+ * The visualiser as it moves on screen, the same on every player: [bars] spread smoothly from the ten measured bands,
+ * rising quickly but eased so a frame's jitter does not flicker, falling under gravity, with a cap held a moment over
+ * each at the highest it reached. [step] it once per screen frame with the latest measurement.
+ */
+class VisualiserMotion(val barCount: Int = DEFAULT_BARS, channels: Int = 2) {
+    val bars = FloatArray(barCount)
+    val caps = FloatArray(barCount)
+    val rms = FloatArray(channels)
+    val peaks = FloatArray(channels)
+    private val falling = FloatArray(barCount)
+    private val capFalling = FloatArray(barCount)
+    private val capHeld = FloatArray(barCount)
+    private val levelFalling = FloatArray(channels * 2)
+
+    /** Whether everything has come to rest at nothing, so a screen can stop drawing frames until the sound returns. */
+    val silent: Boolean get() = bars.all { it <= 0f } && caps.all { it <= 0f } && rms.all { it <= 0f } && peaks.all { it <= 0f }
+
+    /** Moves on by [seconds] towards [frame]; without [moving] (animations off) everything stands where the frame says. */
+    fun step(frame: AudioAnalysis?, seconds: Float, moving: Boolean = true) {
+        val wanted = spread(frame?.bands.orEmpty(), barCount)
+        val dt = seconds.coerceIn(0f, .1f)
+        val rise = 1f - exp(-RISE_PER_SECOND * dt)
+        for (i in 0 until barCount) {
+            bars[i] = if (!moving) wanted[i] else ease(bars[i], wanted[i], rise, dt, falling, i)
+            if (!moving || bars[i] >= caps[i]) {
+                caps[i] = bars[i]
+                capHeld[i] = 0f
+                capFalling[i] = 0f
+            } else if (capHeld[i] < CAP_HOLD_SECONDS) {
+                capHeld[i] += dt
+            } else {
+                capFalling[i] += CAP_GRAVITY * dt
+                caps[i] = (caps[i] - capFalling[i] * dt).coerceAtLeast(bars[i])
+            }
+        }
+        for (c in rms.indices) {
+            val r = frame?.rms?.getOrNull(c) ?: frame?.rms?.firstOrNull() ?: 0f
+            val p = frame?.peaks?.getOrNull(c) ?: frame?.peaks?.firstOrNull() ?: 0f
+            rms[c] = if (!moving) r else ease(rms[c], r, rise, dt, levelFalling, c * 2)
+            peaks[c] = if (!moving) p else ease(peaks[c], p, 1f, dt, levelFalling, c * 2 + 1)
+        }
+    }
+
+    /** Up eased by [rise], down under gravity, whose speed [speeds] keeps from frame to frame. */
+    private fun ease(shown: Float, wanted: Float, rise: Float, dt: Float, speeds: FloatArray, at: Int): Float {
+        if (wanted >= shown) {
+            speeds[at] = 0f
+            return shown + (wanted - shown) * rise
+        }
+        speeds[at] += GRAVITY * dt
+        return (shown - speeds[at] * dt).coerceAtLeast(wanted)
+    }
+
+    companion object {
+        /** Enough bars to read as a spectrum rather than as ten blocks, few enough to stay bars on a phone. */
+        const val DEFAULT_BARS = 48
+
+        /** How quickly a bar closes on a louder frame: most of the way in a frame and a half at 60 a second. */
+        const val RISE_PER_SECOND = 38f
+
+        /** How a bar falls once the sound under it drops, in heights a second each second: all the way in about half a second. */
+        const val GRAVITY = 7f
+
+        /** How long a cap stays at a peak before it falls, and how it falls then. */
+        const val CAP_HOLD_SECONDS = .45f
+        const val CAP_GRAVITY = 2.2f
+
+        /**
+         * The treble's lift, in height per band: music is quieter the higher it goes, about 3 dB an octave, which
+         * would leave the right of every spectrum all but empty. Each octave band is lifted by those 3 dB.
+         */
+        const val TILT_PER_BAND = 3f / -Visualiser.FLOOR_DB
+
+        /**
+         * The measured [bands] as [count] heights, low to high: a smooth curve through them (Catmull-Rom, so it
+         * passes through each band's own height), with the treble lifted by [TILT_PER_BAND]. Nothing for no bands.
+         */
+        fun spread(bands: List<Float>, count: Int): FloatArray {
+            val out = FloatArray(count)
+            if (bands.isEmpty() || count <= 0) return out
+            val tilted = FloatArray(bands.size) { i -> if (bands[i] <= 0f) 0f else (bands[i] + TILT_PER_BAND * i).coerceIn(0f, 1f) }
+            if (tilted.size == 1 || count == 1) return out.apply { fill(tilted.average().toFloat()) }
+            val last = tilted.size - 1
+            fun at(i: Int) = tilted[i.coerceIn(0, last)]
+            for (j in 0 until count) {
+                val x = j * last.toFloat() / (count - 1)
+                val i = floor(x).toInt().coerceAtMost(last - 1)
+                val t = x - i
+                val (p0, p1, p2, p3) = listOf(at(i - 1), at(i), at(i + 1), at(i + 2))
+                val y = .5f * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+                out[j] = y.coerceIn(0f, 1f)
+            }
+            return out
+        }
     }
 }

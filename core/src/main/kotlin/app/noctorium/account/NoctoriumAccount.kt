@@ -42,6 +42,8 @@ data class NoctoriumUser(
     val username: String? = null,
     /** Private: the rest of its profile is for its friends. */
     val private: Boolean = false,
+    /** Whether the profile shows what is playing and was played, to whoever may see it. On unless turned off. */
+    val shareListening: Boolean = true,
     val friends: Int = 0,
     val followers: Int = 0,
     val following: Int = 0,
@@ -472,6 +474,7 @@ class NoctoriumAccountClient(
             linked = NoctoriumUser.LinkedServices(flag("linked", "discord"), flag("linked", "telegram")),
             username = node["username"]?.jsonPrimitive?.contentOrNull,
             private = node["private"]?.jsonPrimitive?.contentOrNull == "true",
+            shareListening = node["shareListening"]?.jsonPrimitive?.contentOrNull != "false",
             friends = count("friends"),
             followers = count("followers"),
             following = count("following"),
