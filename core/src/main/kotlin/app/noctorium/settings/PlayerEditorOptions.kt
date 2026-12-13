@@ -67,7 +67,7 @@ val EDITOR_SWATCHES: List<Long> = listOf(
 )
 
 private fun sizeLabels(element: BarElement): (PartSize) -> String = when (element) {
-    BarElement.SPACER -> { s -> if (s == PartSize.HUGE) "Fill the gap" else s.displayName }
+    BarElement.SPACER, BarElement.SEEK -> { s -> if (s == PartSize.HUGE) "Fill the gap" else s.displayName }
     else -> { s -> s.displayName }
 }
 
@@ -86,6 +86,7 @@ fun barPartOptions(element: BarElement): List<EditorOption<BarItem>> = buildList
         BarElement.TITLE -> add(choice("Shows", "title", TitleLines.entries, { it.displayName }, { it.title }, { t, v -> t.copy(title = v) }))
         BarElement.TIME -> add(choice("Shows", "time", TimeShown.entries, { it.displayName }, { it.time }, { t, v -> t.copy(time = v) }))
         BarElement.PLAY -> add(choice("Button", "play", PlayStyle.entries, { it.displayName }, { it.play }, { t, v -> t.copy(play = v) }))
+        BarElement.SEEK -> add(ToggleOption("Times after it", "timesAfter", "Both times together after the bar, as a toolbar has them; off, one at each end.", { it.timesAfter }, { t, v -> t.copy(timesAfter = v) }))
         else -> Unit
     }
 }
@@ -107,14 +108,24 @@ fun playerBarOptions(): List<EditorOption<CustomPlayerBar>> = listOf(
     NumberOption("Room at the ends", "padding", 0..40, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 12),
 )
 
-private val ALIGNED = setOf(NowPlayingBlock.COVER, NowPlayingBlock.TITLE, NowPlayingBlock.ARTIST, NowPlayingBlock.INFO, NowPlayingBlock.UP_NEXT)
+private val ALIGNED = NowPlayingBlock.entries.toSet() - NowPlayingBlock.SPACER
+private val WIDENED = setOf(
+    NowPlayingBlock.SEEKBAR, NowPlayingBlock.VISUALISER, NowPlayingBlock.VOLUME, NowPlayingBlock.QUEUE, NowPlayingBlock.LYRICS,
+    NowPlayingBlock.TOOLS, NowPlayingBlock.UP_NEXT,
+)
+
+/** The "Lined up" choice: the layout's own way first, then each of [BlockAlign]. */
+private fun <T> alignChoice(name: String, own: String, get: (T) -> BlockAlign?, set: (T, BlockAlign?) -> T) = ChoiceOption<T>(
+    name, "align", listOf(own) + BlockAlign.entries.map { it.displayName },
+    { (get(it)?.ordinal ?: -1) + 1 }, { t, i -> set(t, if (i == 0) null else BlockAlign.entries[i - 1]) },
+)
 private val COLOURED = setOf(
     NowPlayingBlock.TITLE, NowPlayingBlock.SEEKBAR, NowPlayingBlock.CONTROLS, NowPlayingBlock.INFO, NowPlayingBlock.UP_NEXT,
-    NowPlayingBlock.VISUALISER, NowPlayingBlock.QUEUE, NowPlayingBlock.VOLUME,
+    NowPlayingBlock.VISUALISER, NowPlayingBlock.QUEUE, NowPlayingBlock.VOLUME, NowPlayingBlock.LIKE,
 )
 private val SIZED = setOf(
     NowPlayingBlock.COVER, NowPlayingBlock.TITLE, NowPlayingBlock.CONTROLS, NowPlayingBlock.LYRICS, NowPlayingBlock.UP_NEXT,
-    NowPlayingBlock.VISUALISER, NowPlayingBlock.INFO, NowPlayingBlock.QUEUE, NowPlayingBlock.SPACER,
+    NowPlayingBlock.VISUALISER, NowPlayingBlock.INFO, NowPlayingBlock.QUEUE, NowPlayingBlock.SPACER, NowPlayingBlock.LIKE,
 )
 
 /** What the inspector offers for the Now playing block [block], on the desktop or the phone. */
@@ -127,15 +138,12 @@ fun nowPlayingBlockOptions(block: NowPlayingBlock, desktop: Boolean = false): Li
         }
         add(choice("Size", "size", PartSize.entries, label, { it.size }, { t, v -> t.copy(size = v) }))
     }
-    if (block in ALIGNED) {
-        add(
-            ChoiceOption(
-                "Lined up", "align", listOf("The app's own") + BlockAlign.entries.map { it.displayName },
-                { (it.align?.ordinal ?: -1) + 1 }, { t, i -> t.copy(align = if (i == 0) null else BlockAlign.entries[i - 1]) },
-            ),
-        )
+    if (block in ALIGNED) add(alignChoice("Lined up", "As the whole is", { it.align }, { t, v -> t.copy(align = v) }))
+    if (block in WIDENED) add(NumberOption("Width", "width", 30..100, { it.width }, { t, v -> t.copy(width = v) }, auto = "The app's own", fallback = 80, unit = "%"))
+    if (block != NowPlayingBlock.SPACER) {
+        add(NumberOption("Room above", "gap", 0..120, { it.gapAbove }, { t, v -> t.copy(gapAbove = v ?: 0) }))
+        add(ToggleOption("Next to the one above", "beside", "In one row with the block above it, rather than under it.", { it.beside }, { t, v -> t.copy(beside = v) }))
     }
-    if (block != NowPlayingBlock.SPACER) add(NumberOption("Room above", "gap", 0..120, { it.gapAbove }, { t, v -> t.copy(gapAbove = v ?: 0) }))
     if (block in COLOURED) {
         add(choice("Colour", "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
         add(ColourOption("My colour", "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
@@ -157,6 +165,13 @@ fun nowPlayingOptions(desktop: Boolean): List<EditorOption<CustomNowPlaying>> = 
     add(choice("Background", "background", NowPlayingBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }))
     add(ColourOption("Background colour", "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == NowPlayingBackground.CUSTOM }))
     add(NumberOption("Room at the sides", "padding", 0..64, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 24))
+    add(alignChoice("Line everything up", "The app's own", { it.align }, { t, v -> t.copy(align = v) }))
+    add(
+        ChoiceOption(
+            "Up and down", "vertical", listOf("The app's own") + VerticalPlace.entries.map { it.displayName },
+            { (it.vertical?.ordinal ?: -1) + 1 }, { t, i -> t.copy(vertical = if (i == 0) null else VerticalPlace.entries[i - 1]) },
+        ),
+    )
     if (desktop) add(NumberOption("Widest", "maxWidth", 360..1600, { it.maxWidth }, { t, v -> t.copy(maxWidth = v ?: 720) }))
 }
 

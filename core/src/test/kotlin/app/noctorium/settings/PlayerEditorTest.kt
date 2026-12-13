@@ -98,6 +98,34 @@ class PlayerEditorTest {
     }
 
     @Test
+    fun `blocks beside the one above share its row, widths stay in bounds, and the new parts start put away`() {
+        val np = CustomNowPlaying(
+            blocks = listOf(BlockItem(NowPlayingBlock.TITLE, beside = true), BlockItem(NowPlayingBlock.COVER), BlockItem(NowPlayingBlock.CONTROLS, beside = true, width = 5), BlockItem(NowPlayingBlock.SEEKBAR)),
+        ).normalised()
+        assertEquals(listOf(listOf(NowPlayingBlock.TITLE), listOf(NowPlayingBlock.COVER, NowPlayingBlock.CONTROLS), listOf(NowPlayingBlock.SEEKBAR)), np.rows.map { row -> row.map { it.value.block } })
+        assertEquals(30, np.blocks.first { it.block == NowPlayingBlock.CONTROLS }.width)
+        val bar = CustomPlayerBar().normalised()
+        listOf(BarElement.SEEK, BarElement.STOP, BarElement.ADD, BarElement.MENU, BarElement.CLOCK, BarElement.BACK_10, BarElement.FORWARD_10)
+            .forEach { e -> assertFalse(bar.items.single { it.element == e }.shown, e.name) }
+        assertFalse(CustomNowPlaying().normalised().blocks.single { it.block == NowPlayingBlock.LIKE }.shown)
+        val seek = bar.add(BarElement.SEEK, BarZone.CENTRE)
+        assertFalse(seek.fills(BarZone.CENTRE))
+        assertTrue(seek.with(seek.items.indexOfFirst { it.element == BarElement.SEEK }) { copy(size = PartSize.HUGE) }.fills(BarZone.CENTRE))
+    }
+
+    @Test
+    fun `a bar too low for two lines puts the artist beside the title`() {
+        val title = BarItem(BarElement.TITLE, BarZone.START)
+        assertFalse(CustomPlayerBar(height = CustomPlayerBar.LOWEST).twoLineTitle(title))
+        assertTrue(CustomPlayerBar().twoLineTitle(title))
+        assertTrue(CustomPlayerBar().twoLineTitle(title.copy(size = PartSize.HUGE)))
+        // Just above the lowest, two lines would still be cut: they stay on one until there is room.
+        assertFalse(CustomPlayerBar(height = 43).twoLineTitle(title))
+        // Bigger system text needs a taller bar for two lines.
+        assertFalse(CustomPlayerBar(height = 50).twoLineTitle(title, fontScale = 1.3f))
+    }
+
+    @Test
     fun `undo and redo, with a dragged slider one change`() {
         val history = EditHistory<Int>()
         history.record(1, "height"); history.record(2, "height"); history.record(3, "height")

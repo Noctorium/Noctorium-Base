@@ -31,6 +31,14 @@ enum class BarElement(val displayName: String, val repeatable: Boolean = false, 
     VISUALISER("Visualiser"),
     SPEED("Speed"),
     SLEEP("Sleep timer"),
+    /** A slider to seek with among the buttons, as the Toolbar bar has it; it takes the room left, as the title does. */
+    SEEK("Seek bar"),
+    STOP("Stop"),
+    ADD("Add to a playlist"),
+    MENU("Song menu"),
+    CLOCK("Clock"),
+    BACK_10("Back 10 s"),
+    FORWARD_10("Forward 10 s"),
     SPACER("Space", repeatable = true),
     DIVIDER("Divider", repeatable = true),
     ;
@@ -92,7 +100,20 @@ data class BarItem(
     val time: TimeShown = TimeShown.BOTH,
     /** For the play button. */
     val play: PlayStyle = PlayStyle.STANDARD,
+    /** For the seek bar: both times together after it, as a toolbar has them, rather than one at each end. */
+    val timesAfter: Boolean = true,
 )
+
+/** The room a Seek bar part takes, in dp, at [size]; null for one that takes what room is left. */
+fun seekWidth(size: PartSize): Int? = when (size) {
+    PartSize.SMALL -> 120
+    PartSize.MEDIUM -> 200
+    PartSize.LARGE -> 320
+    PartSize.HUGE -> null
+}
+
+/** The seconds the Back and Forward parts jump by. */
+const val JUMP_MS = 10_000L
 
 /** One of the editor's starting points. */
 data class EditorPreset<T>(val name: String, val about: String, val value: T)
@@ -138,6 +159,18 @@ data class CustomPlayerBar(
             padding = padding?.coerceIn(0, 40),
         )
     }
+
+    /** Whether [zone] holds a part that takes what room is left: a space or a seek bar set to fill the gap. */
+    fun fills(zone: BarZone): Boolean = inZone(zone).any {
+        (it.element == BarElement.SPACER && spacerWidth(it.size) == null) || (it.element == BarElement.SEEK && seekWidth(it.size) == null)
+    }
+
+    /**
+     * Whether the title part [item] has room for the title over the artist; a lower bar puts them on one line, so the
+     * artist is not cut in half. Two lines take about 36 dp at Medium (grown by the system's [fontScale]), and the bar
+     * keeps a few dp above and below.
+     */
+    fun twoLineTitle(item: BarItem, fontScale: Float = 1f): Boolean = height >= 36 * item.size.scale * fontScale + 8
 
     /** What [zone] draws, in its order. */
     fun inZone(zone: BarZone): List<BarItem> = items.filter { it.zone == zone && it.shown }
@@ -234,6 +267,13 @@ data class CustomPlayerBar(
                 ) { copy(height = 72) },
             ),
             EditorPreset(
+                "Toolbar style", "Buttons, the song, then a seek bar that fills the gap and the volume",
+                bar(
+                    BarElement.PREVIOUS to S, BarElement.PLAY to S, BarElement.NEXT to S, BarElement.DIVIDER to S, BarElement.COVER to S,
+                    BarElement.TITLE to S, BarElement.SEEK to E, BarElement.VOLUME to E,
+                ) { copy(progress = BarProgress.NONE).let { b -> b.with(b.items.indexOfFirst { it.element == BarElement.SEEK }) { copy(size = PartSize.HUGE) } } },
+            ),
+            EditorPreset(
                 "Colourful", "The bar in the cover's colour",
                 bar(BarElement.COVER to S, BarElement.TITLE to S, BarElement.LIKE to E, BarElement.PLAY to E, BarElement.NEXT to E) {
                     copy(background = BarBackground.COVER_COLOUR, corner = 16, floating = true, margin = 8)
@@ -258,6 +298,7 @@ enum class NowPlayingBlock(val displayName: String, val repeatable: Boolean = fa
     INFO("Album"),
     QUEUE("Next songs"),
     VOLUME("Volume"),
+    LIKE("Like and the song menu"),
     SPACER("Space", repeatable = true),
     ;
 
@@ -267,6 +308,10 @@ enum class NowPlayingBlock(val displayName: String, val repeatable: Boolean = fa
 /** Which way a block lines up; null on a block is the app's own way. */
 @Serializable
 enum class BlockAlign(val displayName: String) { START("Left"), CENTRE("Middle"), END("Right") }
+
+/** Where the blocks sit up and down when none of them takes the room left; null on the layout is the app's own. */
+@Serializable
+enum class VerticalPlace(val displayName: String) { TOP("Top"), MIDDLE("Middle"), BOTTOM("Bottom") }
 
 /** Behind Now playing. [AS_SET] is the backdrop chosen under Now playing. */
 @Serializable
@@ -292,6 +337,10 @@ data class BlockItem(
     val maxLines: Int = 2,
     /** For the controls: shuffle and repeat either side; null for the app's own -- the phone has them, the desktop not. */
     val sideButtons: Boolean? = null,
+    /** How much of the width it takes, in percent; null for the app's own. */
+    val width: Int? = null,
+    /** Drawn in one row with the block above it rather than under it. */
+    val beside: Boolean = false,
 )
 
 @Serializable
@@ -306,11 +355,15 @@ data class CustomNowPlaying(
     val padding: Int? = null,
     /** How wide it may be on a big window, in dp. */
     val maxWidth: Int = 720,
+    /** How every block lines up unless it says otherwise; null for the app's own. */
+    val align: BlockAlign? = null,
+    /** Up and down, when no block takes the room left. */
+    val vertical: VerticalPlace? = null,
 ) {
     fun normalised(): CustomNowPlaying {
         val unique = mutableSetOf<NowPlayingBlock>()
         val ordered = blocks.filter { if (it.block.repeatable) it.shown else unique.add(it.block) }
-            .map { it.copy(gapAbove = it.gapAbove.coerceIn(0, 120), maxLines = it.maxLines.coerceIn(1, 4)) }
+            .map { it.copy(gapAbove = it.gapAbove.coerceIn(0, 120), maxLines = it.maxLines.coerceIn(1, 4), width = it.width?.coerceIn(30, 100)) }
         val missing = NowPlayingBlock.entries.filter { !it.repeatable && it !in unique }.map { BlockItem(it, shown = false) }
         return copy(blocks = ordered + missing, padding = padding?.coerceIn(0, 64), maxWidth = maxWidth.coerceIn(360, 1600))
     }
@@ -321,6 +374,12 @@ data class CustomNowPlaying(
     val placed: List<IndexedValue<BlockItem>> get() = blocks.withIndex().filter { it.value.shown }
 
     val hidden: List<IndexedValue<BlockItem>> get() = blocks.withIndex().filter { !it.value.shown }
+
+    /** The blocks drawn, top to bottom, each row the blocks set beside the one above them; most rows hold one. */
+    val rows: List<List<IndexedValue<BlockItem>>> get() = placed.fold(mutableListOf<MutableList<IndexedValue<BlockItem>>>()) { rows, block ->
+        if (block.value.beside && rows.isNotEmpty()) rows.last().add(block) else rows.add(mutableListOf(block))
+        rows
+    }
 
     fun with(index: Int, change: BlockItem.() -> BlockItem): CustomNowPlaying =
         copy(blocks = blocks.mapIndexed { i, it -> if (i == index) it.change() else it })
@@ -392,6 +451,14 @@ data class CustomNowPlaying(
             EditorPreset(
                 "Minimal", "Cover, title and play",
                 layout(BlockItem(NowPlayingBlock.COVER), BlockItem(NowPlayingBlock.TITLE), BlockItem(NowPlayingBlock.CONTROLS, sideButtons = false)),
+            ),
+            EditorPreset(
+                "Side by side", "A small cover with the song and the controls beside it, lined up on the left",
+                layout(
+                    BlockItem(NowPlayingBlock.COVER, size = PartSize.SMALL), BlockItem(NowPlayingBlock.TITLE, beside = true),
+                    BlockItem(NowPlayingBlock.SEEKBAR, gapAbove = 16), BlockItem(NowPlayingBlock.CONTROLS), BlockItem(NowPlayingBlock.LIKE, beside = true),
+                    BlockItem(NowPlayingBlock.QUEUE, gapAbove = 16),
+                ) { copy(align = BlockAlign.START, vertical = VerticalPlace.TOP) },
             ),
             EditorPreset(
                 "Everything", "Every block there is",
