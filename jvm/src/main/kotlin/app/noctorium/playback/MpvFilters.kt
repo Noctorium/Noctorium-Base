@@ -139,7 +139,10 @@ internal fun audioFilterChain(
     /** The visualiser's meter, last of all so it measures what is heard: [levelsMeter] or [spectrumMeter]. */
     meter: String? = null,
     stage: BoostStage = BoostStage.of(boostPercent, 1f),
+    /** "Same loudness": the song's own gain, first, so everything after hears the song at the level it plays at. */
+    levelDb: Double = 0.0,
 ): String = listOfNotNull(
+    levelDb.takeIf { it != 0.0 }?.let { "@noctorium-level:lavfi=[volume=${String.format(Locale.ROOT, "%.2f", it)}dB]" },
     voiceFilter(equalizer),
     equalizerFilter(equalizer),
     boostFilter(equalizer, boostPercent, support, stage),

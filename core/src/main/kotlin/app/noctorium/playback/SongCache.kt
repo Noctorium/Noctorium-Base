@@ -95,6 +95,14 @@ class SongCache(private val folder: () -> Path?) {
 
         fun stem(track: Track): String = DownloadStore.fileStem(track.provider, track.id)
 
+        /** The file type an address serves, for a song saved from it: YouTube says it in `mime`, others in the path. */
+        fun extensionOf(address: String): String {
+            val mime = Regex("[?&]mime=audio(?:%2F|/)(\\w+)").find(address)?.groupValues?.get(1)
+            if (mime != null) return if (mime == "mp4") "m4a" else mime
+            val path = address.substringBefore('?').substringAfterLast('/')
+            return path.substringAfterLast('.', "").lowercase().takeIf { it in setOf("mp3", "m4a", "opus", "ogg", "webm", "aac", "flac") } ?: "audio"
+        }
+
         /** "1.2 GB", "340 MB": how much the cache takes, for Settings. */
         fun describe(bytes: Long): String = when {
             bytes >= 1024 * MB -> "%.1f GB".format(java.util.Locale.ROOT, bytes / (1024.0 * MB))

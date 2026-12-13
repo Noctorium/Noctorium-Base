@@ -68,6 +68,49 @@ class SongCacheLiveCheck {
         }
     }
 
+    /** The next song saved ahead from its address, then played: from the disk, and sooner than streamed. */
+    @Test
+    fun `a song loaded ahead plays from the disk at once`() {
+        if (!enabled) return
+        val mpv = System.getenv("NOCTORIUM_MPV")?.let(Path::of) ?: BackendLocator.mpv() ?: return
+        val folder = Files.createTempDirectory("song-cache-ahead")
+        val cache = SongCache { folder }
+        val resolver = YtDlpService().apply { useNoctoriumEngine(true) }
+        val track = Track(ProviderType.YOUTUBE_MUSIC, "PzYrr7K1dvU", "Ahead check", listOf(Artist("n", "Nobody", ProviderType.YOUTUBE_MUSIC)),
+            durationMs = 240_000, sourceUrl = "https://music.youtube.com/watch?v=PzYrr7K1dvU")
+        val levels = SongLevels { folder.resolve("song-levels.json") }
+        val engine = MpvPlaybackEngine(resolver, executable = { mpv }, audioOutput = "null", songCache = cache, songLevels = levels)
+        suspend fun toSound(player: MpvPlaybackEngine): Long {
+            val pressed = System.nanoTime()
+            player.play(track)
+            withTimeoutOrNull(10_000) { while (player.state.value.positionMs <= 0) delay(10) }
+            return (System.nanoTime() - pressed) / 1_000_000
+        }
+        try {
+            runBlocking {
+                val address = resolver.resolveAudio(track.sourceUrl)
+                val streamed = MpvPlaybackEngine(resolver, executable = { mpv }, audioOutput = "null")
+                try { println("streamed, from play to sound: ${toSound(streamed)} ms") } finally { streamed.close() }
+                engine.setSameLoudness(true)
+                val loading = System.nanoTime()
+                engine.loadAhead(track, address)
+                val kept = assertNotNull(cache.file(track), "saved ahead")
+                println("loaded ahead in ${(System.nanoTime() - loading) / 1_000_000} ms: ${Files.size(kept)} bytes, ${kept.fileName}")
+                // Measured as soon as it is saved, so it starts at its own level.
+                val level = assertNotNull(withTimeoutOrNull(15_000) { while (levels.level(track) == null) delay(100); levels.level(track) }, "measured")
+                println("measured ${(System.nanoTime() - loading) / 1_000_000} ms after the load began: $level, plays ${SongLevels.gainDb(level)} dB")
+                assertTrue(Files.size(kept) > 1_000_000)
+                assertEquals(kept.toString(), engine.mediaAddress(track))
+                println("from the disk, from play to sound: ${toSound(engine)} ms")
+                assertEquals(PlaybackStatus.PLAYING, engine.state.value.status, engine.state.value.errorMessage)
+            }
+        } finally {
+            engine.close()
+            resolver.useNoctoriumEngine(false)
+            folder.toFile().deleteRecursively()
+        }
+    }
+
     /** Repeat-one goes round, streamed with the cache on and again from the kept file. */
     @Test
     fun `repeat-one loops a streamed song and its kept copy`() {

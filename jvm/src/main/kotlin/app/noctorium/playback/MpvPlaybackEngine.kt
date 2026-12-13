@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -213,7 +214,49 @@ class MpvPlaybackEngine(
     private val audioOutput: String? = null,
     /** Where each song is kept once mpv has the whole of it; null keeps nothing, as in the tests. */
     private val songCache: SongCache? = null,
+    /** How loud each song measured, for "Same loudness"; null measures nothing, as in the tests. */
+    private val songLevels: SongLevels? = null,
 ) : PlaybackEngine {
+    @Volatile private var sameLoudness = false
+    /** The gain the song playing was started with: set at each start, so a song never changes level part way. */
+    @Volatile private var levelDb = 0.0
+    private val measuring = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    override suspend fun setSameLoudness(on: Boolean) {
+        sameLoudness = on
+    }
+
+    /**
+     * Measures [file], [track]'s whole song on the disk, with mpv's ebur128 filter, and remembers the level: about a
+     * second a song, off the playing thread. Once per song; nothing with "Same loudness" off.
+     */
+    private fun measureLater(track: Track, file: Path) {
+        val levels = songLevels ?: return
+        if (!sameLoudness || levels.level(track) != null || !measuring.add(track.queueKey)) return
+        val mpv = executable() ?: return
+        scope.launch(Dispatchers.IO) {
+            val log = java.nio.file.Files.createTempFile("noctorium-level", ".log")
+            try {
+                val process = ProcessBuilder(
+                    mpv.toString(), "--no-config", "--no-video", "--ao=null", "--ao-null-untimed", "--terminal=no",
+                    // The log file is always verbose, which is where ebur128's summary is said.
+                    "--log-file=$log", "--af=lavfi=[ebur128=peak=true]", "--", file.toString(),
+                ).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                // A broken file is not to leave an mpv running for ever.
+                if (!process.waitFor(2, java.util.concurrent.TimeUnit.MINUTES)) process.destroyForcibly()
+                // Latin-1 reads any byte: song tags in the log are not always valid UTF-8, and only numbers are wanted.
+                val level = SongLevels.fromEbur128(java.nio.file.Files.readAllLines(log, Charsets.ISO_8859_1))
+                if (level != null) levels.remember(track, level)
+                PlaybackLog.event("song_measured", mapOf("track" to track.queueKey, "lufs" to level?.lufs, "peakDb" to level?.peakDb))
+            } catch (e: Exception) {
+                PlaybackLog.event("song_measured", mapOf("track" to track.queueKey, "error" to e.message))
+            } finally {
+                runCatching { java.nio.file.Files.deleteIfExists(log) }
+                measuring.remove(track.queueKey)
+            }
+        }
+    }
+
     private val mutableState = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
     private var process: Process? = null
@@ -612,6 +655,9 @@ class MpvPlaybackEngine(
         lengthProbes = 0
         // A stream is kept once it is whole; a file, downloaded or kept already, is not kept again.
         keepDone = if (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://")) null else track.queueKey
+        levelDb = if (sameLoudness) SongLevels.gainDb(songLevels?.level(track)) else 0.0
+        // A song on the disk not measured yet is measured now, for its next play.
+        if (keepDone != null) runCatching { Path.of(mediaUrl) }.getOrNull()?.let { measureLater(track, it) }
         ipcEndpoint = createIpcEndpoint()
         PlaybackLog.event(
             "playback_starting",
@@ -631,7 +677,7 @@ class MpvPlaybackEngine(
         val (filters, volume) = filtersMutex.withLock {
             val meter = meterNow()
             val stage = wantedStage()
-            val chain = audioFilterChain(equalizer, boostPercent, filterSupport, meter?.first, stage)
+            val chain = audioFilterChain(equalizer, boostPercent, filterSupport, meter?.first, stage, levelDb)
             installedMeter.value = meter?.let { MeterTarget(endpoint, it.second) }
             appliedChain = chain
             writtenStage = stage
@@ -771,7 +817,7 @@ class MpvPlaybackEngine(
         // The booster's filter keeps the numbers it was written with while it stays; a new one starts with the ones wanted.
         val written = if (booster && boosterRunning) writtenStage else wanted
         val meter = meterNow()
-        val chain = audioFilterChain(equalizer, boostPercent, filterSupport, meter?.first, written)
+        val chain = audioFilterChain(equalizer, boostPercent, filterSupport, meter?.first, written, levelDb)
         var changed = false
         if (chain != appliedChain) {
             sendCommand("set_property", JsonPrimitive("af"), JsonPrimitive(chain))
@@ -791,7 +837,7 @@ class MpvPlaybackEngine(
             if (sent.isSuccess) {
                 liveStage = wanted
             } else {
-                val rewritten = audioFilterChain(equalizer, boostPercent, filterSupport, meter?.first, wanted)
+                val rewritten = audioFilterChain(equalizer, boostPercent, filterSupport, meter?.first, wanted, levelDb)
                 sendCommand("set_property", JsonPrimitive("af"), JsonPrimitive(rewritten))
                 appliedChain = rewritten
                 writtenStage = wanted
@@ -1067,6 +1113,7 @@ class MpvPlaybackEngine(
         val written = runCatching { sendCommand("dump-cache", JsonPrimitive(0), JsonPrimitive(end + 1), JsonPrimitive(part.toString())) }
         val kept = written.isSuccess && withContext(Dispatchers.IO) { cache.keep(track, part) }
         if (written.isFailure) runCatching { java.nio.file.Files.deleteIfExists(part) }
+        if (kept) cache.file(track)?.let { measureLater(track, it) }
         PlaybackLog.event("song_kept", mapOf("track" to track.queueKey, "kept" to kept, "detail" to written.exceptionOrNull()?.message))
     }
 
@@ -1076,6 +1123,38 @@ class MpvPlaybackEngine(
         cache.maxBytes = maxBytes
         // Off keeps what is kept (Settings clears it); a smaller size makes room at once.
         if (on) scope.launch(Dispatchers.IO) { cache.trim() }
+    }
+
+    override suspend fun loadAhead(track: Track, address: String) {
+        val cache = songCache ?: return
+        if (!address.startsWith("http") || "m3u8" in address || downloadedFile(track) != null || cache.file(track) != null) return
+        val part = cache.partFor(track, SongCache.extensionOf(address)) ?: return
+        val kept = withContext(Dispatchers.IO) {
+            // One request from the first byte: YouTube sends a ranged request at full speed and throttles a plain one.
+            val ask = okhttp3.Request.Builder().url(address).header("Range", "bytes=0-").build()
+            runCatching {
+                app.noctorium.net.Http.shared.newCall(ask).execute().use { reply ->
+                    check(reply.code == 200 || reply.code == 206) { "HTTP ${reply.code}" }
+                    reply.body!!.byteStream().use { input ->
+                        java.nio.file.Files.newOutputStream(part).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                ensureActive() // the next song changed: stop at once
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                            }
+                        }
+                    }
+                }
+                cache.keep(track, part)
+            }.onFailure { error ->
+                runCatching { java.nio.file.Files.deleteIfExists(part) }
+                if (error is CancellationException) throw error
+            }.getOrDefault(false)
+        }
+        PlaybackLog.event("loaded_ahead", mapOf("track" to track.queueKey, "kept" to kept))
+        if (kept) cache.file(track)?.let { measureLater(track, it) }
     }
 
     override fun songCacheBytes(): Long = songCache?.bytes() ?: 0L

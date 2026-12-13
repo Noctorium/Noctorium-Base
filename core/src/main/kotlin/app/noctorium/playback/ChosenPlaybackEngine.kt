@@ -145,6 +145,8 @@ class ChosenPlaybackEngine(
     override fun setSongCache(on: Boolean, maxBytes: Long) = standard.setSongCache(on, maxBytes)
     override fun songCacheBytes(): Long = standard.songCacheBytes()
     override fun clearSongCache() = standard.clearSongCache()
+    override suspend fun loadAhead(track: Track, address: String) = standard.loadAhead(track, address)
+    override suspend fun setSameLoudness(on: Boolean) = both { it.setSameLoudness(on) }
 
     override fun close() {
         runCatching { standard.close() }

@@ -65,8 +65,21 @@ suspend fun checkAudioAddress(
         return AddressVerdict.INCONCLUSIVE
     }
     val reply = http.send(address, method = "HEAD", timeoutSeconds = timeoutSeconds)
-    return verdictForStatus(reply.status)
+    val verdict = verdictForStatus(reply.status)
+    // YouTube can serve an address's start and refuse the rest, so a song that began would stop part way. Where the
+    // address says how long the file is, its last byte is asked for too: one byte, and the honest answer.
+    val length = lengthOf(address) ?: return verdict
+    if (verdict == AddressVerdict.REJECTED) return verdict
+    val end = http.send(address, headers = mapOf("Range" to "bytes=${length - 1}-${length - 1}"), timeoutSeconds = timeoutSeconds)
+    return when (verdictForStatus(end.status)) {
+        AddressVerdict.REJECTED -> AddressVerdict.REJECTED
+        else -> verdict
+    }
 }
+
+/** The file's length in bytes, from the `clen` a YouTube address carries; null where there is none. */
+internal fun lengthOf(address: String): Long? =
+    Regex("[?&]clen=(\\d+)").find(address)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
 
 /**
  * Long enough for a CDN on a slow connection to answer, short enough not to be felt.

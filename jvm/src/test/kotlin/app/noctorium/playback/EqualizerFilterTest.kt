@@ -25,6 +25,14 @@ class EqualizerFilterTest {
     }
 
     @Test
+    fun `a song's own level comes first, and only when it has one`() {
+        assertEquals("@noctorium-level:lavfi=[volume=-3.30dB]", audioFilterChain(EqualizerSettings(), boostPercent = 100, levelDb = -3.3))
+        val boosted = audioFilterChain(EqualizerSettings(), boostPercent = 200, levelDb = 2.0)
+        assertTrue(boosted.startsWith("@noctorium-level:lavfi=[volume=2.00dB],"), boosted)
+        assertEquals(audioFilterChain(EqualizerSettings(), boostPercent = 200), audioFilterChain(EqualizerSettings(), boostPercent = 200, levelDb = 0.0))
+    }
+
+    @Test
     fun `voice down takes the middle out, apart from the curve`() {
         assertEquals(
             "@noctorium-voice:lavfi=[aformat=channel_layouts=stereo,pan=stereo|c0=0.500*c0-0.500*c1|c1=0.500*c1-0.500*c0]",

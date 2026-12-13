@@ -1,0 +1,185 @@
+package app.noctorium.settings
+
+/*
+ * What the editor pages let be changed about each part and about the whole, said once here so the phone's and the
+ * desktop's inspectors offer the same things under the same names: each app only draws these four kinds of control.
+ */
+
+/** One thing the inspector can change about a [T]: a part, a block, or the whole bar or screen. */
+sealed interface EditorOption<T> {
+    val name: String
+    /** Changes with the same key one after another are one change to undo: a slider being dragged. */
+    val key: String
+    /** Whether it means anything for [value] as it is: the margin only while floating, say. */
+    val shownFor: (T) -> Boolean
+}
+
+/** One of [labels]. */
+class ChoiceOption<T>(
+    override val name: String,
+    override val key: String,
+    val labels: List<String>,
+    val chosen: (T) -> Int,
+    val pick: (T, Int) -> T,
+    override val shownFor: (T) -> Boolean = { true },
+) : EditorOption<T>
+
+/** A number of dp in [range]; [auto] names the app's own amount where null means that. */
+class NumberOption<T>(
+    override val name: String,
+    override val key: String,
+    val range: IntRange,
+    val get: (T) -> Int?,
+    val set: (T, Int?) -> T,
+    val auto: String? = null,
+    /** What the slider starts at when the app's own is turned off. */
+    val fallback: Int = range.first,
+    val unit: String = "dp",
+    override val shownFor: (T) -> Boolean = { true },
+) : EditorOption<T>
+
+class ToggleOption<T>(
+    override val name: String,
+    override val key: String,
+    val about: String,
+    val get: (T) -> Boolean,
+    val set: (T, Boolean) -> T,
+    override val shownFor: (T) -> Boolean = { true },
+) : EditorOption<T>
+
+/** A colour, as 0xAARRGGBB. */
+class ColourOption<T>(
+    override val name: String,
+    override val key: String,
+    val get: (T) -> Long,
+    val set: (T, Long) -> T,
+    override val shownFor: (T) -> Boolean = { true },
+) : EditorOption<T>
+
+private inline fun <T, reified E : Enum<E>> choice(
+    name: String, key: String, entries: List<E>, crossinline label: (E) -> String,
+    crossinline get: (T) -> E, crossinline set: (T, E) -> T, noinline shownFor: (T) -> Boolean = { true },
+) = ChoiceOption<T>(name, key, entries.map { label(it) }, { entries.indexOf(get(it)).coerceAtLeast(0) }, { t, i -> set(t, entries[i]) }, shownFor)
+
+/** The colours the inspector offers as swatches, before "any colour". */
+val EDITOR_SWATCHES: List<Long> = listOf(
+    0xFF8AB4F8, 0xFF81C995, 0xFFFDD663, 0xFFF28B82, 0xFFFF8BCB, 0xFFC58AF9, 0xFF78D9EC, 0xFFFCAD70, 0xFFFFFFFF, 0xFF9AA0A6, 0xFF202124, 0xFF000000,
+)
+
+private fun sizeLabels(element: BarElement): (PartSize) -> String = when (element) {
+    BarElement.SPACER -> { s -> if (s == PartSize.HUGE) "Fill the gap" else s.displayName }
+    else -> { s -> s.displayName }
+}
+
+/** What the inspector offers for the bar part [element]. */
+fun barPartOptions(element: BarElement): List<EditorOption<BarItem>> = buildList {
+    if (element != BarElement.DIVIDER) add(choice("Size", "size", PartSize.entries, sizeLabels(element), { it.size }, { t, v -> t.copy(size = v) }))
+    if (element != BarElement.COVER && element != BarElement.SPACER) {
+        add(choice("Colour", "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
+        add(ColourOption("My colour", "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
+    }
+    when (element) {
+        BarElement.COVER -> {
+            add(choice("Shape", "cover", CoverShape.entries, { it.displayName }, { it.cover }, { t, v -> t.copy(cover = v) }))
+            add(ToggleOption("Spin while playing", "spin", "Turns slowly, like a record.", { it.spin }, { t, v -> t.copy(spin = v) }))
+        }
+        BarElement.TITLE -> add(choice("Shows", "title", TitleLines.entries, { it.displayName }, { it.title }, { t, v -> t.copy(title = v) }))
+        BarElement.TIME -> add(choice("Shows", "time", TimeShown.entries, { it.displayName }, { it.time }, { t, v -> t.copy(time = v) }))
+        BarElement.PLAY -> add(choice("Button", "play", PlayStyle.entries, { it.displayName }, { it.play }, { t, v -> t.copy(play = v) }))
+        else -> Unit
+    }
+}
+
+/** What the inspector offers for the bar as a whole. */
+fun playerBarOptions(): List<EditorOption<CustomPlayerBar>> = listOf(
+    NumberOption("Height", "height", CustomPlayerBar.LOWEST..CustomPlayerBar.HIGHEST, { it.height }, { t, v -> t.copy(height = v ?: 64) }),
+    choice("Progress", "progress", BarProgress.entries, { it.displayName }, { it.progress }, { t, v -> t.copy(progress = v) }),
+    NumberOption(
+        "Line thickness", "thickness", 1..10, { it.thickness }, { t, v -> t.copy(thickness = v) }, auto = "The seek bar style's own", fallback = 3,
+        shownFor = { it.progress == BarProgress.TOP || it.progress == BarProgress.BOTTOM },
+    ),
+    choice("Background", "background", BarBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }),
+    ColourOption("Background colour", "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == BarBackground.CUSTOM }),
+    NumberOption("Corners", "corner", 0..32, { it.corner }, { t, v -> t.copy(corner = v ?: 0) }),
+    ToggleOption("Floating", "floating", "Off the edges of the screen, as a card.", { it.floating }, { t, v -> t.copy(floating = v) }),
+    NumberOption("Room around it", "margin", 0..32, { it.margin }, { t, v -> t.copy(margin = v ?: 0) }, shownFor = { it.floating }),
+    NumberOption("Room between parts", "spacing", 0..24, { it.spacing }, { t, v -> t.copy(spacing = v ?: 0) }),
+    NumberOption("Room at the ends", "padding", 0..40, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 12),
+)
+
+private val ALIGNED = setOf(NowPlayingBlock.COVER, NowPlayingBlock.TITLE, NowPlayingBlock.ARTIST, NowPlayingBlock.INFO, NowPlayingBlock.UP_NEXT)
+private val COLOURED = setOf(
+    NowPlayingBlock.TITLE, NowPlayingBlock.SEEKBAR, NowPlayingBlock.CONTROLS, NowPlayingBlock.INFO, NowPlayingBlock.UP_NEXT,
+    NowPlayingBlock.VISUALISER, NowPlayingBlock.QUEUE, NowPlayingBlock.VOLUME,
+)
+private val SIZED = setOf(
+    NowPlayingBlock.COVER, NowPlayingBlock.TITLE, NowPlayingBlock.CONTROLS, NowPlayingBlock.LYRICS, NowPlayingBlock.UP_NEXT,
+    NowPlayingBlock.VISUALISER, NowPlayingBlock.INFO, NowPlayingBlock.QUEUE, NowPlayingBlock.SPACER,
+)
+
+/** What the inspector offers for the Now playing block [block], on the desktop or the phone. */
+fun nowPlayingBlockOptions(block: NowPlayingBlock, desktop: Boolean = false): List<EditorOption<BlockItem>> = buildList {
+    if (block in SIZED) {
+        val label: (PartSize) -> String = when (block) {
+            NowPlayingBlock.SPACER -> { s -> if (s == PartSize.HUGE) "Fill the room" else s.displayName }
+            NowPlayingBlock.QUEUE -> { s -> "${queueLength(s)} songs" }
+            else -> { s -> s.displayName }
+        }
+        add(choice("Size", "size", PartSize.entries, label, { it.size }, { t, v -> t.copy(size = v) }))
+    }
+    if (block in ALIGNED) {
+        add(
+            ChoiceOption(
+                "Lined up", "align", listOf("The app's own") + BlockAlign.entries.map { it.displayName },
+                { (it.align?.ordinal ?: -1) + 1 }, { t, i -> t.copy(align = if (i == 0) null else BlockAlign.entries[i - 1]) },
+            ),
+        )
+    }
+    if (block != NowPlayingBlock.SPACER) add(NumberOption("Room above", "gap", 0..120, { it.gapAbove }, { t, v -> t.copy(gapAbove = v ?: 0) }))
+    if (block in COLOURED) {
+        add(choice("Colour", "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
+        add(ColourOption("My colour", "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
+    }
+    when (block) {
+        NowPlayingBlock.COVER -> {
+            add(choice("Shape", "cover", CoverShape.entries, { it.displayName }, { it.cover }, { t, v -> t.copy(cover = v) }))
+            add(ToggleOption("Shadow", "shadow", "Lifted off the page.", { it.shadow }, { t, v -> t.copy(shadow = v) }))
+            add(ToggleOption("Spin while playing", "spin", "Turns slowly, like a record.", { it.spin }, { t, v -> t.copy(spin = v) }))
+        }
+        NowPlayingBlock.TITLE -> add(NumberOption("Title lines", "maxLines", 1..4, { it.maxLines }, { t, v -> t.copy(maxLines = v ?: 2) }, unit = ""))
+        NowPlayingBlock.CONTROLS -> add(ToggleOption("Shuffle and repeat", "sideButtons", "Either side of the controls.", { it.sideButtons ?: !desktop }, { t, v -> t.copy(sideButtons = v) }))
+        else -> Unit
+    }
+}
+
+/** What the inspector offers for Now playing as a whole; [desktop] adds how wide it may grow. */
+fun nowPlayingOptions(desktop: Boolean): List<EditorOption<CustomNowPlaying>> = buildList {
+    add(choice("Background", "background", NowPlayingBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }))
+    add(ColourOption("Background colour", "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == NowPlayingBackground.CUSTOM }))
+    add(NumberOption("Room at the sides", "padding", 0..64, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 24))
+    if (desktop) add(NumberOption("Widest", "maxWidth", 360..1600, { it.maxWidth }, { t, v -> t.copy(maxWidth = v ?: 720) }))
+}
+
+/** How many songs the Next songs block lists at [size]. */
+fun queueLength(size: PartSize): Int = when (size) {
+    PartSize.SMALL -> 2
+    PartSize.MEDIUM -> 3
+    PartSize.LARGE -> 5
+    PartSize.HUGE -> 8
+}
+
+/** How tall a Space block is at [size], in dp; null for one that takes what room is left. */
+fun spacerHeight(size: PartSize): Int? = when (size) {
+    PartSize.SMALL -> 12
+    PartSize.MEDIUM -> 24
+    PartSize.LARGE -> 48
+    PartSize.HUGE -> null
+}
+
+/** How wide a Space part is at [size], in dp; null for one that takes what room is left. */
+fun spacerWidth(size: PartSize): Int? = when (size) {
+    PartSize.SMALL -> 6
+    PartSize.MEDIUM -> 12
+    PartSize.LARGE -> 24
+    PartSize.HUGE -> null
+}

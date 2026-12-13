@@ -87,6 +87,43 @@ class AddressCheckTest {
     }
 
     @Test
+    fun `an address that serves its start and refuses its end is rejected`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200))
+        server.enqueue(MockResponse().setResponseCode(403))
+        val verdict = checkAudioAddress(server.url("/videoplayback?itag=251&clen=4000").toString(), http)
+        assertEquals(AddressVerdict.REJECTED, verdict)
+        assertEquals("HEAD", server.takeRequest().method)
+        val end = server.takeRequest()
+        assertEquals("GET", end.method)
+        assertEquals("bytes=3999-3999", end.getHeader("Range"), "only the last byte is asked for")
+    }
+
+    @Test
+    fun `an address served to its end is accepted, and one without a length is asked once`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200))
+        server.enqueue(MockResponse().setResponseCode(206).setBody("x"))
+        assertEquals(AddressVerdict.ACCEPTED, checkAudioAddress(server.url("/videoplayback?clen=10").toString(), http))
+        server.enqueue(MockResponse().setResponseCode(200))
+        assertEquals(AddressVerdict.ACCEPTED, checkAudioAddress(server.url("/videoplayback").toString(), http))
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `a bad moment at the end does not condemn the address`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200))
+        server.enqueue(MockResponse().setResponseCode(503))
+        assertEquals(AddressVerdict.ACCEPTED, checkAudioAddress(server.url("/videoplayback?clen=10").toString(), http))
+    }
+
+    @Test
+    fun `the length is read from clen and nowhere else`() {
+        assertEquals(4_000L, lengthOf("https://x.googlevideo.com/videoplayback?itag=251&clen=4000&dur=1"))
+        assertEquals(null, lengthOf("https://x.googlevideo.com/videoplayback?itag=251"))
+        assertEquals(null, lengthOf("https://x/videoplayback?aclen=12"))
+        assertEquals(null, lengthOf("https://x/videoplayback?clen=0"))
+    }
+
+    @Test
     fun `something that is not a web address is not worth asking about`() = runBlocking {
         // Downloaded files and anything else local reach the player by another route entirely, so this
         // must not try to open them and must not report them bad.

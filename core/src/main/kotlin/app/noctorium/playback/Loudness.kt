@@ -25,31 +25,58 @@ object Loudness {
     const val SILENCE = -70.0
 
     /** The integrated loudness of [samples], interleaved [channels] at a time, in LUFS. */
-    fun integrated(samples: FloatArray, channels: Int, sampleRate: Int): Double {
-        require(channels > 0 && sampleRate > 0)
-        val frames = samples.size / channels
-        val block = (sampleRate * 0.4).toInt()
-        val step = (sampleRate * 0.1).toInt()
-        if (frames < block) return SILENCE
+    fun integrated(samples: FloatArray, channels: Int, sampleRate: Int): Double =
+        Meter(channels, sampleRate).apply { add(samples, 0, samples.size / channels) }.integrated()
+
+    /**
+     * The same measure taken as the sound goes by, a buffer at a time: a whole song in a few kilobytes, which is how
+     * the phone measures a song while it plays it. [peak] is the loudest sample's level, in dBFS.
+     */
+    class Meter(private val channels: Int, private val sampleRate: Int) {
+        init {
+            require(channels > 0 && sampleRate > 0)
+        }
+        private val step = (sampleRate * 0.1).toInt()
+        private val weightings = Array(channels) { Weighting(sampleRate) }
         // The weighted sound's squares, summed over each 100 ms step and across the channels.
-        val steps = frames / step
-        val power = DoubleArray(steps)
-        for (channel in 0 until channels) {
-            val weighting = Weighting(sampleRate)
-            for (index in 0 until steps * step) {
-                val weighed = weighting.filter(samples[index * channels + channel].toDouble())
-                power[index / step] += weighed * weighed
+        private val power = ArrayList<Double>()
+        private var current = 0.0
+        private var inStep = 0
+        private var loudest = 0f
+
+        val peak: Double get() = if (loudest <= 0f) Double.NEGATIVE_INFINITY else 20 * log10(loudest.toDouble())
+
+        /** [frames] frames of [samples], interleaved, from [offset]. */
+        fun add(samples: FloatArray, offset: Int, frames: Int) {
+            var at = offset
+            repeat(frames) {
+                for (channel in 0 until channels) {
+                    val sample = samples[at++]
+                    val size = kotlin.math.abs(sample)
+                    if (size > loudest) loudest = size
+                    val weighed = weightings[channel].filter(sample.toDouble())
+                    current += weighed * weighed
+                }
+                if (++inStep == step) {
+                    power += current
+                    current = 0.0
+                    inStep = 0
+                }
             }
         }
-        // Each block is four steps.
-        val blocks = DoubleArray((steps - 3).coerceAtLeast(0)) { first ->
-            (power[first] + power[first + 1] + power[first + 2] + power[first + 3]) / block
+
+        fun integrated(): Double {
+            val block = (sampleRate * 0.4).toInt()
+            // Each block is four steps.
+            val blocks = (0 until (power.size - 3).coerceAtLeast(0)).map { first ->
+                (power[first] + power[first + 1] + power[first + 2] + power[first + 3]) / block
+            }
+            val audible = blocks.filter { loudnessOf(it) > SILENCE }
+            if (audible.isEmpty()) return SILENCE
+            val relative = loudnessOf(audible.average()) - 10.0
+            val counted = audible.filter { loudnessOf(it) > relative }
+            return loudnessOf(counted.average())
         }
-        val audible = blocks.filter { loudnessOf(it) > SILENCE }
-        if (audible.isEmpty()) return SILENCE
-        val relative = loudnessOf(audible.average()) - 10.0
-        val counted = audible.filter { loudnessOf(it) > relative }
-        return loudnessOf(counted.average())
     }
 
     private fun loudnessOf(meanSquare: Double): Double =

@@ -39,6 +39,8 @@ import app.noctorium.domain.ARTIST_NAMED
 import app.noctorium.playback.MusicBackend
 import app.noctorium.playback.QueueManager
 import app.noctorium.playback.Crossfade
+import app.noctorium.playback.isSoundCloudPreview
+import app.noctorium.playback.soundCloudRefusal
 import app.noctorium.playback.RepeatMode
 import app.noctorium.playback.PlaybackLog
 import app.noctorium.playback.SessionProbe
@@ -6081,13 +6083,19 @@ class AppState(
      */
     private suspend fun playableElsewhereIfRefused(track: Track): Track {
         if (track.provider != ProviderType.SOUNDCLOUD || downloads.localFile(track) != null) return track
-        val failure = try {
-            withContext(Dispatchers.IO) { ytDlp.resolveAudio(track.sourceUrl) }
-            return track
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            error
+        // A Go+ track resolves without complaint -- to its thirty-second preview -- so it is taken as refused here.
+        val preview = isSoundCloudPreview(track.durationMs)
+        val failure = if (preview) {
+            BackendException(soundCloudRefusal("go+")!!, unavailableHere = true)
+        } else {
+            try {
+                withContext(Dispatchers.IO) { ytDlp.resolveAudio(track.sourceUrl) }
+                return track
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                error
+            }
         }
         // Before anything else: SoundCloud's own API, which serves streams the extractors do not read -- on the phone,
         // a track whose only stream is 96k AAC over HLS -- the way SoundCloud's own site plays them.
@@ -6103,7 +6111,8 @@ class AppState(
         val query = ReferenceMatch.searchQuery(track)
         val candidates = runCatching { youTubeSongSearch(query, limit = 8) }.getOrDefault(emptyList())
             .ifEmpty { runCatching { ytDlp.search(ProviderType.YOUTUBE_MUSIC, query, limit = 8) }.getOrDefault(emptyList()) }
-        val match = ReferenceMatch.choose(track, candidates) ?: return track
+        // A preview's thirty seconds say nothing about the song's real length.
+        val match = ReferenceMatch.choose(if (preview) track.copy(durationMs = null) else track, candidates) ?: return track
         val elsewhere = ReferenceMatch.resolved(track, match)
         queue.replace(track.queueKey, elsewhere)
         likeMessage("$refusal Playing it from YouTube Music instead.")
@@ -6278,6 +6287,8 @@ class AppState(
      */
     fun setSongCache(on: Boolean) = updatePreferences { copy(songCache = on) }
     fun setSongCacheSize(megabytes: Long) = updatePreferences { copy(songCacheMb = megabytes.coerceIn(64L, 65_536L)) }
+    fun setLoadNextAhead(on: Boolean) = updatePreferences { copy(loadNextAhead = on) }
+    fun setSameLoudness(on: Boolean) = updatePreferences { copy(sameLoudness = on) }
 
     /** How much the kept songs take now, read from the disk: call off the main thread. */
     fun songCacheBytes(): Long = runCatching { player.songCacheBytes() }.getOrDefault(0L)
@@ -6290,6 +6301,10 @@ class AppState(
         scope.launch {
             mutableSettings.map { it.preferences.songCache to it.preferences.songCacheMb }.distinctUntilChanged()
                 .collect { (on, mb) -> runCatching { player.setSongCache(on, mb * app.noctorium.playback.SongCache.MB) } }
+        }
+        scope.launch {
+            mutableSettings.map { it.preferences.sameLoudness }.distinctUntilChanged()
+                .collect { on -> runCatching { player.setSameLoudness(on) } }
         }
         scope.launch {
             combine(mutableSettings.map { it.preferences.crossfadeSeconds }, together.map { it.inRoom }) { seconds, room -> if (room) 0 else seconds }
@@ -6661,7 +6676,8 @@ class AppState(
                 prefetchJob = upcoming?.let { track ->
                     launch {
                         delay(PREFETCH_AFTER_MS)
-                        prefetch(track)
+                        val playable = prefetch(track) ?: return@launch
+                        loadAhead(playable)
                     }
                 }
             }
@@ -6691,22 +6707,36 @@ class AppState(
         }
     }
 
-    /** The address for [track], looked up now and remembered by the backend. Quiet about failure. */
-    private suspend fun prefetch(track: Track) {
+    /** The address for [track], looked up now and remembered by the backend; the track it is for. Quiet about failure. */
+    private suspend fun prefetch(track: Track): Track? {
         // A downloaded track needs no address, and a reference -- a Spotify, Apple Music, Deezer or Tidal track --
         // needs matching first, which is done here too, since the match is remembered and is the slower half of
         // playing one.
-        if (downloads.localFile(track) != null) return
+        if (downloads.localFile(track) != null) return null
         // Played by Spotify's app, which needs nothing looked up in advance.
-        if (playsOnSpotify(track)) return
+        if (playsOnSpotify(track)) return null
         val playable = if (track.provider.isReference) {
-            runCatching { resolveReference(track, quiet = true) }.getOrNull() ?: return
+            runCatching { resolveReference(track, quiet = true) }.getOrNull() ?: return null
         } else {
             track
         }
-        if (playable.sourceUrl.isBlank()) return
+        if (playable.sourceUrl.isBlank()) return null
         PlaybackLog.event("prefetch", mapOf("track" to playable.queueKey))
         ytDlp.prefetchAudio(playable.sourceUrl)
+        return playable
+    }
+
+    /**
+     * The whole of the next song saved into the song cache while this one plays, when asked for in Settings: skipping
+     * to it then starts from the disk. Not on a metered connection, and not with the song cache off. Cancelled with
+     * the prefetch when the next song changes.
+     */
+    private suspend fun loadAhead(track: Track) {
+        val preferences = settings.value.preferences
+        if (!preferences.loadNextAhead || !preferences.songCache || system.isConnectionMetered()) return
+        val address = runCatching { withContext(Dispatchers.IO) { ytDlp.resolveAudio(track.sourceUrl) } }.getOrNull() ?: return
+        PlaybackLog.event("load_ahead", mapOf("track" to track.queueKey))
+        runCatching { player.loadAhead(track, address) }.onFailure { if (it is CancellationException) throw it }
     }
 
     /**

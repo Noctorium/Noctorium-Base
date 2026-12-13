@@ -155,6 +155,8 @@ class RoutingPlaybackEngine(
     override fun setSongCache(on: Boolean, maxBytes: Long) = local.setSongCache(on, maxBytes)
     override fun songCacheBytes(): Long = local.songCacheBytes()
     override fun clearSongCache() = local.clearSongCache()
+    override suspend fun loadAhead(track: Track, address: String) = local.loadAhead(track, address)
+    override suspend fun setSameLoudness(on: Boolean) = local.setSameLoudness(on)
 
     override fun close() {
         mirror?.cancel()

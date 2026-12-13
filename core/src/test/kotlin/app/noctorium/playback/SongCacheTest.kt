@@ -67,4 +67,18 @@ class SongCacheTest {
         cache.clear()
         assertEquals(0L, cache.bytes())
     }
+
+    @Test
+    fun `a song saved ahead is named for what it is`() {
+        assertEquals("webm", SongCache.extensionOf("https://rr2.googlevideo.com/videoplayback?itag=251&mime=audio%2Fwebm&clen=1"))
+        assertEquals("m4a", SongCache.extensionOf("https://rr2.googlevideo.com/videoplayback?itag=140&mime=audio%2Fmp4"))
+        assertEquals("mp3", SongCache.extensionOf("https://cf-media.sndcdn.com/abc.128.mp3?Policy=x"))
+        assertEquals("audio", SongCache.extensionOf("https://example.com/stream?id=4"))
+        // Found again by its name whatever its type, as the player looks for it.
+        val track = song("w")
+        val part = cache.partFor(track, "webm")!!
+        Files.write(part, ByteArray(32 * 1024))
+        assertTrue(cache.keep(track, part))
+        assertEquals("webm", cache.file(track)!!.fileName.toString().substringAfterLast('.'))
+    }
 }

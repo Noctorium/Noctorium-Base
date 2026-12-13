@@ -6,6 +6,7 @@ import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.playback.BackendException
 import app.noctorium.playback.MusicBackend
+import app.noctorium.playback.isSoundCloudPreview
 import app.noctorium.playback.soundCloudRefusal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,6 +69,25 @@ class SoundCloudElsewhereTest {
             waitFor("the SoundCloud track to be handed to the player") { engine.calls.contains("play odesza/a-moment-apart") }
             assertNull(state.likes.value.message)
         }
+    }
+
+    @Test
+    fun `a Go+ preview plays in full from YouTube Music, though SoundCloud hands over its thirty seconds`() {
+        val engine = AppStateHarness.Engine()
+        val found = AppStateHarness.Backend { provider, _ -> if (provider == ProviderType.YOUTUBE_MUSIC) listOf(recording) else emptyList() }
+        AppStateHarness.state(engine = engine, backend = found).use { state ->
+            state.play(locked.copy(durationMs = 30_000))
+            waitFor("the YouTube Music copy to play") { state.playback.value.track?.id == "yt-a-moment-apart" }
+            waitFor("the reason") { state.likes.value.message != null }
+            assertTrue(state.likes.value.message!!.startsWith("This is a SoundCloud Go+ track"), state.likes.value.message)
+        }
+    }
+
+    @Test
+    fun `only exactly thirty seconds is taken for a preview`() {
+        assertTrue(isSoundCloudPreview(30_000))
+        assertEquals(false, isSoundCloudPreview(30_001))
+        assertEquals(false, isSoundCloudPreview(null))
     }
 
     @Test

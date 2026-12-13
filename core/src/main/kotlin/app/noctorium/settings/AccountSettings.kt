@@ -641,6 +641,10 @@ data class NoctoriumPreferences(
      */
     val songCache: Boolean = true,
     val songCacheMb: Long = app.noctorium.playback.SongCache.DEFAULT_MB,
+    /** The next song in the queue saved into the song cache while this one plays, so skipping to it is instant. Off by default. */
+    val loadNextAhead: Boolean = false,
+    /** Every song brought to the same loudness, from its second play on (the first measures it). Off by default. See [app.noctorium.playback.SongLevels]. */
+    val sameLoudness: Boolean = false,
     val startPage: StartPage = StartPage.HOME,
     val settingsButton: SettingsButton = SettingsButton.HOME,
     /**

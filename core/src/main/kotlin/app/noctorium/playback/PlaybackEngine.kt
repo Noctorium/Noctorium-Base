@@ -112,6 +112,15 @@ interface PlaybackEngine : AutoCloseable {
     fun clearSongCache() {}
 
     /**
+     * Saves [track] into the song cache now, from [address], so that playing it next starts from the disk. Nothing
+     * for an engine with no cache, a song already kept, or an address that is not a single file. Cancellable.
+     */
+    suspend fun loadAhead(track: Track, address: String) {}
+
+    /** "Same loudness": each song measured once and played at [SongLevels.TARGET_LUFS] from then on, from the next song. */
+    suspend fun setSameLoudness(on: Boolean) {}
+
+    /**
      * The booster's level, from [VolumeBoost.OFF_PERCENT] (off) to [VolumeBoost.MAX_PERCENT], applied at once
      * -- without a gap where the engine can -- and to every track after. Always behind a limiter, so a high
      * level is loud and not broken. Told at start and on every change, like the equaliser.

@@ -19,6 +19,14 @@ class BackendException(
 ) : Exception(message, cause)
 
 /**
+ * Whether a SoundCloud listing is a Go+ track's preview: SoundCloud lists those as exactly thirty seconds, and the
+ * extractors then hand over those thirty seconds without complaint.
+ */
+fun isSoundCloudPreview(durationMs: Long?): Boolean = durationMs == SOUNDCLOUD_PREVIEW_MS
+
+const val SOUNDCLOUD_PREVIEW_MS = 30_000L
+
+/**
  * Why SoundCloud will not hand over a track's audio, in a sentence, from what the extractor said; null for anything
  * else. yt-dlp's words are matched on the desktop, and the phone's extractor says the same things.
  */
