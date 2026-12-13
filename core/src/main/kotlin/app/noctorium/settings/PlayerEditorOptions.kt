@@ -89,6 +89,8 @@ fun barPartOptions(element: BarElement): List<EditorOption<BarItem>> = buildList
         BarElement.SEEK -> add(ToggleOption("Times after it", "timesAfter", "Both times together after the bar, as a toolbar has them; off, one at each end.", { it.timesAfter }, { t, v -> t.copy(timesAfter = v) }))
         else -> Unit
     }
+    add(ChoiceOption("Row", "line", listOf("Top", "Second", "Third"), { it.line.coerceIn(0, CustomPlayerBar.LINES - 1) }, { t, i -> t.copy(line = i) }))
+    add(ToggleOption("On a panel", "panel", "A panel behind it, shared with the parts beside it that are on one.", { it.panel }, { t, v -> t.copy(panel = v) }))
 }
 
 /** What the inspector offers for the bar as a whole. */
@@ -106,6 +108,7 @@ fun playerBarOptions(): List<EditorOption<CustomPlayerBar>> = listOf(
     NumberOption("Room around it", "margin", 0..32, { it.margin }, { t, v -> t.copy(margin = v ?: 0) }, shownFor = { it.floating }),
     NumberOption("Room between parts", "spacing", 0..24, { it.spacing }, { t, v -> t.copy(spacing = v ?: 0) }),
     NumberOption("Room at the ends", "padding", 0..40, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 12),
+    NumberOption("Width", "width", 320..1600, { it.width }, { t, v -> t.copy(width = v) }, auto = "The whole window", fallback = 560),
 )
 
 private val ALIGNED = NowPlayingBlock.entries.toSet() - NowPlayingBlock.SPACER
@@ -173,6 +176,8 @@ fun nowPlayingOptions(desktop: Boolean): List<EditorOption<CustomNowPlaying>> = 
         ),
     )
     if (desktop) add(NumberOption("Widest", "maxWidth", 360..1600, { it.maxWidth }, { t, v -> t.copy(maxWidth = v ?: 720) }))
+    add(NumberOption("Left column", "leftWidth", 20..60, { it.leftWidth }, { t, v -> t.copy(leftWidth = v) }, auto = "Shares evenly", fallback = 35, unit = "%", shownFor = { it.placed(NowPlayingZone.LEFT).isNotEmpty() }))
+    add(NumberOption("Right column", "rightWidth", 20..60, { it.rightWidth }, { t, v -> t.copy(rightWidth = v) }, auto = "Shares evenly", fallback = 35, unit = "%", shownFor = { it.placed(NowPlayingZone.RIGHT).isNotEmpty() }))
 }
 
 /** How many songs the Next songs block lists at [size]. */

@@ -70,15 +70,72 @@ class PlayerEditorTest {
         val np = CustomNowPlaying().normalised().add(NowPlayingBlock.SPACER).add(NowPlayingBlock.SPACER).add(NowPlayingBlock.LYRICS)
         assertEquals(2, np.shownBlocks.count { it.block == NowPlayingBlock.SPACER })
         assertEquals(NowPlayingBlock.LYRICS, np.shownBlocks.last().block)
-        assertEquals(NowPlayingBlock.TOOLS, np.moveTo(np.blocks.indexOfFirst { it.block == NowPlayingBlock.TOOLS }, 0).shownBlocks.first().block)
+        assertEquals(NowPlayingBlock.TOOLS, np.moveTo(np.blocks.indexOfFirst { it.block == NowPlayingBlock.TOOLS }, NowPlayingZone.MIDDLE, 0).shownBlocks.first().block)
     }
 
     @Test
-    fun `every preset is on, already normal, and the first is today's`() {
+    fun `every preset is on, already normal, and Like today is today's`() {
         CustomPlayerBar.PRESETS.forEach { assertTrue(it.value.on, it.name); assertEquals(it.value, it.value.normalised(), it.name) }
         CustomNowPlaying.PRESETS.forEach { assertTrue(it.value.on, it.name); assertEquals(it.value, it.value.normalised(), it.name) }
-        assertEquals(CustomPlayerBar().normalised().items, CustomPlayerBar.PRESETS.first().value.items)
+        assertEquals(CustomPlayerBar().normalised().items, CustomPlayerBar.PRESETS.first { it.name == "Like today" }.value.items)
         assertEquals(CustomNowPlaying().normalised().blocks, CustomNowPlaying.PRESETS.first().value.blocks)
+    }
+
+    @Test
+    fun `every premade bar has a preset, holding the parts it has`() {
+        assertEquals(PlayerBarStyle.entries.size, CustomPlayerBar.PRESETS.count { it.phone == false })
+        assertEquals(PhonePlayerBarStyle.entries.size, CustomPlayerBar.PRESETS.count { it.phone == true })
+        fun shown(bar: CustomPlayerBar) = bar.items.filter { it.shown }.map { it.element }.toSet()
+        assertTrue(shown(CustomPlayerBar.of(PlayerBarStyle.TOOLBAR)).containsAll(setOf(BarElement.ADD, BarElement.STOP, BarElement.SEEK, BarElement.VOLUME)))
+        assertEquals(PlayStyle.APART, CustomPlayerBar.of(PlayerBarStyle.TOOLBAR).items.single { it.element == BarElement.PLAY }.play)
+        assertTrue(BarElement.HOME in shown(CustomPlayerBar.of(PlayerBarStyle.TASKBAR)) && BarElement.CLOCK in shown(CustomPlayerBar.of(PlayerBarStyle.TASKBAR)))
+        assertEquals(560, CustomPlayerBar.of(PlayerBarStyle.ISLAND).width)
+        // Centred: the controls over the seek bar, in the middle.
+        val centred = CustomPlayerBar.of(PlayerBarStyle.CENTERED)
+        assertEquals(listOf(0, 1), centred.lines(BarZone.CENTRE))
+        assertEquals(listOf(BarElement.SEEK), centred.placed(BarZone.CENTRE, 1).map { it.value.element })
+        // Every premade with a seek bar of its own has it in the bar, not put away.
+        listOf(PlayerBarStyle.INLINE, PlayerBarStyle.CENTERED, PlayerBarStyle.SPOTLIGHT, PlayerBarStyle.FLOATING, PlayerBarStyle.DISPLAY, PlayerBarStyle.TASKBAR, PlayerBarStyle.TOOLBAR, PlayerBarStyle.TOOLBAR_2)
+            .forEach { assertTrue(BarElement.SEEK in shown(CustomPlayerBar.of(it)), it.name) }
+        NowPlayingLayout.entries.forEach { l -> CustomNowPlaying.of(l)?.let { assertTrue(it.shownBlocks.isNotEmpty(), l.name) } }
+    }
+
+    @Test
+    fun `parts move between rows, rows stack, and a stacked row's title is one line`() {
+        val bar = CustomPlayerBar(height = 80).normalised()
+        val seek = bar.items.indexOfFirst { it.element == BarElement.SEEK }
+        val stacked = bar.moveTo(seek, BarZone.CENTRE, 0, line = 1)
+        assertEquals(listOf(0, 1), stacked.lines(BarZone.CENTRE))
+        assertEquals(3, stacked.boardLines)
+        assertEquals(2, bar.boardLines)
+        // Moved within its zone without a row named, it keeps its row.
+        assertEquals(1, stacked.moveTo(stacked.items.indexOfFirst { it.element == BarElement.SEEK }, BarZone.START, 0).items.single { it.element == BarElement.SEEK }.line)
+        assertEquals(2, BarItem(BarElement.PLAY, BarZone.START, line = 9).let { CustomPlayerBar(items = listOf(it)).normalised().items.first().line })
+        val title = bar.items.single { it.element == BarElement.TITLE }
+        assertTrue(bar.twoLineTitle(title))
+        val titleIndex = bar.items.indexOfFirst { it.element == BarElement.TITLE }
+        val twoRows = bar.moveTo(seek, BarZone.START, 0, line = 1)
+        assertFalse(twoRows.twoLineTitle(twoRows.items.single { it.element == BarElement.TITLE }))
+        assertTrue(titleIndex >= 0)
+    }
+
+    @Test
+    fun `Now playing places - old layouts all in the middle, blocks move between places, columns share the width`() {
+        val np = CustomNowPlaying().normalised()
+        assertTrue(np.allInMiddle)
+        val queue = np.blocks.indexOfFirst { it.block == NowPlayingBlock.QUEUE }
+        val right = np.moveTo(queue, NowPlayingZone.RIGHT, 0)
+        assertEquals(listOf(NowPlayingZone.MIDDLE, NowPlayingZone.RIGHT), right.zonesInUse)
+        assertFalse(right.allInMiddle)
+        assertEquals(listOf(NowPlayingZone.MIDDLE to .5f, NowPlayingZone.RIGHT to .5f), right.columns())
+        assertEquals(listOf(NowPlayingZone.MIDDLE to .7f, NowPlayingZone.RIGHT to .3f), right.copy(rightWidth = 30).columns().map { it.first to (Math.round(it.second * 10) / 10f) })
+        assertEquals(listOf(NowPlayingBlock.QUEUE), right.rows(NowPlayingZone.RIGHT).flatten().map { it.value.block })
+        assertEquals(60, CustomNowPlaying(leftWidth = 99).normalised().leftWidth)
+        // A block made first in its place has nothing there to sit beside.
+        val beside = np.with(queue) { copy(beside = true) }.moveTo(queue, NowPlayingZone.LEFT, 0)
+        assertFalse(beside.blocks.single { it.block == NowPlayingBlock.QUEUE }.beside)
+        val saved = json.decodeFromString(CustomNowPlaying.serializer(), """{"on":true,"blocks":[{"block":"COVER"}]}""").normalised()
+        assertEquals(NowPlayingZone.MIDDLE, saved.blocks.first().zone)
     }
 
     @Test
@@ -102,7 +159,7 @@ class PlayerEditorTest {
         val np = CustomNowPlaying(
             blocks = listOf(BlockItem(NowPlayingBlock.TITLE, beside = true), BlockItem(NowPlayingBlock.COVER), BlockItem(NowPlayingBlock.CONTROLS, beside = true, width = 5), BlockItem(NowPlayingBlock.SEEKBAR)),
         ).normalised()
-        assertEquals(listOf(listOf(NowPlayingBlock.TITLE), listOf(NowPlayingBlock.COVER, NowPlayingBlock.CONTROLS), listOf(NowPlayingBlock.SEEKBAR)), np.rows.map { row -> row.map { it.value.block } })
+        assertEquals(listOf(listOf(NowPlayingBlock.TITLE), listOf(NowPlayingBlock.COVER, NowPlayingBlock.CONTROLS), listOf(NowPlayingBlock.SEEKBAR)), np.rows(NowPlayingZone.MIDDLE).map { row -> row.map { it.value.block } })
         assertEquals(30, np.blocks.first { it.block == NowPlayingBlock.CONTROLS }.width)
         val bar = CustomPlayerBar().normalised()
         listOf(BarElement.SEEK, BarElement.STOP, BarElement.ADD, BarElement.MENU, BarElement.CLOCK, BarElement.BACK_10, BarElement.FORWARD_10)
@@ -141,7 +198,7 @@ class PlayerEditorTest {
 
     @Test
     fun `a whole look carries both, and wearing it brings them back`() {
-        val np = CustomNowPlaying(on = true).normalised().let { it.moveTo(it.blocks.indexOfFirst { b -> b.block == NowPlayingBlock.LYRICS }, 0) }
+        val np = CustomNowPlaying(on = true).normalised().let { it.moveTo(it.blocks.indexOfFirst { b -> b.block == NowPlayingBlock.LYRICS }, NowPlayingZone.MIDDLE, 0) }
         val built = NoctoriumPreferences(customPlayerBar = CustomPlayerBar(on = true, height = 80, floating = true), customNowPlaying = np)
         val look = WholeLook.read(WholeLook.write(built.asLook("Mine")))!!
         val worn = NoctoriumPreferences().wearing(look)
