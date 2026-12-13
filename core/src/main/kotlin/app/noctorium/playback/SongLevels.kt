@@ -1,6 +1,7 @@
 package app.noctorium.playback
 
 import app.noctorium.domain.Track
+import app.noctorium.platform.TextFiles
 import app.noctorium.settings.AppDirectories
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -29,17 +30,16 @@ class SongLevels(private val file: () -> Path?) {
         synchronized(this) {
             runCatching {
                 val path = file() ?: return
-                Files.createDirectories(path.parent)
                 val written = levels.mapValues { (_, it) -> listOf(it.lufs, it.peakDb) }
-                Files.writeString(path, Json.encodeToString(FORMAT, written))
+                TextFiles.write(path, Json.encodeToString(FORMAT, written))
             }
         }
     }
 
     private fun load(): MutableMap<String, Level> {
         val found = runCatching {
-            val path = file()?.takeIf(Files::isRegularFile) ?: return ConcurrentHashMap()
-            Json.decodeFromString(FORMAT, Files.readString(path))
+            val text = file()?.let(TextFiles::read) ?: return ConcurrentHashMap()
+            Json.decodeFromString(FORMAT, text)
         }.getOrDefault(emptyMap())
         return found.filterValues { it.size == 2 }.mapValuesTo(ConcurrentHashMap()) { (_, it) -> Level(it[0], it[1]) }
     }
