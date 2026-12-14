@@ -803,6 +803,8 @@ data class NoctoriumPreferences(
      * marks. Marks unless the listener goes back to the letters; a file from before this opens with marks.
      */
     val serviceBadgeStyle: ServiceBadgeStyle = ServiceBadgeStyle.MARKS,
+    /** Noctorium's own icon: the new drawing unless the listener goes back to the classic one. */
+    val appIconStyle: AppIconStyle = AppIconStyle.NEW,
     /** When the queue runs out, carry on with songs like the last one rather than stopping. */
     val autoplay: Boolean = true,
     /** Where autoplay's songs come from: the service of the song that ended the queue, or always YouTube Music. */

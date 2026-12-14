@@ -1930,6 +1930,7 @@ class AppState(
     fun setStatusBar(shown: Boolean) = updatePreferences { copy(statusBar = shown) }
     fun setIconSet(icons: IconSet) = updatePreferences { copy(iconSet = icons) }
     fun setServiceBadgeStyle(style: ServiceBadgeStyle) = updatePreferences { copy(serviceBadgeStyle = style) }
+    fun setAppIconStyle(style: AppIconStyle) = updatePreferences { copy(appIconStyle = style) }
 
     /**
      * The phone-only settings, changed one field at a time through the block they live in.

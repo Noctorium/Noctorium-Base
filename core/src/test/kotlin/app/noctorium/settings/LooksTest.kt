@@ -32,6 +32,7 @@ class LooksTest {
         assertTrue(older.statusBar)
         assertEquals(IconSet.STANDARD, older.iconSet, "nobody's icons change until they choose")
         assertEquals(ServiceBadgeStyle.MARKS, older.serviceBadgeStyle, "the badges have marks, unless the listener goes back to the letters")
+        assertEquals(AppIconStyle.NEW, older.appIconStyle, "the new icon, unless the listener goes back to the classic one")
     }
 
     @Test
@@ -55,6 +56,7 @@ class LooksTest {
             statusBar = false,
             iconSet = IconSet.LINE,
             serviceBadgeStyle = ServiceBadgeStyle.LETTERS,
+            appIconStyle = AppIconStyle.CLASSIC,
             desktop = DesktopPreferences(nowPlaying = NowPlayingPreferences(layout = NowPlayingLayout.PLAYLIST)),
             phone = PhonePreferences(playerBarStyle = PhonePlayerBarStyle.TOOLBAR, nowPlayingLayout = PhoneNowPlayingLayout.PLAYLIST),
         )

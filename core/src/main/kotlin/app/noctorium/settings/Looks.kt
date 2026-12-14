@@ -77,6 +77,13 @@ enum class ServiceBadgeStyle(val displayName: String, val description: String) {
     LETTERS("Letters", "The service's short name, YTM, SC or SP, as the badges always had it."),
 }
 
+/** Which picture is Noctorium's icon: the window's, the launcher's, and the mark inside the app. */
+@Serializable
+enum class AppIconStyle(val displayName: String, val description: String) {
+    NEW("New", "The purple drawing with the headphones."),
+    CLASSIC("Classic", "The winged picture Noctorium had before."),
+}
+
 /**
  * A setting's choices, written as their names, that leaves out a name this build has never heard of instead of
  * failing over it.
