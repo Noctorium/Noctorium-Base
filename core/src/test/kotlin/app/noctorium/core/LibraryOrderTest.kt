@@ -1,6 +1,7 @@
 package app.noctorium.core
 
 import app.noctorium.core.AppStateHarness.waitFor
+import app.noctorium.domain.PlaybackOrigin
 import app.noctorium.playlists.LocalPlaylistRepository
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -44,6 +45,17 @@ class LibraryOrderTest {
 
             state.togglePin(other.libraryKey)
             assertEquals(played.title, titles().first())
+        }
+    }
+
+    @Test
+    fun `a song picked on an open playlist's page moves the playlist up`() {
+        AppStateHarness.state(playlists = LocalPlaylistRepository(folder.resolve("playlists.json"))).use { state ->
+            val song = AppStateHarness.song("one")
+            val list = state.createPlaylist("Picked", song)!!
+            state.openLocalPlaylist(list)
+            state.play(song, PlaybackOrigin.PLAYLIST, list.tracks)
+            waitFor("the play to be kept") { list.libraryKey in state.settings.value.preferences.playlistPlayedAt }
         }
     }
 }
