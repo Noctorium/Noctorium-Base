@@ -373,7 +373,33 @@ data class LibraryState(
     val loaded: Boolean = false,
     /** When the listing was last fetched, so a stale library can refresh itself. */
     val loadedAtMillis: Long = 0,
-)
+) {
+    /** The playlists in the Library's order: pinned first, then the latest played, then the rest as they came. */
+    fun ordered(preferences: NoctoriumPreferences): LibraryState {
+        val pinned = preferences.pinnedPlaylists
+        val played = preferences.playlistPlayedAt
+        return copy(
+            localPlaylists = localPlaylists.libraryOrder(pinned, played) { it.libraryKey },
+            playlists = playlists.libraryOrder(pinned, played) { it.libraryKey },
+        )
+    }
+}
+
+/** How many playlists' play times are kept: enough for any Library, and the settings file stays small. */
+private const val PLAYED_KEPT = 200
+
+/** How the Library's order, its pins and its play times know a playlist made in Noctorium. */
+val LocalPlaylist.libraryKey: String get() = "local:$id"
+
+/** How the Library's order, its pins and its play times know a service's playlist. */
+val Playlist.libraryKey: String get() = playlistKey
+
+/** Pinned first, in the order pinned; then by when last played, the latest first; the rest keep their order. */
+fun <T> List<T>.libraryOrder(pinned: List<String>, played: Map<String, Long>, key: (T) -> String): List<T> =
+    sortedWith(
+        compareBy<T> { pinned.indexOf(key(it)).let { at -> if (at < 0) Int.MAX_VALUE else at } }
+            .thenByDescending { played[key(it)] ?: 0L },
+    )
 
 /**
  * Drops everything belonging to one account: its playlists, and the open playlist if it came from there.
@@ -4368,6 +4394,18 @@ class AppState(
         val tracks = if (playlist.smart != null && playlist.tracks.isEmpty()) playlistTracks(playlist) else playlist.tracks
         if (tracks.isEmpty()) return
         play(startAt ?: tracks.first(), PlaybackOrigin.PLAYLIST, tracks)
+        markPlayed(playlist.libraryKey)
+    }
+
+    /** Moves [key]'s playlist up the Library: it was played just now. */
+    private fun markPlayed(key: String) = updatePreferences {
+        copy(playlistPlayedAt = (playlistPlayedAt + (key to System.currentTimeMillis())).entries
+            .sortedByDescending { it.value }.take(PLAYED_KEPT).associate { it.key to it.value })
+    }
+
+    /** Pins [key]'s playlist to the top of the Library, or unpins it. */
+    fun togglePin(key: String) = updatePreferences {
+        copy(pinnedPlaylists = if (key in pinnedPlaylists) pinnedPlaylists - key else pinnedPlaylists + key)
     }
 
     // --- Sharing ---
@@ -4543,6 +4581,7 @@ class AppState(
         val shuffled = playlist.tracks.shuffled()
         if (shuffled.isEmpty()) return
         play(shuffled.first(), PlaybackOrigin.PLAYLIST, shuffled)
+        markPlayed(playlist.libraryKey)
     }
 
     fun playPlaylist(playlist: Playlist, startAt: Track? = null) {
@@ -4550,6 +4589,7 @@ class AppState(
         if (tracks.isEmpty()) return
         val first = startAt ?: tracks.first()
         play(first, PlaybackOrigin.PLAYLIST, tracks)
+        markPlayed(playlist.libraryKey)
     }
 
     /**

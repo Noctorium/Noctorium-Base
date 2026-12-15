@@ -805,6 +805,10 @@ data class NoctoriumPreferences(
     val serviceBadgeStyle: ServiceBadgeStyle = ServiceBadgeStyle.MARKS,
     /** Noctorium's own icon: the new drawing unless the listener goes back to the classic one. */
     val appIconStyle: AppIconStyle = AppIconStyle.NEW,
+    /** When each playlist was last played from, by [app.noctorium.core.libraryKey]: the Library puts the latest first. */
+    val playlistPlayedAt: Map<String, Long> = emptyMap(),
+    /** The playlists pinned to the top of the Library, by [app.noctorium.core.libraryKey], in the order they were pinned. */
+    val pinnedPlaylists: List<String> = emptyList(),
     /** When the queue runs out, carry on with songs like the last one rather than stopping. */
     val autoplay: Boolean = true,
     /** Where autoplay's songs come from: the service of the song that ended the queue, or always YouTube Music. */
