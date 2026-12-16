@@ -6072,10 +6072,16 @@ class AppState(
             PlaybackContext(track.provider, origin, seedTrackId = track.id, autoplayEnabled = !station),
         )
         startPlay { track }
-        // A song picked on an open playlist's page moves that playlist up the Library, as Play does.
-        if (origin == PlaybackOrigin.PLAYLIST) mutableLibrary.value.let { open ->
-            open.openLocalPlaylist?.takeIf { list -> list.tracks.any { it.queueKey == track.queueKey } }?.let { markPlayed(it.libraryKey) }
-                ?: open.openPlaylist?.takeIf { list -> list.tracks.any { it.queueKey == track.queueKey } }?.let { markPlayed(it.libraryKey) }
+        // A song picked on an open playlist's page moves that playlist up the Library, as Play does. Known by the list
+        // it was played from being that playlist's songs (filtered or sorted), not by the origin, which a page's rows
+        // do not always say.
+        mutableLibrary.value.let { open ->
+            fun fromIt(tracks: List<Track>): Boolean {
+                val keys = tracks.mapTo(HashSet()) { it.queueKey }
+                return track.queueKey in keys && sourceQueue.all { it.queueKey in keys }
+            }
+            open.openLocalPlaylist?.takeIf { fromIt(it.tracks) }?.let { markPlayed(it.libraryKey) }
+                ?: open.openPlaylist?.takeIf { !it.isArtistPage() && fromIt(it.tracks) }?.let { markPlayed(it.libraryKey) }
         }
         // Radio Browser orders stations by how often they are played, and asks to be told.
         if (station) scope.launch { radioBrowser.played(track) }

@@ -54,7 +54,8 @@ class LibraryOrderTest {
             val song = AppStateHarness.song("one")
             val list = state.createPlaylist("Picked", song)!!
             state.openLocalPlaylist(list)
-            state.play(song, PlaybackOrigin.PLAYLIST, list.tracks)
+            // Desktop's song rows say SEARCH even on a playlist's page: the list played from is what counts.
+            state.play(song, PlaybackOrigin.SEARCH, list.tracks)
             waitFor("the play to be kept") { list.libraryKey in state.settings.value.preferences.playlistPlayedAt }
         }
     }
