@@ -645,6 +645,8 @@ class AppState(
     private val playHistory: PlayHistory = PlayHistory(),
     /** The queue between launches. See [QueueStore]. */
     private val queueStore: app.noctorium.playback.QueueStore = app.noctorium.playback.QueueStore(),
+    /** The hearts between launches. See [LikesStore]. */
+    private val likesStore: LikesStore = LikesStore(),
     private val soundCloudRelated: app.noctorium.social.SoundCloudRelatedClient = app.noctorium.social.SoundCloudRelatedClient(),
     private val editsRepository: TrackEditsRepository = TrackEditsRepository(),
     /** Where the parts of a YouTube video that are not the music are looked up. */
@@ -1023,7 +1025,8 @@ class AppState(
         phoneFolder = phonePlaylistFolder,
     )
     val library: StateFlow<LibraryState> = mutableLibrary.asStateFlow()
-    private val mutableLikes = MutableStateFlow(LikeState())
+    // The hearts as last known, so a liked song shows its heart before the services have answered.
+    private val mutableLikes = MutableStateFlow(LikeState(likedKeys = likesStore.load()))
     val likes: StateFlow<LikeState> = mutableLikes.asStateFlow()
     private val mutableAccount = MutableStateFlow(NoctoriumAccountState())
     val account: StateFlow<NoctoriumAccountState> = mutableAccount.asStateFlow()
@@ -1296,6 +1299,7 @@ class AppState(
         observeUpcoming()
         observeSuggestions()
         observeQueueForKeeping()
+        observeLikesForKeeping()
         observeNonMusicSegments()
         if (refreshAtLaunch) warmUpForTheLikeliestPlay()
         observeDiscordPresence()
@@ -6650,6 +6654,16 @@ class AppState(
                         else queueStore.save(keptQueue(state))
                     }
                 }
+        }
+    }
+
+    /** Writes the hearts down whenever they change -- a like, an unlike, a sync, a sign-out -- a moment after. */
+    private fun observeLikesForKeeping() {
+        scope.launch {
+            mutableLikes.map { it.likedKeys }.distinctUntilChanged().drop(1).collectLatest { liked ->
+                delay(KEEP_QUEUE_PAUSE_MS)
+                withContext(Dispatchers.IO) { likesStore.save(liked) }
+            }
         }
     }
 
