@@ -876,8 +876,9 @@ class Wire(
     private val version: String = "",
     /** The desktop app's sign-ins, offered to copy: see [WebHost.desktopSignIn]. */
     private val desktopSignIn: DesktopSessions = DesktopSessions { null },
-    private val artwork: () -> Long? = { null },
+    /** Served by the desktop app to its front-ends: see WebHost.desktopApp. */
     private val desktopApp: Boolean = false,
+    private val artwork: () -> Long? = { null },
 ) {
     fun playback(): JsonElement {
         val p = state.playback.value

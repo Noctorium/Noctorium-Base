@@ -91,7 +91,7 @@ class WebPlayer(
     /** The playing cover's colour, looked for from the first start: see [CoverColour]. */
     @Volatile
     private var cover: CoverColour? = null
-    private val wire = Wire(state, player, host.version, host.desktopSignIn, { cover?.colour?.value }, host.desktopApp)
+    private val wire = Wire(state, player, host.version, host.desktopSignIn, host.desktopApp) { cover?.colour?.value }
     private val proxy = AudioProxy(player.browser, host.backend)
     private val commands = WebCommands(state, player, scope, host.desktopSignIn, checkForUpdates = ::checkForUpdates) { notice(it) }
     private val connections = ConcurrentHashMap.newKeySet<Connection>()
