@@ -36,3 +36,5 @@ rootProject.name = "Noctorium-Base"
  */
 include(":core")
 include(":jvm")
+// The web player's server, for the terminal player and the desktop app's front-ends.
+include(":web")
