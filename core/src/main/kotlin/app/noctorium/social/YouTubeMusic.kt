@@ -150,26 +150,27 @@ class YouTubeMusicClient internal constructor(
     }
 
     /**
-     * Playlist ids and titles, gathered wherever they appear in the response.
+     * Playlist ids, titles and covers, gathered wherever they appear in the response.
      *
      * Innertube answers with deeply nested renderers whose shape shifts between releases, so rather than
      * walking one exact path this looks for the two things that identify a playlist anywhere in the tree.
      */
     internal fun parsePlaylists(body: String): List<Playlist> = runCatching {
         val root = json.parseToJsonElement(body)
-        val found = LinkedHashMap<String, String>()
+        val found = LinkedHashMap<String, Pair<String, String?>>()
         collectPlaylists(root, found)
-        found.map { (id, title) ->
+        found.map { (id, card) ->
             Playlist(
                 id = id,
-                title = title,
+                title = card.first,
                 provider = ProviderType.YOUTUBE_MUSIC,
+                artworkUrl = card.second,
                 sourceUrl = "https://music.youtube.com/playlist?list=$id",
             )
         }
     }.getOrDefault(emptyList())
 
-    private fun collectPlaylists(element: JsonElement, into: MutableMap<String, String>) {
+    private fun collectPlaylists(element: JsonElement, into: MutableMap<String, Pair<String, String?>>) {
         when (element) {
             is JsonObject -> {
                 val id = element["playlistId"]?.jsonPrimitive?.contentOrNull
@@ -177,7 +178,8 @@ class YouTubeMusicClient internal constructor(
                         ?.let { (it["browseEndpoint"] as? JsonObject)?.get("browseId")?.jsonPrimitive?.contentOrNull }
                         ?.takeIf { it.startsWith("VL") }?.removePrefix("VL")
                 if (id != null && id !in into) {
-                    textOf(element)?.let { into[id] = it }
+                    // The card that names the playlist also holds its cover: the largest of its thumbnails.
+                    textOf(element)?.let { into[id] = it to bestThumbnailIn(element) }
                 }
                 element.values.forEach { collectPlaylists(it, into) }
             }

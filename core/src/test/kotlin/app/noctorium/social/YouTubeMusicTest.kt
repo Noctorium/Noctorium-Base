@@ -122,6 +122,23 @@ class YouTubeMusicTest {
     }
 
     @Test
+    fun `each playlist keeps its cover, the largest of its card's thumbnails`() = runBlocking {
+        val thumbs = { name: String -> """"thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3/$name-small","width":60},{"url":"https://lh3/$name-big","width":544}]}}}""" }
+        val body = """
+            {"contents":{"gridRenderer":{"items":[
+              {"musicTwoRowItemRenderer":{${thumbs("late")},"title":{"runs":[{"text":"Late night"}]},
+               "navigationEndpoint":{"browseEndpoint":{"browseId":"VLPL123"}}}},
+              {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"No cover"}]},"playlistId":"PL789"}}
+            ]}}}
+        """.trimIndent()
+
+        val playlists = YouTubeMusicClient(RecordingYouTube(LikeHttpResponse(200, body))).playlists(session).associateBy { it.id }
+
+        assertEquals("https://lh3/late-big", playlists.getValue("PL123").artworkUrl)
+        assertNull(playlists.getValue("PL789").artworkUrl)
+    }
+
+    @Test
     fun `creating a playlist states its privacy and returns the new id`() = runBlocking {
         val http = RecordingYouTube(LikeHttpResponse(200, """{"playlistId":"PLnew"}"""))
 
