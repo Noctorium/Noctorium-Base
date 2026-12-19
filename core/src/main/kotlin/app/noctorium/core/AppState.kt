@@ -820,8 +820,10 @@ class AppState(
      */
     private val soundCloudByApi: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    // Every SoundCloud song, not only the ones the extractor failed on: two API calls take about a quarter of a
+    // second where yt-dlp takes about three. A song the API will not give (locked, Go+) still goes to the extractor.
     private suspend fun soundCloudThroughItsApi(sourceUrl: String): ServiceStream? {
-        if (sourceUrl !in soundCloudByApi) return null
+        if (sourceUrl !in soundCloudByApi && !sourceUrl.contains("soundcloud.com/")) return null
         val address = soundCloudAccount.streamAddress(sourceUrl, soundCloudToken().orEmpty(), soundCloudClientIds.clientId())
             ?: return null
         return ServiceStream(address, isHls = ".m3u8" in address)
