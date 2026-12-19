@@ -5272,11 +5272,44 @@ class AppState(
                 mutableUi.update { it.copy(searchResults = SearchResults(), searchLoading = false, errorMessage = null) }
                 return@launch
             }
-            kotlinx.coroutines.delay(350)
             val mode = parsed.mode ?: mutableUi.value.searchMode
+            val cacheKey = "$mode\u0000$query"
+            // The same words again a moment later -- going back, a letter typed and deleted -- answer at once.
+            searchCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.first < SEARCH_CACHE_MS }?.let { (_, kept) ->
+                rawSearchTracks = kept.tracks
+                mutableUi.update { it.copy(searchLoading = false, errorMessage = null, searchResults = kept.copy(tracks = kept.tracks.edited(it.trackEdits))) }
+                return@launch
+            }
+            kotlinx.coroutines.delay(350)
             mutableUi.update { it.copy(errorMessage = null) }
             val selectedProviders = searchProviders(mode)
-            val attempts = selectedProviders.map { provider -> async { runCatching { provider.search(query) } } }.awaitAll()
+            val answered = MutableList<Result<SearchResults>?>(selectedProviders.size) { null }
+            val arrivals = kotlinx.coroutines.channels.Channel<Pair<Int, Result<SearchResults>>>(selectedProviders.size)
+            selectedProviders.forEachIndexed { at, provider ->
+                launch { arrivals.send(at to runCatching { kotlinx.coroutines.withTimeout(SEARCH_SERVICE_TIMEOUT_MS) { provider.search(query) } }) }
+            }
+            // Each service's songs shown as it answers, rather than all of them once the slowest has.
+            repeat(selectedProviders.size) {
+                val (at, attempt) = arrivals.receive()
+                answered[at] = attempt
+                if (answered.any { it == null }) {
+                    val sofar = answered.map { it?.getOrNull() ?: SearchResults() }
+                    val playable = interleave(sofar.map(SearchResults::tracks)).filterNot { needsMatching(it) }
+                    rawSearchTracks = playable
+                    mutableUi.update {
+                        it.copy(
+                            searchLoading = true,
+                            searchResults = SearchResults(
+                                tracks = playable.edited(it.trackEdits),
+                                artists = interleave(sofar.map(SearchResults::artists)),
+                                albums = interleave(sofar.map(SearchResults::albums)),
+                                playlists = interleave(sofar.map(SearchResults::playlists)),
+                            ),
+                        )
+                    }
+                }
+            }
+            val attempts = answered.map { it!! }
             val results = attempts.map { it.getOrDefault(SearchResults()) }
             val found = interleave(results.map(SearchResults::tracks))
             val unsure = found.filter { needsMatching(it) }
@@ -5302,8 +5335,17 @@ class AppState(
                     it.copy(searchLoading = false, searchResults = it.searchResults.copy(tracks = rawSearchTracks.edited(it.trackEdits)))
                 }
             }
+            // Only a search every service answered is kept: one that failed is asked again next time.
+            if (attempts.all { it.isSuccess }) {
+                val kept = mutableUi.value.searchResults.copy(tracks = rawSearchTracks)
+                searchCache[cacheKey] = System.currentTimeMillis() to kept
+                if (searchCache.size > SEARCH_CACHE_SIZE) searchCache.remove(searchCache.keys.first())
+            }
         }
     }
+
+    /** Recent searches by mode and words, with when they were made. See [SEARCH_CACHE_MS]. */
+    private val searchCache = java.util.Collections.synchronizedMap(LinkedHashMap<String, Pair<Long, SearchResults>>())
 
     /**
      * A link pasted into the search box, played at once when the listener has said so: what the Link page does, with
@@ -8529,6 +8571,11 @@ private const val KEEP_POSITION_STEP_MS = 60_000L
 
 /** How long the queue must stay as it is before it is written, so a burst of changes is one write. */
 private const val KEEP_QUEUE_PAUSE_MS = 1_500L
+/** How long a search's results are shown again for the same words without asking the services. */
+private const val SEARCH_CACHE_MS = 5 * 60 * 1000L
+private const val SEARCH_CACHE_SIZE = 30
+/** A service that has not answered a search by then is taken as failed, so it cannot keep the spinner turning. */
+private const val SEARCH_SERVICE_TIMEOUT_MS = 10_000L
 
 private const val MAX_SLEEP_FADE_SECONDS = 120
 private const val SLEEP_FADE_STEP_MS = 250L
