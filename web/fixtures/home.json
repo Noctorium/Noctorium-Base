@@ -1,0 +1,114 @@
+{
+    "sections": [
+        {
+            "id": "bandcamp:top",
+            "title": "Best-selling on Bandcamp",
+            "subtitle": "Bandcamp",
+            "provider": "BANDCAMP",
+            "tracks": [
+                {
+                    "key": "BANDCAMP:148177487",
+                    "provider": "BANDCAMP",
+                    "id": "148177487",
+                    "title": "Awake",
+                    "artists": [
+                        {
+                            "id": "338921882",
+                            "name": "Tycho",
+                            "provider": "BANDCAMP"
+                        }
+                    ],
+                    "artistLine": "Tycho",
+                    "durationMs": 283000,
+                    "sourceUrl": "https://tycho.bandcamp.com/track/awake#bandcamp-track=148177487&band=338921882"
+                }
+            ],
+            "playlists": []
+        }
+    ],
+    "loading": false,
+    "recent": [
+        {
+            "key": "BANDCAMP:148177487",
+            "provider": "BANDCAMP",
+            "id": "148177487",
+            "title": "Awake",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 283000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/awake#bandcamp-track=148177487&band=338921882"
+        },
+        {
+            "key": "SPOTIFY:4uLU6hMCjMI75M1A2tKUQC",
+            "provider": "SPOTIFY",
+            "id": "4uLU6hMCjMI75M1A2tKUQC",
+            "title": "Awake",
+            "artists": [
+                {
+                    "id": "5oOhM2DFWab8XhSdQiITry",
+                    "name": "Tycho",
+                    "provider": "SPOTIFY"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 283000,
+            "sourceUrl": "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"
+        },
+        {
+            "key": "BANDCAMP:8012",
+            "provider": "BANDCAMP",
+            "id": "8012",
+            "title": "Song 12",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 200000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-12"
+        },
+        {
+            "key": "BANDCAMP:902",
+            "provider": "BANDCAMP",
+            "id": "902",
+            "title": "Song 2",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 200000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-2"
+        },
+        {
+            "key": "BANDCAMP:901",
+            "provider": "BANDCAMP",
+            "id": "901",
+            "title": "Song 1",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 100000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-1"
+        }
+    ],
+    "pinned": [],
+    "filter": "all"
+}

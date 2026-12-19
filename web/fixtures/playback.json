@@ -1,0 +1,18 @@
+{
+    "status": "idle",
+    "volume": 0.72,
+    "positionMs": 0,
+    "durationMs": 0,
+    "muted": false,
+    "boost": false,
+    "output": "computer",
+    "sleep": {
+        "kind": "off"
+    },
+    "onSpotify": false,
+    "volumeBoostPercent": 100,
+    "volumeBoostAvailable": true,
+    "stopAfterCurrent": false,
+    "analysisKind": "NONE",
+    "at": 1797720233851
+}

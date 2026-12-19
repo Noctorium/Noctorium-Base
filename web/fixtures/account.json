@@ -1,0 +1,21 @@
+{
+    "signedIn": false,
+    "streams": 0,
+    "hours": 0.0,
+    "verifyStrict": false,
+    "verified": [],
+    "hasPassword": true,
+    "twoStep": {
+        "totp": false,
+        "telegram": false
+    },
+    "linked": {
+        "discord": false,
+        "telegram": false
+    },
+    "profileBusy": false,
+    "private": false,
+    "friends": 0,
+    "followers": 0,
+    "following": 0
+}

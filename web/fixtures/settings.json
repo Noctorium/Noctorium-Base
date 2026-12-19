@@ -1,0 +1,1511 @@
+{
+    "theme": "NOCTORIUM_NIGHT",
+    "themes": [
+        {
+            "name": "NOCTORIUM_NIGHT",
+            "title": "Night",
+            "family": "Noctorium",
+            "background": "#000000",
+            "panel": "#07050a",
+            "card": "#15101c",
+            "text": "#f8f4ff",
+            "subtext": "#cfc5da",
+            "accent": "#b47cff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "NOCTORIUM_DUSK",
+            "title": "Dusk",
+            "family": "Noctorium",
+            "background": "#0d0b12",
+            "panel": "#141019",
+            "card": "#1d1826",
+            "text": "#f3f1f8",
+            "subtext": "#c9c2d6",
+            "accent": "#b47cff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "NOCTORIUM_DAY",
+            "title": "Day",
+            "family": "Noctorium",
+            "background": "#faf7ff",
+            "panel": "#ffffff",
+            "card": "#ece6f6",
+            "text": "#1a1425",
+            "subtext": "#5b5470",
+            "accent": "#7c3aed",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "NOCTORIUM_OCEAN",
+            "title": "Ocean",
+            "family": "Noctorium",
+            "background": "#04101a",
+            "panel": "#061622",
+            "card": "#0e2436",
+            "text": "#eaf6ff",
+            "subtext": "#a9c6da",
+            "accent": "#3fb6f0",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#0a1d26"
+        },
+        {
+            "name": "NOCTORIUM_FOREST",
+            "title": "Forest",
+            "family": "Noctorium",
+            "background": "#07110b",
+            "panel": "#0b1810",
+            "card": "#14261a",
+            "text": "#eef7ef",
+            "subtext": "#b0c8b5",
+            "accent": "#5fcb7e",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#0f2014"
+        },
+        {
+            "name": "NOCTORIUM_SUNSET",
+            "title": "Sunset",
+            "family": "Noctorium",
+            "background": "#160a12",
+            "panel": "#1f0e18",
+            "card": "#2e1622",
+            "text": "#fff1e8",
+            "subtext": "#ddb8b0",
+            "accent": "#ff8a4c",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#29160c"
+        },
+        {
+            "name": "NOCTORIUM_AMBER",
+            "title": "Amber",
+            "family": "Noctorium",
+            "background": "#0a0700",
+            "panel": "#100b02",
+            "card": "#1c1405",
+            "text": "#ffe2b0",
+            "subtext": "#c79a4b",
+            "accent": "#ff9f1a",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#291904"
+        },
+        {
+            "name": "NOCTORIUM_SAKURA",
+            "title": "Sakura",
+            "family": "Noctorium",
+            "background": "#fff6f8",
+            "panel": "#ffffff",
+            "card": "#fbe3ea",
+            "text": "#3a1e28",
+            "subtext": "#7e5765",
+            "accent": "#c2255c",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "NOCTORIUM_PAPER",
+            "title": "Paper",
+            "family": "Noctorium",
+            "background": "#f7f3ea",
+            "panel": "#fffdf7",
+            "card": "#e9e2d2",
+            "text": "#2b2620",
+            "subtext": "#6b6156",
+            "accent": "#8a4b2a",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "NOCTORIUM_CONTRAST",
+            "title": "High contrast",
+            "family": "Noctorium",
+            "background": "#000000",
+            "panel": "#0a0a0a",
+            "card": "#1a1a1a",
+            "text": "#ffffff",
+            "subtext": "#e6e6e6",
+            "accent": "#ffc800",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#292000"
+        },
+        {
+            "name": "CRIMSON",
+            "title": "Crimson",
+            "family": "Crimson",
+            "background": "#000000",
+            "panel": "#080203",
+            "card": "#170609",
+            "text": "#fff1f3",
+            "subtext": "#d6b4ba",
+            "accent": "#e0243f",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "CRIMSON_SCARLET",
+            "title": "Scarlet",
+            "family": "Crimson",
+            "background": "#000000",
+            "panel": "#110404",
+            "card": "#230a0b",
+            "text": "#fff4f1",
+            "subtext": "#e0bbb5",
+            "accent": "#ff3b36",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "CRIMSON_GARNET",
+            "title": "Garnet",
+            "family": "Crimson",
+            "background": "#000000",
+            "panel": "#0f0307",
+            "card": "#2a0b15",
+            "text": "#faeaee",
+            "subtext": "#cfa7b1",
+            "accent": "#c81e45",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "CATPPUCCIN_LATTE",
+            "title": "Latte",
+            "family": "Catppuccin",
+            "background": "#eff1f5",
+            "panel": "#e6e9ef",
+            "card": "#ccd0da",
+            "text": "#4c4f69",
+            "subtext": "#6c6f85",
+            "accent": "#8839ef",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "CATPPUCCIN_FRAPPE",
+            "title": "Frappé",
+            "family": "Catppuccin",
+            "background": "#303446",
+            "panel": "#292c3c",
+            "card": "#414559",
+            "text": "#c6d0f5",
+            "subtext": "#a5adce",
+            "accent": "#ca9ee6",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#201925"
+        },
+        {
+            "name": "CATPPUCCIN_MACCHIATO",
+            "title": "Macchiato",
+            "family": "Catppuccin",
+            "background": "#24273a",
+            "panel": "#1e2030",
+            "card": "#363a4f",
+            "text": "#cad3f5",
+            "subtext": "#a5adcb",
+            "accent": "#c6a0f6",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#201a27"
+        },
+        {
+            "name": "CATPPUCCIN_MOCHA",
+            "title": "Mocha",
+            "family": "Catppuccin",
+            "background": "#1e1e2e",
+            "panel": "#181825",
+            "card": "#313244",
+            "text": "#cdd6f4",
+            "subtext": "#a6adc8",
+            "accent": "#cba6f7",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#201b28"
+        },
+        {
+            "name": "NORD",
+            "title": "Nord",
+            "family": "Nord",
+            "background": "#2e3440",
+            "panel": "#3b4252",
+            "card": "#434c5e",
+            "text": "#eceff4",
+            "subtext": "#d8dee9",
+            "accent": "#88c0d0",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#161f21"
+        },
+        {
+            "name": "DRACULA",
+            "title": "Dracula",
+            "family": "Dracula",
+            "background": "#282a36",
+            "panel": "#21222c",
+            "card": "#44475a",
+            "text": "#f8f8f2",
+            "subtext": "#bfbfbf",
+            "accent": "#bd93f9",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#1e1828"
+        },
+        {
+            "name": "GRUVBOX",
+            "title": "Gruvbox",
+            "family": "Gruvbox",
+            "background": "#282828",
+            "panel": "#1d2021",
+            "card": "#3c3836",
+            "text": "#ebdbb2",
+            "subtext": "#a89984",
+            "accent": "#fe8019",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#291404"
+        },
+        {
+            "name": "ROSE_PINE",
+            "title": "Rosé Pine",
+            "family": "Rosé Pine",
+            "background": "#191724",
+            "panel": "#1f1d2e",
+            "card": "#26233a",
+            "text": "#e0def4",
+            "subtext": "#908caa",
+            "accent": "#c4a7e7",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#1f1b25"
+        },
+        {
+            "name": "TOKYO_NIGHT",
+            "title": "Tokyo Night",
+            "family": "Tokyo Night",
+            "background": "#1a1b26",
+            "panel": "#16161e",
+            "card": "#24283b",
+            "text": "#c0caf5",
+            "subtext": "#a9b1d6",
+            "accent": "#7aa2f7",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#141a28"
+        },
+        {
+            "name": "EVERFOREST_DARK",
+            "title": "Everforest Dark",
+            "family": "Everforest",
+            "background": "#2d353b",
+            "panel": "#232a2e",
+            "card": "#3d484d",
+            "text": "#d3c6aa",
+            "subtext": "#9da9a0",
+            "accent": "#e69875",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#251813"
+        },
+        {
+            "name": "EVERFOREST_LIGHT",
+            "title": "Everforest Light",
+            "family": "Everforest",
+            "background": "#fdf6e3",
+            "panel": "#efebd4",
+            "card": "#e6e2cc",
+            "text": "#4d5960",
+            "subtext": "#5f6c74",
+            "accent": "#5e7a13",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "KANAGAWA",
+            "title": "Kanagawa",
+            "family": "Kanagawa",
+            "background": "#1f1f28",
+            "panel": "#16161d",
+            "card": "#2a2a37",
+            "text": "#dcd7ba",
+            "subtext": "#c8c093",
+            "accent": "#7e9cd8",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "MONOKAI",
+            "title": "Monokai",
+            "family": "Monokai",
+            "background": "#272822",
+            "panel": "#1e1f1c",
+            "card": "#3e3d32",
+            "text": "#f8f8f2",
+            "subtext": "#b5b19f",
+            "accent": "#a6e22e",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#1b2407"
+        },
+        {
+            "name": "ONE_DARK",
+            "title": "One Dark",
+            "family": "One Dark",
+            "background": "#282c34",
+            "panel": "#21252b",
+            "card": "#3a3f4b",
+            "text": "#bcc3cf",
+            "subtext": "#9199a8",
+            "accent": "#61afef",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#101c26"
+        },
+        {
+            "name": "NIGHT_OWL",
+            "title": "Night Owl",
+            "family": "Night Owl",
+            "background": "#011627",
+            "panel": "#01111d",
+            "card": "#1d3b53",
+            "text": "#d6deeb",
+            "subtext": "#8fa9bf",
+            "accent": "#82aaff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#151b29"
+        },
+        {
+            "name": "AYU_DARK",
+            "title": "Ayu Dark",
+            "family": "Ayu",
+            "background": "#0b0e14",
+            "panel": "#0f131a",
+            "card": "#1c212b",
+            "text": "#e6e1cf",
+            "subtext": "#8a9199",
+            "accent": "#e6b450",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#251d0d"
+        },
+        {
+            "name": "AYU_LIGHT",
+            "title": "Ayu Light",
+            "family": "Ayu",
+            "background": "#f8f9fa",
+            "panel": "#ffffff",
+            "card": "#ebeef0",
+            "text": "#50565b",
+            "subtext": "#6e7378",
+            "accent": "#a85400",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "SYNTHWAVE",
+            "title": "Synthwave",
+            "family": "Synthwave",
+            "background": "#262335",
+            "panel": "#1e1b2b",
+            "card": "#34294f",
+            "text": "#f4eeff",
+            "subtext": "#b6a9d6",
+            "accent": "#ff7edb",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#291423"
+        },
+        {
+            "name": "SOLARIZED_DARK",
+            "title": "Solarized Dark",
+            "family": "Solarized",
+            "background": "#002b36",
+            "panel": "#073642",
+            "card": "#0d3d49",
+            "text": "#eee8d5",
+            "subtext": "#93a1a1",
+            "accent": "#268bd2",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "SOLARIZED_LIGHT",
+            "title": "Solarized Light",
+            "family": "Solarized",
+            "background": "#fdf6e3",
+            "panel": "#eee8d5",
+            "card": "#e7e0c9",
+            "text": "#073642",
+            "subtext": "#586e75",
+            "accent": "#268bd2",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "AFTERGLOW",
+            "title": "Afterglow",
+            "family": "Glow",
+            "background": "#0b0a0a",
+            "panel": "#121111",
+            "card": "#1a1a1a",
+            "text": "#f6f2f1",
+            "subtext": "#a8a2a0",
+            "accent": "#fff7f4",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#292827",
+            "glow": {
+                "colour": "#c41e0c",
+                "followsArtwork": true,
+                "placement": "ARTWORK",
+                "strength": 0.34,
+                "shapes": [
+                    {
+                        "kind": "pool",
+                        "strength": 0.82,
+                        "x": 0.325,
+                        "y": 0.72,
+                        "radius": 0.21
+                    },
+                    {
+                        "kind": "pool",
+                        "strength": 1.0,
+                        "x": 0.56,
+                        "y": 0.36,
+                        "radius": 0.34
+                    }
+                ]
+            }
+        },
+        {
+            "name": "CINDER",
+            "title": "Cinder",
+            "family": "Glow",
+            "background": "#0b0a0a",
+            "panel": "#121111",
+            "card": "#1a1a1a",
+            "text": "#f6f2f1",
+            "subtext": "#a8a2a0",
+            "accent": "#d93826",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff",
+            "glow": {
+                "colour": "#c41e0c",
+                "followsArtwork": false,
+                "placement": "ARTWORK",
+                "strength": 0.28,
+                "shapes": [
+                    {
+                        "kind": "pool",
+                        "strength": 0.82,
+                        "x": 0.325,
+                        "y": 0.72,
+                        "radius": 0.21
+                    },
+                    {
+                        "kind": "pool",
+                        "strength": 1.0,
+                        "x": 0.56,
+                        "y": 0.36,
+                        "radius": 0.34
+                    }
+                ]
+            }
+        },
+        {
+            "name": "VELVET",
+            "title": "Velvet",
+            "family": "Glow",
+            "background": "#0a0a0a",
+            "panel": "#0f0f0f",
+            "card": "#141414",
+            "text": "#f7f7f7",
+            "subtext": "#a7a7a7",
+            "accent": "#ffffff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#292929",
+            "glow": {
+                "colour": "#7a2450",
+                "followsArtwork": false,
+                "placement": "TOP",
+                "strength": 0.2,
+                "shapes": [
+                    {
+                        "kind": "band",
+                        "strength": 1.0,
+                        "depth": 0.62
+                    }
+                ]
+            }
+        },
+        {
+            "name": "SMOKE",
+            "title": "Smoke",
+            "family": "Glow",
+            "background": "#0a0a0a",
+            "panel": "#0f0f0f",
+            "card": "#141414",
+            "text": "#f7f7f7",
+            "subtext": "#a7a7a7",
+            "accent": "#ffffff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#292929",
+            "glow": {
+                "colour": "#8c8c8c",
+                "followsArtwork": false,
+                "placement": "TOP",
+                "strength": 0.1,
+                "shapes": [
+                    {
+                        "kind": "band",
+                        "strength": 1.0,
+                        "depth": 0.62
+                    }
+                ]
+            }
+        },
+        {
+            "name": "AURORA",
+            "title": "Aurora",
+            "family": "Glow",
+            "background": "#080b0b",
+            "panel": "#0e1212",
+            "card": "#151a1a",
+            "text": "#f2f7f6",
+            "subtext": "#a3adab",
+            "accent": "#5fe0b7",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#0f241d",
+            "glow": {
+                "colour": "#1e7a63",
+                "followsArtwork": false,
+                "placement": "TOP",
+                "strength": 0.2,
+                "shapes": [
+                    {
+                        "kind": "band",
+                        "strength": 1.0,
+                        "depth": 0.62
+                    }
+                ]
+            }
+        },
+        {
+            "name": "EMBER",
+            "title": "Ember",
+            "family": "Glow",
+            "background": "#0b0908",
+            "panel": "#120f0d",
+            "card": "#1b1613",
+            "text": "#f7f2ee",
+            "subtext": "#ada39c",
+            "accent": "#ff9a52",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#29190d",
+            "glow": {
+                "colour": "#b4480a",
+                "followsArtwork": false,
+                "placement": "ARTWORK",
+                "strength": 0.24,
+                "shapes": [
+                    {
+                        "kind": "pool",
+                        "strength": 0.82,
+                        "x": 0.325,
+                        "y": 0.72,
+                        "radius": 0.21
+                    },
+                    {
+                        "kind": "pool",
+                        "strength": 1.0,
+                        "x": 0.56,
+                        "y": 0.36,
+                        "radius": 0.34
+                    }
+                ]
+            }
+        },
+        {
+            "name": "LAGOON",
+            "title": "Lagoon",
+            "family": "Glow",
+            "background": "#070a0c",
+            "panel": "#0d1114",
+            "card": "#141a1f",
+            "text": "#f1f6f9",
+            "subtext": "#a1abb3",
+            "accent": "#57c7e8",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#0e2025",
+            "glow": {
+                "colour": "#17607a",
+                "followsArtwork": false,
+                "placement": "TOP",
+                "strength": 0.22,
+                "shapes": [
+                    {
+                        "kind": "band",
+                        "strength": 1.0,
+                        "depth": 0.62
+                    }
+                ]
+            }
+        },
+        {
+            "name": "NEBULA",
+            "title": "Nebula",
+            "family": "Glow",
+            "background": "#0a080d",
+            "panel": "#110e16",
+            "card": "#19151f",
+            "text": "#f5f1fa",
+            "subtext": "#a9a1b5",
+            "accent": "#d29bff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#221929",
+            "glow": {
+                "colour": "#6a32a8",
+                "followsArtwork": false,
+                "placement": "ARTWORK",
+                "strength": 0.3,
+                "shapes": [
+                    {
+                        "kind": "pool",
+                        "strength": 0.82,
+                        "x": 0.325,
+                        "y": 0.72,
+                        "radius": 0.21
+                    },
+                    {
+                        "kind": "pool",
+                        "strength": 1.0,
+                        "x": 0.56,
+                        "y": 0.36,
+                        "radius": 0.34
+                    }
+                ]
+            }
+        },
+        {
+            "name": "WINDOWS_98",
+            "title": "98",
+            "family": "Windows",
+            "background": "#c0c0c0",
+            "panel": "#b4b4b4",
+            "card": "#ffffff",
+            "text": "#000000",
+            "subtext": "#3a3a3a",
+            "accent": "#000080",
+            "light": true,
+            "skin": "WINDOWS_98",
+            "windows98": {
+                "face": "#c0c0c0",
+                "highlight": "#ffffff",
+                "light": "#dfdfdf",
+                "shadow": "#808080",
+                "darkShadow": "#000000",
+                "window": "#ffffff",
+                "text": "#000000",
+                "greyText": "#808080",
+                "selection": "#000080",
+                "selectionText": "#ffffff",
+                "title": "#000080",
+                "titleEnd": "#1084d0",
+                "inactiveTitle": "#808080",
+                "inactiveTitleEnd": "#b5b5b5",
+                "titleText": "#ffffff",
+                "tooltip": "#ffffe1",
+                "desktop": "#008080",
+                "dark": false
+            },
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "WINDOWS_98_NOCTORIUM",
+            "title": "Noctorium 98",
+            "family": "Windows",
+            "background": "#231b2e",
+            "panel": "#1b1524",
+            "card": "#0b0810",
+            "text": "#f8f4ff",
+            "subtext": "#cfc5da",
+            "accent": "#b47cff",
+            "light": false,
+            "skin": "WINDOWS_98",
+            "windows98": {
+                "face": "#231b2e",
+                "highlight": "#8f7bb8",
+                "light": "#45395a",
+                "shadow": "#120d18",
+                "darkShadow": "#000000",
+                "window": "#0b0810",
+                "text": "#f8f4ff",
+                "greyText": "#7d7191",
+                "selection": "#7c3aed",
+                "selectionText": "#ffffff",
+                "title": "#2b0e5c",
+                "titleEnd": "#8b5cf6",
+                "inactiveTitle": "#2d2737",
+                "inactiveTitleEnd": "#5a5068",
+                "titleText": "#ffffff",
+                "tooltip": "#1d1826",
+                "desktop": "#140a26",
+                "dark": true
+            },
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "WINDOWS_XP",
+            "title": "XP",
+            "family": "Windows",
+            "background": "#ece9d8",
+            "panel": "#d6dff7",
+            "card": "#ffffff",
+            "text": "#000000",
+            "subtext": "#4d4d4d",
+            "accent": "#245edc",
+            "light": true,
+            "skin": "WINDOWS_XP",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "GLASS",
+            "title": "Glass",
+            "family": "Glass",
+            "background": "#0e1218",
+            "panel": "#141921",
+            "card": "#1c232d",
+            "text": "#f4f7fb",
+            "subtext": "#b9c3d0",
+            "accent": "#8fd3ff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#172229"
+        },
+        {
+            "name": "SHADOW",
+            "title": "Shadow",
+            "family": "Secret",
+            "background": "#070506",
+            "panel": "#0e0a0b",
+            "card": "#181012",
+            "text": "#f5efef",
+            "subtext": "#b3a2a4",
+            "accent": "#e3262f",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff",
+            "glow": {
+                "colour": "#c8102e",
+                "followsArtwork": false,
+                "placement": "TOP",
+                "strength": 0.24,
+                "shapes": [
+                    {
+                        "kind": "band",
+                        "strength": 1.0,
+                        "depth": 0.62
+                    }
+                ]
+            }
+        },
+        {
+            "name": "SHADOW_CHAOS",
+            "title": "Shadow · Chaos Control",
+            "family": "Secret",
+            "background": "#050608",
+            "panel": "#0c0e12",
+            "card": "#17191f",
+            "text": "#fff8ee",
+            "subtext": "#bdb5b0",
+            "accent": "#ff3546",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff",
+            "glow": {
+                "colour": "#b50922",
+                "followsArtwork": false,
+                "placement": "TOP",
+                "strength": 0.18,
+                "shapes": [
+                    {
+                        "kind": "band",
+                        "strength": 1.0,
+                        "depth": 0.62
+                    }
+                ]
+            }
+        },
+        {
+            "name": "SEASON_WINTER",
+            "title": "Winter",
+            "family": "Seasons",
+            "background": "#07101c",
+            "panel": "#0b1624",
+            "card": "#142236",
+            "text": "#f0f6ff",
+            "subtext": "#b4c4d8",
+            "accent": "#9fd8ff",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#192329"
+        },
+        {
+            "name": "SEASON_SPRING",
+            "title": "Spring",
+            "family": "Seasons",
+            "background": "#f4faf2",
+            "panel": "#ffffff",
+            "card": "#e3f0df",
+            "text": "#1c2a1e",
+            "subtext": "#55685a",
+            "accent": "#2f7d45",
+            "light": true,
+            "skin": "STANDARD",
+            "onAccent": "#ffffff"
+        },
+        {
+            "name": "SEASON_SUMMER",
+            "title": "Summer",
+            "family": "Seasons",
+            "background": "#140c06",
+            "panel": "#1c1209",
+            "card": "#2a1b0e",
+            "text": "#fff3e2",
+            "subtext": "#dcc0a0",
+            "accent": "#ffb347",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#291d0b"
+        },
+        {
+            "name": "SEASON_HALLOWEEN",
+            "title": "Halloween",
+            "family": "Seasons",
+            "background": "#0a0610",
+            "panel": "#110a18",
+            "card": "#1e1228",
+            "text": "#fff1e6",
+            "subtext": "#c9b4c8",
+            "accent": "#ff7a1a",
+            "light": false,
+            "skin": "STANDARD",
+            "onAccent": "#291404"
+        }
+    ],
+    "colours": {
+        "name": "NOCTORIUM_NIGHT",
+        "title": "Night",
+        "family": "Noctorium",
+        "background": "#000000",
+        "panel": "#07050a",
+        "card": "#15101c",
+        "text": "#f8f4ff",
+        "subtext": "#cfc5da",
+        "accent": "#b47cff",
+        "light": false,
+        "skin": "STANDARD",
+        "onAccent": "#ffffff"
+    },
+    "accent": "THEME",
+    "accents": [
+        "THEME",
+        "VIOLET",
+        "MAGENTA",
+        "EMBER",
+        "AZURE",
+        "MINT",
+        "ARTWORK",
+        "CUSTOM"
+    ],
+    "progressBarStyle": "MINIMAL",
+    "progressBarStyles": [
+        {
+            "name": "MINIMAL",
+            "title": "Minimal",
+            "description": "A hairline track with a small dot, and the times sitting quietly at each end."
+        },
+        {
+            "name": "MATERIAL",
+            "title": "Material",
+            "description": "The standard slider, with a larger handle and a thicker track."
+        },
+        {
+            "name": "WAVE",
+            "title": "Wave",
+            "description": "The part that has played is a wave, and it travels while the music does."
+        },
+        {
+            "name": "SEGMENTS",
+            "title": "Segments",
+            "description": "The track in even blocks, filling one at a time."
+        },
+        {
+            "name": "CAPSULE",
+            "title": "Capsule",
+            "description": "One thick rounded bar, filled from the left. No handle, nothing else."
+        },
+        {
+            "name": "BARS",
+            "title": "Bars",
+            "description": "A row of thin bars of different heights, lit as the song plays. Every song has a row of its own."
+        },
+        {
+            "name": "BEADS",
+            "title": "Beads",
+            "description": "A string of dots: the ones played are filled in, and the one the song has reached is larger."
+        },
+        {
+            "name": "NEON",
+            "title": "Neon",
+            "description": "A bright line with a glow round it and a spark at its head, and what is still to come in faint dashes."
+        },
+        {
+            "name": "RULER",
+            "title": "Ruler",
+            "description": "A tick every few seconds and a longer one each minute, with a pointer riding above the song's place."
+        },
+        {
+            "name": "CLASSIC",
+            "title": "Classic",
+            "description": "The old Windows kind: a sunken well filling with square blocks, and a raised slab for a handle."
+        },
+        {
+            "name": "LUNA",
+            "title": "Luna",
+            "description": "Windows XP's: green blocks filling a rounded white well, and its pointed handle."
+        },
+        {
+            "name": "SLIDER",
+            "title": "Slider",
+            "description": "A thin groove that fills with the accent as the song plays, and a small round handle to drag."
+        },
+        {
+            "name": "GRADIENT",
+            "title": "Gradient",
+            "description": "A bar that fades in from the page to the accent, brightest where the song is."
+        },
+        {
+            "name": "DOTTED",
+            "title": "Dotted",
+            "description": "A line of small dots, and a solid line for what has played."
+        },
+        {
+            "name": "THICK",
+            "title": "Thick",
+            "description": "A tall bar with the corners of a pill and a notch to hold it by."
+        },
+        {
+            "name": "CASSETTE",
+            "title": "Cassette",
+            "description": "Two reels of tape: one winds down as the song plays and the other fills."
+        }
+    ],
+    "taskbarClock": true,
+    "timeDisplay": "TOTAL",
+    "skipNonMusic": true,
+    "noctoriumEngine": false,
+    "noctoriumPlayer": false,
+    "songCache": true,
+    "songCacheMb": 1024,
+    "youtubeHistory": true,
+    "playLinksFromSearch": true,
+    "discord": false,
+    "animations": true,
+    "exportFolder": "~\\Music",
+    "youtube": {
+        "status": "disconnected"
+    },
+    "soundcloud": {
+        "status": "disconnected"
+    },
+    "youtubeChannel": "",
+    "settingsButton": "home",
+    "soundCloudUsername": "",
+    "spotifyConnected": false,
+    "spotifyConnecting": false,
+    "spotifyAccount": "",
+    "spotify": {
+        "connected": false,
+        "connecting": false,
+        "account": "",
+        "canPlay": false,
+        "playsOnSpotify": false,
+        "devices": [],
+        "device": "",
+        "publicPlaylists": [],
+        "addingPublicPlaylist": false,
+        "dataImport": {
+            "importing": false,
+            "failed": false
+        },
+        "publicLimits": "Without a sign-in, Noctorium can follow public Spotify playlists, and only their first 100 songs, because that is all Spotify's public page shows. Private playlists and your Liked Songs need a working sign-in, or the import of Spotify's data download. The public page is Spotify's to change at any time, and when it changes this stops working until Noctorium is updated.",
+        "dataExportHow": "On spotify.com, open your Account, then Privacy settings, and under “Download your data” tick Account data and request it. Spotify first emails you to confirm, then sends a link to my_spotify_data.zip, usually within a few days. Choose that file here as it is; there is no need to unpack it.",
+        "dataExportLimits": "The import is a copy of your playlists and Liked Songs as they were when Spotify made the file: songs added since need a new file, and importing that one updates the playlists the last import made, never your own. Podcasts, audiobooks and local files are left out, and so are saved albums, which the file names without their songs. Playlists you follow but did not make may not be in it; follow those by their link instead. The file has no song lengths, so each song is matched on YouTube Music by its name and artist alone, which now and then finds another version of it.",
+        "importLimitBytes": 52428800
+    },
+    "bandcamp": {
+        "username": "somefan",
+        "fanName": "",
+        "checking": false,
+        "genres": [
+            "ELECTRONIC",
+            "HIP_HOP",
+            "AMBIENT"
+        ],
+        "allGenres": [
+            {
+                "name": "ELECTRONIC",
+                "title": "Electronic"
+            },
+            {
+                "name": "HIP_HOP",
+                "title": "Hip-hop and rap"
+            },
+            {
+                "name": "ROCK",
+                "title": "Rock"
+            },
+            {
+                "name": "AMBIENT",
+                "title": "Ambient"
+            },
+            {
+                "name": "EXPERIMENTAL",
+                "title": "Experimental"
+            },
+            {
+                "name": "ALTERNATIVE",
+                "title": "Alternative"
+            },
+            {
+                "name": "POP",
+                "title": "Pop"
+            },
+            {
+                "name": "METAL",
+                "title": "Metal"
+            },
+            {
+                "name": "PUNK",
+                "title": "Punk"
+            },
+            {
+                "name": "JAZZ",
+                "title": "Jazz"
+            },
+            {
+                "name": "SOUNDTRACK",
+                "title": "Soundtrack"
+            },
+            {
+                "name": "FOLK",
+                "title": "Folk"
+            },
+            {
+                "name": "RNB",
+                "title": "R&B and soul"
+            },
+            {
+                "name": "LOFI",
+                "title": "Lo-fi"
+            },
+            {
+                "name": "CLASSICAL",
+                "title": "Classical"
+            },
+            {
+                "name": "WORLD",
+                "title": "World"
+            }
+        ]
+    },
+    "vk": {
+        "connected": false,
+        "account": "",
+        "checking": false,
+        "notice": [
+            "VK offers no music to other apps, so Noctorium uses your vk.ru session the way VK's own web player does.",
+            "That is against VK's terms. VK may ask you to confirm it is you, or freeze an account it thinks is automated.",
+            "Many songs do not play outside Russia, and VK's songs cannot be downloaded.",
+            "In a browser signed in to vk.ru, open the developer tools' cookies: copy p from login.vk.ru, and remixsid from vk.ru. They stay on this computer, in its credential store."
+        ]
+    },
+    "appleMusic": {
+        "connected": false,
+        "checking": false,
+        "storefront": "us",
+        "ownDeveloperToken": false,
+        "how": [
+            "A terminal cannot show Apple's sign-in page, so the sign-in comes from a browser that can: sign in at music.apple.com there, and Apple's web player keeps your Apple Music token in its media-user-token cookie.",
+            "Open the browser's developer tools on music.apple.com and find its cookies (under Application in Chrome and Edge, Storage in Firefox and Safari), then copy the value of media-user-token. A request's whole Cookie: line, from the Network tab, does as well. It stays on this computer, in its credential store.",
+            "Search, albums and links work without signing in; signing in adds your playlists and songs to the library, and Home's rows from Apple Music."
+        ]
+    },
+    "deezer": {
+        "profileId": "",
+        "found": false,
+        "name": "",
+        "checking": false
+    },
+    "tidal": {
+        "configured": true,
+        "ownApp": false,
+        "readsCatalogue": false,
+        "connected": false,
+        "connecting": false,
+        "account": "",
+        "redirectUri": "http://127.0.0.1:8889/noctorium/tidal",
+        "developerPortal": "https://developer.tidal.com/dashboard"
+    },
+    "betaWarnings": {
+        "SPOTIFY": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
+        "BANDCAMP": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
+        "VK": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
+        "APPLE_MUSIC": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
+        "DEEZER": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
+        "TIDAL": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk."
+    },
+    "playbackSpeed": 1.0,
+    "autoplay": true,
+    "autoplayFrom": "SAME_SERVICE",
+    "autoplaySources": [
+        {
+            "name": "SAME_SERVICE",
+            "title": "The same service",
+            "description": "YouTube Music's radio after a YouTube song, SoundCloud's related tracks after a SoundCloud one, more from the artist after a Bandcamp or Spotify song -- or Spotify's own autoplay, while Spotify plays its songs itself -- VK's suggestions after a VK song, and Deezer's radio after a Deezer one."
+        },
+        {
+            "name": "YOUTUBE_MUSIC",
+            "title": "YouTube Music radio",
+            "description": "YouTube Music's radio after every song, whatever service it came from."
+        }
+    ],
+    "avoidRecent": true,
+    "keepQueue": true,
+    "hybridSearch": [
+        "YOUTUBE_MUSIC",
+        "YOUTUBE_VIDEO",
+        "SOUNDCLOUD",
+        "BANDCAMP",
+        "SPOTIFY",
+        "VK"
+    ],
+    "hybridServices": [
+        "YOUTUBE_MUSIC",
+        "YOUTUBE_VIDEO",
+        "SOUNDCLOUD",
+        "BANDCAMP",
+        "SPOTIFY",
+        "VK",
+        "APPLE_MUSIC",
+        "DEEZER",
+        "TIDAL"
+    ],
+    "sleepFade": 0,
+    "crossfade": 0,
+    "radioMix": 0,
+    "voiceDown": 0,
+    "visualiser": "BARS",
+    "visualiserStyles": [
+        {
+            "name": "BARS",
+            "title": "Bars",
+            "description": "A bar for each part of the sound, from the bass up, moving with the music."
+        },
+        {
+            "name": "WAVE",
+            "title": "Wave",
+            "description": "The same sound as one smooth line, rising and falling."
+        },
+        {
+            "name": "MIRROR",
+            "title": "Mirror",
+            "description": "Bars growing up and down from the middle, the bass at the centre."
+        },
+        {
+            "name": "DOTS",
+            "title": "Dots",
+            "description": "Columns of dots, lit as high as the sound reaches."
+        },
+        {
+            "name": "RING",
+            "title": "Ring",
+            "description": "The sound round a circle, in rays out from it."
+        },
+        {
+            "name": "LEVEL_METER",
+            "title": "Level meter",
+            "description": "How loud each channel is, the way a mixing desk's meters show it."
+        },
+        {
+            "name": "OFF",
+            "title": "Off",
+            "description": "No visualiser, and nothing measured for one."
+        }
+    ],
+    "queueColumns": [
+        "NUMBER",
+        "TITLE",
+        "ARTIST",
+        "ALBUM",
+        "DURATION"
+    ],
+    "allQueueColumns": [
+        {
+            "name": "NUMBER",
+            "title": "Number",
+            "description": "#"
+        },
+        {
+            "name": "TITLE",
+            "title": "Title",
+            "description": "Title"
+        },
+        {
+            "name": "ARTIST",
+            "title": "Artist",
+            "description": "Artist"
+        },
+        {
+            "name": "ALBUM",
+            "title": "Album",
+            "description": "Album"
+        },
+        {
+            "name": "DURATION",
+            "title": "Duration",
+            "description": "Duration"
+        },
+        {
+            "name": "SERVICE",
+            "title": "Service",
+            "description": "Service"
+        }
+    ],
+    "statusBar": true,
+    "iconSet": "STANDARD",
+    "iconSets": [
+        {
+            "name": "STANDARD",
+            "title": "Standard",
+            "description": "The icons this player has always drawn."
+        },
+        {
+            "name": "ROUNDED",
+            "title": "Rounded",
+            "description": "Solid shapes with softened corners and round ends."
+        },
+        {
+            "name": "OUTLINED",
+            "title": "Outlined",
+            "description": "The same shapes drawn as outlines: lighter on the eye."
+        },
+        {
+            "name": "SHARP",
+            "title": "Sharp",
+            "description": "Square corners and straight ends, for a crisper look."
+        },
+        {
+            "name": "FILLED",
+            "title": "Filled",
+            "description": "Solid shapes, bold at a glance."
+        },
+        {
+            "name": "TWO_TONE",
+            "title": "Two-tone",
+            "description": "An outline over a faint fill of the same colour."
+        },
+        {
+            "name": "LINE",
+            "title": "Line",
+            "description": "Thin single strokes in one colour, like a desktop's own icon theme."
+        }
+    ],
+    "homePlay": "AUTOPLAY",
+    "homePlays": [
+        {
+            "name": "AUTOPLAY",
+            "title": "Autoplay after it",
+            "description": "The song, then songs like it, as a radio started from it."
+        },
+        {
+            "name": "SHELF",
+            "title": "The songs around it",
+            "description": "The song, then the rest of the shelf on Home, or of the results it was picked from."
+        }
+    ],
+    "homeLayout": "CLASSIC",
+    "homeLayouts": [
+        {
+            "name": "CLASSIC",
+            "title": "Classic",
+            "description": "The greeting, then your pinned songs, what you played last and each service's rows of cards."
+        },
+        {
+            "name": "COMPACT",
+            "title": "Compact list",
+            "description": "The same rows as short lists of songs, so more fits without scrolling."
+        },
+        {
+            "name": "TILES",
+            "title": "Big tiles",
+            "description": "The same rows as large covers, a few to a row."
+        }
+    ],
+    "more": {
+        "volume": {
+            "shape": "CARD",
+            "style": "THEME",
+            "opens": "CLICK",
+            "percentage": true,
+            "mute": true,
+            "boost": true,
+            "speed": false,
+            "quickLevels": false,
+            "scroll": true,
+            "step": 5
+        },
+        "likeIcon": "HEART",
+        "buttonShape": "ROUND",
+        "buttonOrder": [],
+        "lyrics": {
+            "size": "DEFAULT",
+            "alignment": "AUTO",
+            "dimOtherLines": true,
+            "spacing": "DEFAULT",
+            "glow": false,
+            "highlight": "COLOUR"
+        },
+        "dayAndNight": {
+            "mode": "ONE",
+            "day": "NOCTORIUM_DAY",
+            "night": "NOCTORIUM_NIGHT",
+            "dayStarts": 420,
+            "nightStarts": 1200
+        },
+        "savedThemes": [],
+        "looks": [
+            {
+                "name": "Minimal",
+                "own": false,
+                "background": "#000000",
+                "text": "#F8F4FF",
+                "accent": "#B47CFF"
+            },
+            {
+                "name": "Retro",
+                "own": false,
+                "background": "#231B2E",
+                "text": "#F8F4FF",
+                "accent": "#B47CFF"
+            },
+            {
+                "name": "Studio",
+                "own": false,
+                "background": "#0A0A0A",
+                "text": "#F7F7F7",
+                "accent": "#FFFFFF"
+            },
+            {
+                "name": "Neon",
+                "own": false,
+                "background": "#262335",
+                "text": "#F4EEFF",
+                "accent": "#FF7EDB"
+            },
+            {
+                "name": "Cosy",
+                "own": false,
+                "background": "#F7F3EA",
+                "text": "#2B2620",
+                "accent": "#8A4B2A"
+            },
+            {
+                "name": "Cinema",
+                "own": false,
+                "background": "#0B0A0A",
+                "text": "#F6F2F1",
+                "accent": "#FFF7F4"
+            }
+        ],
+        "canUndoLook": false
+    },
+    "setupDone": true,
+    "taste": {
+        "artists": [],
+        "moods": []
+    },
+    "discoverWeekly": false,
+    "soundPreset": "BEST",
+    "serviceBadgeStyle": "MARKS",
+    "serviceBadgeStyles": [
+        {
+            "name": "MARKS",
+            "title": "Marks",
+            "description": "Each service's own mark: YouTube Music's ring, SoundCloud's cloud, Spotify's three waves."
+        },
+        {
+            "name": "LETTERS",
+            "title": "Letters",
+            "description": "The service's short name, YTM, SC or SP, as the badges always had it."
+        }
+    ],
+    "appIconStyle": "NEW",
+    "appIconStyles": [
+        {
+            "name": "NEW",
+            "title": "New",
+            "description": "The purple drawing with the headphones."
+        },
+        {
+            "name": "CLASSIC",
+            "title": "Classic",
+            "description": "The winged picture Noctorium had before."
+        }
+    ],
+    "lastfm": {
+        "status": "disconnected"
+    },
+    "librefm": {
+        "status": "disconnected"
+    },
+    "listenbrainz": {
+        "status": "disconnected"
+    },
+    "scrobbles": 0,
+    "connectEnabled": true,
+    "desktopYouTube": false,
+    "desktopSoundCloud": false,
+    "version": "0.0.0-fixture",
+    "desktopApp": true
+}

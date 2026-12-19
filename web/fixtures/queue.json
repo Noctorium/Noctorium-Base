@@ -1,0 +1,30 @@
+{
+    "tracks": [
+        {
+            "key": "BANDCAMP:148177487",
+            "provider": "BANDCAMP",
+            "id": "148177487",
+            "title": "Awake",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 283000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/awake#bandcamp-track=148177487&band=338921882"
+        }
+    ],
+    "currentIndex": 0,
+    "shuffle": false,
+    "repeat": "off",
+    "origin": "search",
+    "suggestions": [],
+    "continuesElsewhere": false,
+    "hasNext": false,
+    "autoplay": "waiting",
+    "durationMs": 283000,
+    "elapsedBeforeMs": 0
+}
