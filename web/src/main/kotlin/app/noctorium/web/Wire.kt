@@ -10,6 +10,7 @@ import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.domain.betaWarning
 import app.noctorium.domain.editableOnService
+import app.noctorium.domain.isLikedCollection
 import app.noctorium.playback.AudioAnalysisKind
 import app.noctorium.playback.SleepTimerState
 import app.noctorium.playback.VolumeBoost
@@ -109,12 +110,15 @@ data class WPlaylist(
     val editable: Boolean = false,
     val sourceUrl: String? = null,
     val tracks: List<WTrack>? = null,
+    /** A service's own liked songs (Liked Music, Liked videos, Liked tracks...), as the app decides it: front-ends never guess. */
+    val liked: Boolean = false,
 )
 
 fun Playlist.wire(withTracks: Boolean = false) = WPlaylist(
     playlistKey, id, title, provider, ownerName, artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
     trackCount ?: tracks.size.takeIf { it > 0 }, isPublic, editableOnService(), sourceUrl,
     if (withTracks) tracks.map { it.wire() } else null,
+    isLikedCollection(),
 )
 
 @Serializable
