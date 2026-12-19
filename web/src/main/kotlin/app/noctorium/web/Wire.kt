@@ -754,6 +754,8 @@ data class WSettings(
     val desktopSoundCloud: Boolean,
     val message: String? = null,
     val version: String = "",
+    /** Served by the desktop app to a front-end: see WebHost.desktopApp. */
+    val desktopApp: Boolean = false,
 )
 
 @Serializable
@@ -875,6 +877,7 @@ class Wire(
     /** The desktop app's sign-ins, offered to copy: see [WebHost.desktopSignIn]. */
     private val desktopSignIn: DesktopSessions = DesktopSessions { null },
     private val artwork: () -> Long? = { null },
+    private val desktopApp: Boolean = false,
 ) {
     fun playback(): JsonElement {
         val p = state.playback.value
@@ -1133,6 +1136,7 @@ class Wire(
                 scrobbles = s.scrobbling.scrobblesThisSession,
                 connectEnabled = p.connect.enabled,
                 version = version,
+                desktopApp = desktopApp,
                 desktopYouTube = desktopYouTube,
                 desktopSoundCloud = desktopSoundCloud,
                 message = s.message,

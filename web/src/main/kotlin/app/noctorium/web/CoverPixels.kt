@@ -83,12 +83,36 @@ class CoverPixels(private val changed: () -> Unit) {
         return Pixels(side, out)
     }
 
+    companion object {
     /** YouTube's image server, asked for a JPEG of a size worth shrinking. Other covers are left as they are. */
-    private fun asJpeg(url: String): String {
+    internal fun asJpeg(url: String): String {
         if ("googleusercontent.com" !in url && "ggpht.com" !in url) return url
         val sizeAt = url.lastIndexOf('=')
         if (sizeAt < 0) return "$url=w226-h226-l90-rj"
         val options = url.substring(sizeAt + 1).split('-').filterNot { it == "rw" || it == "rj" || it == "rp" }
         return url.substring(0, sizeAt + 1) + (options + "rj").joinToString("-")
+    }
+    }
+}
+
+/** Whole covers, for /api/cover: the last few, as JPEG where the server can be asked for one. */
+class CoverBytes {
+    private val client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
+    private val cache = object : LinkedHashMap<String, Pair<String, ByteArray>>(8, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, ByteArray>>) = size > 8
+    }
+
+    /** Its content type and bytes, or null when it could not be had. Called off the main thread (Ktor's). */
+    fun image(url: String): Pair<String, ByteArray>? {
+        synchronized(cache) { cache[url] }?.let { return it }
+        val request = Request.Builder().url(CoverPixels.asJpeg(url)).header("Accept", "image/jpeg,image/png;q=0.9").build()
+        val fetched = runCatching {
+            client.newCall(request).execute().use { response ->
+                val type = response.header("Content-Type")?.substringBefore(';')?.trim().orEmpty()
+                if (!response.isSuccessful || !type.startsWith("image/")) null else type to response.body!!.bytes()
+            }
+        }.getOrNull() ?: return null
+        synchronized(cache) { cache[url] = fetched }
+        return fetched
     }
 }

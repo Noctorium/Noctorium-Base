@@ -86,11 +86,12 @@ class WebPlayer(
     private val player: SwitchingEngine,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val covers = CoverBytes()
 
     /** The playing cover's colour, looked for from the first start: see [CoverColour]. */
     @Volatile
     private var cover: CoverColour? = null
-    private val wire = Wire(state, player, host.version, host.desktopSignIn) { cover?.colour?.value }
+    private val wire = Wire(state, player, host.version, host.desktopSignIn, { cover?.colour?.value }, host.desktopApp)
     private val proxy = AudioProxy(player.browser, host.backend)
     private val commands = WebCommands(state, player, scope, host.desktopSignIn, checkForUpdates = ::checkForUpdates) { notice(it) }
     private val connections = ConcurrentHashMap.newKeySet<Connection>()
@@ -329,6 +330,16 @@ class WebPlayer(
                 val stats = state.accountStats(range)
                     ?: return@get call.respondText("""{"error":"Not signed in, or the stats service could not be reached."}""", ContentType.Application.Json, HttpStatusCode.BadGateway)
                 call.respondText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(app.noctorium.account.AccountStats.serializer(), stats), ContentType.Application.Json)
+            }
+            // The playing song's cover, fetched here so that what shows it -- Noctorium Overlay, say -- reaches nothing
+            // but this computer. key= names the song it was asked for, so a new song is a new address and no stale cover.
+            get("/api/cover") {
+                if (!authorised(call)) return@get call.respondText("Unauthorised", status = HttpStatusCode.Unauthorized)
+                val url = state.queue.state.value.current?.artworkUrl
+                    ?: return@get call.respondText("No cover", status = HttpStatusCode.NotFound)
+                val image = kotlinx.coroutines.withContext(Dispatchers.IO) { covers.image(url) } ?: return@get call.respondText("No cover", status = HttpStatusCode.BadGateway)
+                call.response.headers.append("Cache-Control", "private, max-age=3600")
+                call.respondBytes(image.second, ContentType.parse(image.first))
             }
             get("/api/address") {
                 if (!authorised(call)) return@get call.respondText("Unauthorised", status = HttpStatusCode.Unauthorized)

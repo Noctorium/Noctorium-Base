@@ -13,6 +13,9 @@ interface WebHost {
     /** This program's version, as the page's Settings shows it. */
     val version: String
 
+    /** The desktop app, serving its front-ends: the page takes the app's own layout. The terminal player's is false. */
+    val desktopApp: Boolean get() = false
+
     /** The desktop app's sign-ins, offered to copy: none (`DesktopSessions { null }`) in the desktop app itself. */
     val desktopSignIn: DesktopSessions
 

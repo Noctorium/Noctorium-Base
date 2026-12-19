@@ -46,7 +46,7 @@ val buildWebPlayer by tasks.registering(Exec::class) {
     if (source != null) {
         workingDir = source
         inputs.dir(File(source, "src"))
-        inputs.files(File(source, "package.json"), File(source, "index.html"))
+        inputs.files(File(source, "package.json"), File(source, "index.html"), File(source, "remote.html"))
         inputs.files(fileTree(source) { include("vite.config.*", "tsconfig*.json", "package-lock.json") })
         inputs.files(fileTree(source) { include("public/**") })
         outputs.dir(File(source, "dist"))
