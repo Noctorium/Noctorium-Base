@@ -315,6 +315,44 @@ class NoctoriumAccountClient(
         send("PUT", "/api/scrobblers/listenbrainz", token, buildJsonObject { put("token", listenBrainzToken) }.toString())
             ?.first in 200..299
 
+    /** Home's Jump back in as the account has it, newest first; null when the service could not be reached or refused the token. */
+    suspend fun recentSongs(token: String): List<app.noctorium.domain.Track>? = recentFrom(send("GET", "/api/account/recent", token))
+
+    /** Adds [track], played [at], to the account's Jump back in, and returns the list as it now is. */
+    suspend fun addRecentSong(token: String, track: app.noctorium.domain.Track, at: Instant): List<app.noctorium.domain.Track>? {
+        val song = buildJsonObject {
+            put("provider", track.provider.name)
+            put("id", track.id)
+            put("title", track.title)
+            put("artist", track.artistLine)
+            track.artworkUrl?.let { put("artworkUrl", it) }
+            put("sourceUrl", track.sourceUrl)
+            track.durationMs?.let { put("durationMs", it) }
+            put("playedAt", at.toString())
+        }
+        return recentFrom(send("PUT", "/api/account/recent", token, buildJsonObject { put("songs", buildJsonArray { add(song) }) }.toString()))
+    }
+
+    private fun recentFrom(reply: Pair<Int, String>?): List<app.noctorium.domain.Track>? {
+        if (reply == null || reply.first !in 200..299) return null
+        val songs = parse(reply.second)?.get("songs") as? kotlinx.serialization.json.JsonArray ?: return null
+        return songs.mapNotNull { song ->
+            val s = song as? JsonObject ?: return@mapNotNull null
+            fun text(name: String) = s[name]?.jsonPrimitive?.contentOrNull
+            // A service this build does not know, from a newer app, is left out.
+            val provider = text("provider")?.let { name -> app.noctorium.domain.ProviderType.entries.firstOrNull { it.name == name } } ?: return@mapNotNull null
+            app.noctorium.domain.Track(
+                provider = provider,
+                id = text("id") ?: return@mapNotNull null,
+                title = text("title") ?: return@mapNotNull null,
+                artists = text("artist")?.takeIf(String::isNotBlank)?.let { listOf(app.noctorium.domain.Artist("", it, provider)) }.orEmpty(),
+                durationMs = s["durationMs"]?.jsonPrimitive?.longOrNull,
+                artworkUrl = text("artworkUrl"),
+                sourceUrl = text("sourceUrl") ?: return@mapNotNull null,
+            )
+        }
+    }
+
     /** One action of the account screen (see `/api/account/profile`): [fields] are sent as they are. */
     suspend fun changeProfile(token: String, action: String, fields: Map<String, String>): ProfileChange {
         val body = buildJsonObject { put("action", action); fields.forEach { (name, value) -> put(name, value) } }

@@ -41,6 +41,15 @@ class RecentTracksRepository(
     }
 }
 
+/**
+ * The account's Jump back in, the newest across every device, at the front -- each song as this device knows it where it
+ * does, since the account keeps only one artist line -- then this device's own older ones.
+ */
+fun recentWithAccount(account: List<Track>, local: List<Track>, limit: Int = RecentTracksRepository.LIMIT): List<Track> {
+    val known = local.associateBy { it.queueKey }
+    return (account.map { known[it.queueKey] ?: it } + local).distinctBy { it.queueKey }.take(limit)
+}
+
 /** Puts [track] at the front, without letting a track appear twice or the list grow without bound. */
 fun recentWith(current: List<Track>, track: Track, limit: Int = RecentTracksRepository.LIMIT): List<Track> =
     (listOf(track) + current.filterNot { it.queueKey == track.queueKey }).take(limit)

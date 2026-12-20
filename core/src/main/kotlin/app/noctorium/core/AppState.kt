@@ -73,6 +73,7 @@ import app.noctorium.playlists.PinnedTracksRepository
 import app.noctorium.playlists.isPinned
 import app.noctorium.playlists.togglePinned
 import app.noctorium.playlists.recentWith
+import app.noctorium.playlists.recentWithAccount
 import app.noctorium.library.TrackEdit
 import app.noctorium.library.TrackEditsRepository
 import app.noctorium.library.edited
@@ -6221,11 +6222,31 @@ class AppState(
 
     /** Records what was played so Home can open with it next time. Kept as the service named it. */
     private fun rememberRecent(track: Track) {
-        val updated = recentWith(rawRecent, track)
-        if (updated == rawRecent) return
+        if (!keepRecent(recentWith(rawRecent, track))) return
+        // To the account once it has played a while, so a skip does not reach every other device's Jump back in.
+        recentPush?.cancel()
+        recentPush = scope.launch {
+            delay(RECENT_SETTLE_MS)
+            if (mutableAccount.value.user == null) return@launch
+            val token = withContext(Dispatchers.IO) { storedNoctoriumToken() } ?: return@launch
+            accountClient.addRecentSong(token, track, Instant.now().minusMillis(RECENT_SETTLE_MS))?.let { keepRecent(recentWithAccount(it, rawRecent)) }
+        }
+    }
+
+    private var recentPush: Job? = null
+
+    /** The account's Jump back in, at start and on signing in, so every device opens Home with the same songs. */
+    private suspend fun pullRecent(token: String) {
+        accountClient.recentSongs(token)?.let { keepRecent(recentWithAccount(it, rawRecent)) }
+    }
+
+    /** Shows and keeps [updated] as Jump back in; false when it is what was there. */
+    private fun keepRecent(updated: List<Track>): Boolean {
+        if (updated == rawRecent) return false
         rawRecent = updated
         mutableUi.update { it.copy(recentTracks = updated.edited(it.trackEdits)) }
         scope.launch(Dispatchers.IO) { runCatching { recentRepository.save(updated) } }
+        return true
     }
 
     // --- The history: what was played here, kept on this device ---
@@ -6881,6 +6902,7 @@ class AppState(
             mutableAccount.update { it.copy(user = user, message = null) }
             prepareConnect()
             refreshListeningStats()
+            pullRecent(token)
         }
     }
 
@@ -6945,6 +6967,7 @@ class AppState(
         reportPlays()
         refreshListeningStats()
         scope.launch { syncScrobblersWithAccount(result.token) }
+        scope.launch { pullRecent(result.token) }
     }
 
     /**
@@ -8496,6 +8519,7 @@ private const val MAX_UNREPORTED_PLAYS = 500
 
 /** How long the music must settle on a song before the account is told, so skipping sends only the last. */
 private const val NOW_PLAYING_SETTLE_MS = 3_000L
+private const val RECENT_SETTLE_MS = 20_000L
 
 /** How often the account hears the same song again while it plays: well inside Discord's 20-minute session. */
 private const val NOW_PLAYING_RENEW_MS = 5 * 60_000L

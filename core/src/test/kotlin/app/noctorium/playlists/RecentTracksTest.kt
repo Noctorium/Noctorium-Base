@@ -40,6 +40,17 @@ class RecentTracksTest {
     }
 
     @Test
+    fun `the account's songs lead, as this device knows them, then this device's own`() {
+        val local = listOf(track("1", "One"), track("2", "Two"))
+        val fromPhone = track("2", "Two").copy(artists = emptyList())
+
+        val updated = recentWithAccount(listOf(track("9", "Phone's"), fromPhone), local)
+
+        assertEquals(listOf("Phone's", "Two", "One"), updated.map { it.title })
+        assertEquals("Artist", updated[1].artistLine)
+    }
+
+    @Test
     fun `history survives a restart`() {
         val directory = Files.createTempDirectory("noctorium-recent-test")
         try {

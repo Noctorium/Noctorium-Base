@@ -95,6 +95,29 @@ class NoctoriumAccountClientTest {
     }
 
     @Test
+    fun `jump back in goes to the account with when it was played, and comes back as songs to play`() = runBlocking {
+        reply = 200 to """{"songs":[{"provider":"YOUTUBE_MUSIC","id":"abc","title":"Midnight City","artist":"M83","artworkUrl":null,
+            "sourceUrl":"https://music.youtube.com/watch?v=abc","durationMs":243000,"playedAt":"2026-12-20T10:00:00.000Z"},
+            {"provider":"SOMETHING_NEWER","id":"x","title":"X","artist":"","sourceUrl":"https://x","playedAt":"2026-12-19T10:00:00.000Z"}]}"""
+        val track = app.noctorium.domain.Track(app.noctorium.domain.ProviderType.YOUTUBE_MUSIC, "abc", "Midnight City",
+            listOf(app.noctorium.domain.Artist("UC1", "M83", app.noctorium.domain.ProviderType.YOUTUBE_MUSIC)), durationMs = 243_000, sourceUrl = "https://music.youtube.com/watch?v=abc")
+
+        val songs = assertNotNull(client().addRecentSong("tok", track, Instant.parse("2026-12-20T10:00:00Z")))
+        val sent = requests.single()
+        assertEquals("PUT", sent.method)
+        assertEquals("/api/account/recent", sent.path)
+        assertContains(sent.body, """"playedAt":"2026-12-20T10:00:00Z"""")
+        assertContains(sent.body, """"artist":"M83"""")
+        // The newer app's service is left out rather than failing the whole list.
+        assertEquals(listOf("YOUTUBE_MUSIC:abc"), songs.map { it.queueKey })
+        assertEquals("M83", songs.single().artistLine)
+
+        assertEquals(songs, client().recentSongs("tok"))
+        reply = 401 to """{"error":"Not signed in."}"""
+        assertNull(client().recentSongs("tok"))
+    }
+
+    @Test
     fun `signing in posts only the address and the password`() = runBlocking {
         reply = 200 to session
 
