@@ -93,7 +93,7 @@ class WebPlayer(
     private var cover: CoverColour? = null
     private val wire = Wire(state, player, host.version, host.desktopSignIn, host.desktopApp) { cover?.colour?.value }
     private val proxy = AudioProxy(player.browser, host.backend)
-    private val commands = WebCommands(state, player, scope, host.desktopSignIn, checkForUpdates = ::checkForUpdates) { notice(it) }
+    private val commands = WebCommands(state, player, scope, host.desktopSignIn, checkForUpdates = ::checkForUpdates, showWindow = host::showWindow) { notice(it) }
     private val connections = ConcurrentHashMap.newKeySet<Connection>()
     private var server: EmbeddedServer<*, *>? = null
     private var stopped = CountDownLatch(1)

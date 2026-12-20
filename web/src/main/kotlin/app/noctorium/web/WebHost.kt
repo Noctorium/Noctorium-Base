@@ -27,6 +27,12 @@ interface WebHost {
      * of it as [say] (text, and whether it failed).
      */
     suspend fun checkForUpdates(say: (String, Boolean) -> Unit)
+
+    /**
+     * Brings up the desktop app's own window, at [page] (a Destination's name, such as "settings") when given, for
+     * what a front-end cannot show itself. False where there is no such window: the terminal player.
+     */
+    fun showWindow(page: String?): Boolean = false
 }
 
 /** What the app asked its platform to do that an open page does for it. */

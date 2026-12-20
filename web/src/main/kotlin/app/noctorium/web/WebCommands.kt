@@ -57,6 +57,8 @@ class WebCommands(
     private val checkForUpdates: () -> Unit = { state.checkForUpdates() },
     /** The largest upload of Spotify's data download taken: [SPOTIFY_IMPORT_MOST_BYTES], or a test's own. */
     private val importLimit: Long = SPOTIFY_IMPORT_MOST_BYTES,
+    /** The desktop app's own window, at a page: see [WebHost.showWindow]. */
+    private val showWindow: (String?) -> Boolean = { false },
     private val notice: (String) -> Unit,
 ) {
     /** Does [command]. Returns null when it was understood, or why not. */
@@ -366,6 +368,7 @@ class WebCommands(
             "roomForEveryone" -> state.setRoomForEveryone(command.bool("on") ?: return "On or off?")
             "roomParty" -> state.setRoomParty(command.bool("on") ?: return "On or off?")
             "checkUpdates" -> checkForUpdates()
+            "showWindow" -> if (!showWindow(command.string("page"))) return "Only the desktop app has a window to open"
 
             // --- Accounts ---
             "phoneSignIn" -> state.receiveYouTubeSignIn()
