@@ -331,11 +331,13 @@ class WebPlayer(
                     ?: return@get call.respondText("""{"error":"Not signed in, or the stats service could not be reached."}""", ContentType.Application.Json, HttpStatusCode.BadGateway)
                 call.respondText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(app.noctorium.account.AccountStats.serializer(), stats), ContentType.Application.Json)
             }
-            // The playing song's cover, fetched here so that what shows it -- Noctorium Overlay, say -- reaches nothing
+            // A cover (url=, or else the playing song's), fetched here so that what shows it -- Noctorium Overlay, say -- reaches nothing
             // but this computer. key= names the song it was asked for, so a new song is a new address and no stale cover.
             get("/api/cover") {
                 if (!authorised(call)) return@get call.respondText("Unauthorised", status = HttpStatusCode.Unauthorized)
-                val url = state.queue.state.value.current?.artworkUrl
+                // url= is any cover the front-end shows (WIRE.md); only web addresses, never a file or another scheme.
+                val asked = call.request.queryParameters["url"]?.takeIf { it.length <= 2048 && (it.startsWith("https://") || it.startsWith("http://")) }
+                val url = asked ?: state.queue.state.value.current?.artworkUrl
                     ?: return@get call.respondText("No cover", status = HttpStatusCode.NotFound)
                 val image = kotlinx.coroutines.withContext(Dispatchers.IO) { covers.image(url) } ?: return@get call.respondText("No cover", status = HttpStatusCode.BadGateway)
                 call.response.headers.append("Cache-Control", "private, max-age=3600")
