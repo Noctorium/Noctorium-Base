@@ -760,6 +760,8 @@ data class WSettings(
     val version: String = "",
     /** Served by the desktop app to a front-end: see WebHost.desktopApp. */
     val desktopApp: Boolean = false,
+    /** The desktop app's player bar, by PlayerBarStyle's name: the front-ends draw the bar the app draws. */
+    val playerBarStyle: String = "INLINE",
 )
 
 @Serializable
@@ -1142,6 +1144,7 @@ class Wire(
                 connectEnabled = p.connect.enabled,
                 version = version,
                 desktopApp = desktopApp,
+                playerBarStyle = p.playerBarStyle.name,
                 desktopYouTube = desktopYouTube,
                 desktopSoundCloud = desktopSoundCloud,
                 message = s.message,

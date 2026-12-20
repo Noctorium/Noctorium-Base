@@ -42,7 +42,7 @@ There is one example of each in [`fixtures/`](fixtures/), written from the real 
 | `library` | `WLibrary` | Playlists in the Library's order (pins first), the open playlist with its songs, artist pages, local and smart playlists. `liked: true` marks a service's liked songs. |
 | `likes` | `WLikes` | Keys of the liked songs, and which services can like. |
 | `lyrics` | `WLyrics` | Lyrics for the song, by source, with timing. |
-| `settings` | `WSettings` | Every setting, the theme's colours (`theme`), the looks, and `desktopApp`. |
+| `settings` | `WSettings` | Every setting, the theme's colours (`theme`), the looks, `desktopApp`, and the desktop app's player bar (`playerBarStyle`). |
 | `downloads` | `WDownloads` | Kept songs and the downloads under way. |
 | `connect` | `WConnect` | Noctorium Connect devices. |
 | `together` | `WTogether` | The Listen Together room. |

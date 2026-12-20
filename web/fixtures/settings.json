@@ -1507,5 +1507,6 @@
     "desktopYouTube": false,
     "desktopSoundCloud": false,
     "version": "0.0.0-fixture",
-    "desktopApp": true
+    "desktopApp": true,
+    "playerBarStyle": "INLINE"
 }
