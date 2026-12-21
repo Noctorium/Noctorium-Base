@@ -259,7 +259,7 @@ class MpvPlaybackEngine(
 
     private val mutableState = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
-    private var process: Process? = null
+    @Volatile private var process: Process? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var progressJob: Job? = null
     private val ipcMutex = Mutex()
@@ -685,7 +685,9 @@ class MpvPlaybackEngine(
             mpvVolume = wantedMpvVolume()
             chain to mpvVolume!!
         }
-        process = withContext(Dispatchers.IO) {
+        // Kept the moment it exists, inside the block: a play cancelled by the next click while mpv was being spawned
+        // threw away what withContext returned, so nothing held that mpv and nothing stopped it -- two songs at once.
+        withContext(Dispatchers.IO) {
             ProcessBuilder(
                 buildList {
                     add(mpv.toString())
@@ -720,6 +722,7 @@ class MpvPlaybackEngine(
             ).redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start()
+                .also { process = it }
         }
     }
 

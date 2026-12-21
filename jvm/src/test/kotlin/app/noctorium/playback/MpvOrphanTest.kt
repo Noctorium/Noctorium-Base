@@ -62,33 +62,35 @@ class MpvOrphanTest {
         app.noctorium.downloads.DownloadStore().all().firstOrNull()?.let { entry ->
             app.noctorium.downloads.DownloadStore().fileFor(entry)?.takeIf(Files::isRegularFile)?.let { return it }
         }
-        // A minimal WAV: mpv opens it, and it is long enough not to finish while the probe is running.
-        return runCatching {
-            val seconds = 60
-            val rate = 8_000
-            val samples = rate * seconds
-            val file = Files.createTempFile("noctorium-silence", ".wav")
-            val data = ByteArray(44 + samples)
-            fun ascii(at: Int, text: String) = text.forEachIndexed { index, c -> data[at + index] = c.code.toByte() }
-            fun int(at: Int, value: Int) {
-                data[at] = (value and 0xFF).toByte()
-                data[at + 1] = ((value shr 8) and 0xFF).toByte()
-                data[at + 2] = ((value shr 16) and 0xFF).toByte()
-                data[at + 3] = ((value shr 24) and 0xFF).toByte()
-            }
-            ascii(0, "RIFF"); int(4, 36 + samples); ascii(8, "WAVE")
-            ascii(12, "fmt "); int(16, 16)
-            data[20] = 1; data[22] = 1 // uncompressed, one channel
-            int(24, rate); int(28, rate)
-            data[32] = 1; data[34] = 8 // one byte per frame, eight bits per sample
-            ascii(36, "data"); int(40, samples)
-            // Silence in eight-bit audio is the midpoint, not zero.
-            for (index in 0 until samples) data[44 + index] = 128.toByte()
-            Files.write(file, data)
-            file
-        }.getOrNull()
+        return silenceWav()
     }
 }
+
+/** A minimal WAV of silence: mpv opens it, and it is long enough not to finish while a test runs. Null if it cannot be made. */
+internal fun silenceWav(): Path? = runCatching {
+    val seconds = 60
+    val rate = 8_000
+    val samples = rate * seconds
+    val file = Files.createTempFile("noctorium-silence", ".wav")
+    val data = ByteArray(44 + samples)
+    fun ascii(at: Int, text: String) = text.forEachIndexed { index, c -> data[at + index] = c.code.toByte() }
+    fun int(at: Int, value: Int) {
+        data[at] = (value and 0xFF).toByte()
+        data[at + 1] = ((value shr 8) and 0xFF).toByte()
+        data[at + 2] = ((value shr 16) and 0xFF).toByte()
+        data[at + 3] = ((value shr 24) and 0xFF).toByte()
+    }
+    ascii(0, "RIFF"); int(4, 36 + samples); ascii(8, "WAVE")
+    ascii(12, "fmt "); int(16, 16)
+    data[20] = 1; data[22] = 1 // uncompressed, one channel
+    int(24, rate); int(28, rate)
+    data[32] = 1; data[34] = 8 // one byte per frame, eight bits per sample
+    ascii(36, "data"); int(40, samples)
+    // Silence in eight-bit audio is the midpoint, not zero.
+    for (index in 0 until samples) data[44 + index] = 128.toByte()
+    Files.write(file, data)
+    file
+}.getOrNull()
 
 /**
  * Runs in its own JVM: plays a file through the real engine, then ends without shutting it down.
