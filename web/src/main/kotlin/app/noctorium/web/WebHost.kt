@@ -43,18 +43,6 @@ sealed interface WebNotice {
 
 /** Help texts the page shows beside some services' sign-ins. Shared with the terminal player's Settings. */
 object ServiceHelp {
-    /** What signing in to VK means, before anybody does it. Shown here, by `noctorium login vk`, and on the web. */
-    val VK_NOTICE = listOf(
-        "VK offers no music to other apps, so Noctorium uses your vk.ru session the way VK's own web player does.",
-        "That is against VK's terms. VK may ask you to confirm it is you, or freeze an account it thinks is automated.",
-        "Many songs do not play outside Russia, and VK's songs cannot be downloaded.",
-    )
-
-    /** Where the two cookies are. */
-    val VK_COOKIES_HOW = listOf(
-        "In a browser signed in to vk.ru, open the developer tools' cookies: copy p from login.vk.ru, and remixsid " +
-            "from vk.ru. They stay on this computer, in its credential store.",
-    )
 
     /**
      * How Apple Music is signed in to from a terminal, which has no browser to show Apple's page in: shown here, by

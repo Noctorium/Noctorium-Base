@@ -1,11 +1,7 @@
 package app.noctorium.core
 
 import app.noctorium.bandcamp.BandcampGenre
-import app.noctorium.vk.VkClient
-import app.noctorium.vk.VkCookies
-import app.noctorium.vk.VkMusicProvider
-import app.noctorium.vk.VkSource
-import app.noctorium.vk.VkUnavailable
+
 import app.noctorium.bandcamp.BandcampMusicProvider
 import app.noctorium.deezer.DeezerMusicProvider
 import app.noctorium.applemusic.AppleMusicClient
@@ -263,7 +259,6 @@ enum class ProviderFilter(val displayName: String) {
     SOUNDCLOUD("SoundCloud"),
     BANDCAMP("Bandcamp"),
     SPOTIFY("Spotify"),
-    VK("VK Music"),
     DEEZER("Deezer"),
     TIDAL("Tidal"),
     APPLE_MUSIC("Apple Music");
@@ -275,7 +270,7 @@ enum class ProviderFilter(val displayName: String) {
         SOUNDCLOUD -> provider == ProviderType.SOUNDCLOUD
         BANDCAMP -> provider == ProviderType.BANDCAMP
         SPOTIFY -> provider == ProviderType.SPOTIFY
-        VK -> provider == ProviderType.VK
+
         DEEZER -> provider == ProviderType.DEEZER
         TIDAL -> provider == ProviderType.TIDAL
         APPLE_MUSIC -> provider == ProviderType.APPLE_MUSIC
@@ -307,7 +302,6 @@ enum class SearchMode(val displayName: String) {
     YOUTUBE_VIDEO("YouTube Videos"),
     BANDCAMP("Bandcamp"),
     SPOTIFY("Spotify"),
-    VK("VK Music"),
     DEEZER("Deezer"),
     TIDAL("Tidal"),
     APPLE_MUSIC("Apple Music"),
@@ -503,8 +497,7 @@ data class LikeState(
     val youTubeReady: Boolean = false,
     /** A Spotify sign-in is stored: hearts on Spotify songs save them to, and take them out of, Liked Songs. */
     val spotifyReady: Boolean = false,
-    /** A VK sign-in is stored: a heart on a VK song adds it to My music. */
-    val vkReady: Boolean = false,
+
     /** Channels the signed-in Google account owns, for choosing which one Noctorium acts as. */
     val youTubeChannels: List<YouTubeChannel> = emptyList(),
     val message: String? = null,
@@ -516,7 +509,7 @@ data class LikeState(
         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> youTubeReady
         // Not a song from Spotify's data download that came without its Spotify address: it has none to save.
         ProviderType.SPOTIFY -> spotifyReady && SpotifyDataExport.isSpotifyId(track.id)
-        ProviderType.VK -> vkReady
+
         // Noctorium does not like songs on Apple Music, Deezer or Tidal yet. Once one of their songs plays it is
         // the recording it was matched to, and that recording's heart works as any other does.
         ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL,
@@ -534,7 +527,7 @@ internal fun likeKey(track: Track): String = when (track.provider) {
     // Its own key: a Spotify song and the recording it is matched to are liked in different places.
     ProviderType.SPOTIFY -> "spotify:${track.id}"
     ProviderType.BANDCAMP -> "bc:${track.id}"
-    ProviderType.VK -> "vk:${track.id}"
+
     ProviderType.APPLE_MUSIC -> "am:${track.id}"
     ProviderType.DEEZER -> "dz:${track.id}"
     ProviderType.TIDAL -> "td:${track.id}"
@@ -703,15 +696,14 @@ class AppState(
      *
      * A program that is opened to be used says yes. The terminal player's one-shot commands -- a search, a
      * status line, a setting -- say no: each of them starts all of this anew, and a dozen of them in a row
-     * should not be a dozen readings of every library, which is exactly the traffic VK freezes accounts for.
+     * should not be a dozen readings of every library.
      */
     private val refreshAtLaunch: Boolean = true,
     /**
      * Keeps this program's own service sessions apart from another Noctorium program's on the same computer.
      *
      * The desktop app and the terminal player can share one credential store -- the keychain on a Mac, the
-     * keyring on Linux -- and a VK session cannot be shared: VK replaces its cookies as it renews them, so two
-     * programs holding one session would sign each other out. The terminal player passes `cli`.
+     * keyring on Linux. The terminal player passes `cli`.
      */
     private val sessionNamespace: String = "",
     /**
@@ -745,18 +737,8 @@ class AppState(
         homeGenres = { mutableSettings.value.preferences.bandcampGenres },
     )
 
-    /**
-     * VK, through the session of the account signed in on vk.ru. The two cookies that session is made of
-     * are kept in the credential store and nowhere else; see [VkClient].
-     */
-    /** This program's VK session, in its own entry when it has a namespace. See [sessionNamespace]. */
+    /** The VK session an older Noctorium kept, before VK Music was dropped: forgotten at launch. */
     private val vkCookiesKey = if (sessionNamespace.isBlank()) VK_COOKIES else "$VK_COOKIES.$sessionNamespace"
-
-    private val vkClient = VkClient(
-        readCookies = { credentials.get(vkCookiesKey)?.let(VkCookies::parse) },
-        writeCookies = { cookies -> credentials.put(vkCookiesKey, cookies.header) },
-    )
-    private val vk = VkMusicProvider(vkClient)
 
     /**
      * Deezer, kept by name as well as in the list below: a profile given in Settings is checked through it, and a
@@ -811,7 +793,7 @@ class AppState(
     /** The addresses of the services read here, for the backend to hand to the player. See [ServiceStreams]. */
     private val serviceStreams = ServiceStreams { sourceUrl ->
         bandcamp.streamFor(sourceUrl)?.let(::ServiceStream)
-            ?: vk.streamFor(sourceUrl)
+
             ?: soundCloudThroughItsApi(sourceUrl)
     }
 
@@ -908,7 +890,6 @@ class AppState(
         ),
         spotify,
         bandcamp,
-        vk,
         deezer,
         tidal,
         appleMusic,
@@ -1346,17 +1327,15 @@ class AppState(
             val soundCloudReady = !soundCloudToken().isNullOrBlank()
             val youTubeSignedIn = youTubeSession()?.sapisid != null
             val spotifySignedIn = spotifyAccess.isConnected()
-            val vkSignedIn = vkClient.isSignedIn()
             mutableLikes.update {
                 it.copy(
                     soundCloudReady = soundCloudReady,
                     youTubeReady = youTubeSignedIn,
                     spotifyReady = spotifySignedIn,
-                    vkReady = vkSignedIn,
                 )
             }
-            publishVkState(atLaunch = true)
-            if (refreshAtLaunch && (soundCloudReady || youTubeSignedIn || spotifySignedIn || vkSignedIn)) refreshLikes()
+            runCatching { credentials.remove(vkCookiesKey) }
+            if (refreshAtLaunch && (soundCloudReady || youTubeSignedIn || spotifySignedIn)) refreshLikes()
         }
     }
 
@@ -3087,7 +3066,7 @@ class AppState(
                     when (track.provider) {
                         ProviderType.SOUNDCLOUD -> state.copy(soundCloudReady = false)
                         ProviderType.SPOTIFY -> state.copy(spotifyReady = false)
-                        ProviderType.VK -> state.copy(vkReady = false)
+
                         else -> state.copy(youTubeReady = false)
                     }
                 }
@@ -3224,7 +3203,7 @@ class AppState(
                 is SpotifyRead.Failed -> LikeResult(LikeOutcome.FAILED, spotifyRefusal(saved.detail))
             }
         }
-        ProviderType.VK -> vkLike(track, liking)
+
         ProviderType.BANDCAMP ->
             LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "Bandcamp has no likes; its wishlist is kept on Bandcamp.")
         ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL -> LikeResult(
@@ -3436,16 +3415,7 @@ class AppState(
                     }
                 }
             }
-            // VK's hearts are its My music: the account's own copies, by their own ids.
-            if (vkClient.isSignedIn()) {
-                runCatching { vkClient.myAudio(VK_HEARTS) }.getOrNull()?.let { songs ->
-                    val keys = songs.map { "vk:${it.fullId}" }.toSet()
-                    val recent = recentLikeWrites()
-                    mutableLikes.update { state ->
-                        state.copy(likedKeys = mergeLikes(state.likedKeys, "vk:", keys, songs.size < VK_HEARTS, recent))
-                    }
-                }
-            }
+
             // And Spotify's Liked Songs, read up to a limit: a library of ten thousand is two hundred pages,
             // and the hearts that matter are on the songs liked lately.
             spotifyAccessToken()?.let { token ->
@@ -4093,7 +4063,7 @@ class AppState(
     ) = when (provider) {
         ProviderType.SOUNDCLOUD -> createSoundCloudPlaylist(title, tracks, isPublic)
         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> createYouTubePlaylist(title, tracks, isPublic)
-        ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
+        ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
         ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO ->
             libraryNotice("Playlists cannot be made on ${provider.displayName} from Noctorium.")
     }
@@ -4102,7 +4072,7 @@ class AppState(
     fun addTrackToPlaylist(playlist: Playlist, track: Track) = when (playlist.provider) {
         ProviderType.SOUNDCLOUD -> addTrackToSoundCloudPlaylist(playlist.id, track)
         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> addTrackToYouTubePlaylist(playlist.id, track)
-        ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
+        ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
         ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO ->
             libraryNotice("${playlist.provider.displayName} playlists are read-only in Noctorium.")
     }
@@ -5500,7 +5470,7 @@ class AppState(
         ProviderType.SPOTIFY, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL, ProviderType.BANDCAMP ->
             provider.search(query).playlists.filter { it.isArtistPage() }.take(ARTISTS_PER_SERVICE)
         ProviderType.LOCAL, ProviderType.RADIO -> emptyList()
-        // YouTube Music, YouTube and VK find songs, not artists: their songs' artists are who they found.
+        // YouTube Music and YouTube find songs, not artists: their songs' artists are who they found.
         else -> provider.search(query).tracks
             .flatMap { track -> track.artists.map { it to track } }
             .distinctBy { (artist, _) -> artist.name.lowercase() }
@@ -5546,7 +5516,7 @@ class AppState(
             ProviderType.BANDCAMP -> page.sourceUrl?.takeIf { it.startsWith("http") } ?: "https://bandcamp.com/search?q=$name&item_type=b"
             ProviderType.YOUTUBE_MUSIC -> "https://music.youtube.com/search?q=$name"
             ProviderType.YOUTUBE_VIDEO -> "https://www.youtube.com/results?search_query=$name"
-            ProviderType.VK -> "https://vk.com/audio?q=$name"
+
             ProviderType.LOCAL, ProviderType.RADIO -> null
         }
     }
@@ -5702,16 +5672,14 @@ class AppState(
         // slower, less certain copy of the YouTube Music result beside it.
         SearchMode.HYBRID -> providers.filter {
             it.type in mutableSettings.value.preferences.hybridSearch &&
-                (it.type != ProviderType.SPOTIFY || spotifyPlaysSongs()) &&
-                // VK only for an account signed in to it: otherwise its refusal is all it would add.
-                (it.type != ProviderType.VK || vkClient.isSignedIn())
+                (it.type != ProviderType.SPOTIFY || spotifyPlaysSongs())
         }
         SearchMode.SOUNDCLOUD -> providers.filter { it.type == ProviderType.SOUNDCLOUD }
         SearchMode.YOUTUBE_MUSIC -> providers.filter { it.type == ProviderType.YOUTUBE_MUSIC }
         SearchMode.YOUTUBE_VIDEO -> providers.filter { it.type == ProviderType.YOUTUBE_VIDEO }
         SearchMode.BANDCAMP -> providers.filter { it.type == ProviderType.BANDCAMP }
         SearchMode.SPOTIFY -> providers.filter { it.type == ProviderType.SPOTIFY }
-        SearchMode.VK -> providers.filter { it.type == ProviderType.VK }
+
         SearchMode.DEEZER -> providers.filter { it.type == ProviderType.DEEZER }
         SearchMode.TIDAL -> providers.filter { it.type == ProviderType.TIDAL }
         SearchMode.APPLE_MUSIC -> providers.filter { it.type == ProviderType.APPLE_MUSIC }
@@ -6501,7 +6469,7 @@ class AppState(
     /**
      * What plays when the queue runs out: songs like the one that just ended, when the listener wants that.
      *
-     * Bandcamp and VK suggest their own; for everything else, YouTube Music's radio after the same song --
+     * Bandcamp suggests its own; for everything else, YouTube Music's radio after the same song --
      * the song itself where it is YouTube's, or its match there where it is not.
      */
     private fun carryOn(after: Track?) {
@@ -6596,7 +6564,7 @@ class AppState(
      *
      * From the seed's own service where it has something to give, which is what makes autoplay sound like
      * the service the listener chose: YouTube Music's radio, SoundCloud's related tracks, Bandcamp's
-     * more-from-the-artist, VK's suggestions. Spotify gives apps no recommendations any more, so after a
+     * more-from-the-artist. Spotify gives apps no recommendations any more, so after a
      * Spotify song it is more from the same artists, on Spotify -- or, playing on Spotify itself, Spotify's
      * own autoplay, which is followed rather than lined up here. After an Apple Music, Deezer or Tidal song it is
      * whatever that service suggests after it. Anything that comes back empty falls back to YouTube Music's
@@ -6620,7 +6588,7 @@ class AppState(
                         "Related on SoundCloud"
                 seed.provider == ProviderType.BANDCAMP ->
                     bandcamp.getRecommendations(context) to "More from ${seed.artistLine} on Bandcamp"
-                seed.provider == ProviderType.VK -> vk.getRecommendations(context) to "Suggested by VK"
+
                 else -> youTubeRadioFor(seed) to YOUTUBE_RADIO
             }
         } catch (cancellation: CancellationException) {
@@ -7886,13 +7854,12 @@ class AppState(
                     // Read by its own client, which finds the song, the album or the artist behind the address.
                     link.provider == ProviderType.BANDCAMP -> bandcamp.tracksAt(link.url)
                         .ifEmpty { throw BackendException("That Bandcamp page has nothing on it that can be played.") }
-                    // Spotify and VK are read by their own clients: a Spotify playlist or album from its public
+                    // Spotify is read by its own client: a playlist or album from its public
                     // page when there is no sign-in to read it through.
                     link.provider == ProviderType.SPOTIFY -> spotifyLinkTracks(link)
                         .also { publicPage = it.publicPage }.tracks
                         .ifEmpty { throw BackendException("That Spotify link has nothing in it that can be played.") }
-                    link.provider == ProviderType.VK -> vkLinkTracks(link)
-                        .ifEmpty { throw BackendException("That VK link has nothing in it that can be played.") }
+
                     // Read by their own clients, and matched on YouTube Music as they are played.
                     link.provider.isReference -> referenceLinkTracks(link)
                         .ifEmpty { throw BackendException("That ${link.provider.displayName} link has nothing in it that can be played.") }
@@ -7905,7 +7872,7 @@ class AppState(
                 // A download or a save of nothing that may be kept is refused here, in words, rather than
                 // reported as under way while nothing happens.
                 if ((action == LinkAction.DOWNLOAD || action == LinkAction.SAVE) && tracks.none(::canKeep)) {
-                    throw BackendException(keepRefusal(tracks.first()))
+                    throw BackendException(KEEPING_BANDCAMP)
                 }
                 when (action) {
                     LinkAction.PLAY -> play(
@@ -8002,14 +7969,6 @@ class AppState(
         }
     }
 
-    /** What a pasted VK link names: a song, or a playlist's songs. */
-    private suspend fun vkLinkTracks(link: MusicLink): List<Track> {
-        if (!vkClient.isSignedIn()) throw BackendException("Sign in to VK in Settings to open VK links.")
-        return when (link.kind) {
-            LinkKind.TRACK -> listOfNotNull(vk.getTrack(link.id))
-            else -> vk.getPlaylistTracks(Playlist(link.id, "", ProviderType.VK, sourceUrl = link.url))
-        }
-    }
 
     /** Back to an empty box, for when the listener clears it. */
     fun clearLink() {
@@ -8027,7 +7986,7 @@ class AppState(
     /** Downloads every track in a playlist that is not already here. */
     fun downloadAll(tracks: List<Track>) {
         val keepable = tracks.filter(::canKeep)
-        tracks.firstOrNull { !canKeep(it) }?.let { libraryNotice(keepRefusal(it)) }
+        tracks.firstOrNull { !canKeep(it) }?.let { libraryNotice(KEEPING_BANDCAMP) }
         val pending = keepable
             .map(::downloadableTrack)
             .filterNot { downloads.state.value.isDownloaded(it) }
@@ -8053,7 +8012,7 @@ class AppState(
      * the song cannot be found, and [resolveReference] has already said why.
      */
     private fun onPlayable(track: Track, act: (Track) -> Unit) {
-        if (!canKeep(track)) return libraryNotice(keepRefusal(track))
+        if (!canKeep(track)) return libraryNotice(KEEPING_BANDCAMP)
         if (!track.provider.isReference) return act(track)
         referenceMatches[track]?.let { return act(it) }
         scope.launch { resolveReference(track)?.let(act) }
@@ -8077,117 +8036,14 @@ class AppState(
      *
      * Not Bandcamp's. What Bandcamp streams to everybody is there to be heard on the way to being bought,
      * and the file is the artist's to sell -- so Noctorium plays it, and points at the purchase instead.
-     * Not VK's either: VK licenses its music for playing in its own apps, and forbids keeping it. A Spotify, Apple
+     * A Spotify, Apple
      * Music, Deezer or Tidal song may, because what is kept is never theirs: it is the recording it was matched
      * to on YouTube Music ([downloadableTrack]).
      */
-    fun canKeep(track: Track): Boolean = track.provider != ProviderType.BANDCAMP && track.provider != ProviderType.VK
-
-    private fun keepRefusal(track: Track): String =
-        if (track.provider == ProviderType.VK) KEEPING_VK else KEEPING_BANDCAMP
-
-    // --- VK ---
-
-    /**
-     * Signs in to VK with the session of a browser signed in on vk.ru: its `p` and `remixsid` cookies, in
-     * whatever form they arrive -- harvested from the sign-in page, or pasted.
-     *
-     * The session is checked with VK before anything is kept, so a cookie copied wrong is a message and not
-     * a library that never loads.
-     */
-    fun completeVkSignIn(cookieText: String) {
-        val cookies = VkCookies.parse(cookieText) ?: run {
-            publishVkState(message = "Those are not VK's sign-in cookies. Both p and remixsid are needed.")
-            return
-        }
-        publishVkState(checking = true)
-        scope.launch {
-            try {
-                vkClient.exchange(cookies)
-                withContext(Dispatchers.IO) { credentials.put(vkCookiesKey, cookies.header) }
-                vkClient.adopt(cookies)
-                val name = runCatching { vkClient.profileName() }.getOrDefault("VK")
-                updatePreferences { copy(vkAccountName = name) }
-                mutableLikes.update { it.copy(vkReady = true) }
-                publishVkState(message = "Signed in to VK as $name. VK may hold some songs back outside Russia.")
-                refreshLibrary(force = true)
-                refreshLikes()
-                refreshHome()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                publishVkState(message = readableFailure(failure, "Could not sign in to VK."))
-            }
-        }
-    }
-
-    /** Forgets the VK session here. Nothing at VK changes. */
-    fun disconnectVk() {
-        scope.launch {
-            withContext(Dispatchers.IO) { runCatching { credentials.remove(vkCookiesKey) } }
-            vkClient.adopt(null)
-            vkCopies.clear()
-            updatePreferences { copy(vkAccountName = "") }
-            mutableLibrary.update { it.withoutProvider(ProviderType.VK) }
-            mutableLikes.update { state ->
-                state.copy(vkReady = false, likedKeys = state.likedKeys.filterNotTo(LinkedHashSet()) { it.startsWith("vk:") })
-            }
-            forgetLikeWrites("vk:")
-            publishVkState(message = "Signed out of VK.")
-            refreshHome()
-        }
-    }
-
-    private fun publishVkState(checking: Boolean = false, message: String? = null, atLaunch: Boolean = false) {
-        mutableSettings.update {
-            val preferences = it.preferences
-            it.copy(
-                vk = VkConnectionState(
-                    connected = preferences.vkAccountName.isNotBlank(),
-                    accountName = preferences.vkAccountName,
-                    checking = if (atLaunch) it.vk.checking else checking,
-                    message = if (atLaunch) it.vk.message else message,
-                ),
-            )
-        }
-    }
-
-    /**
-     * The account's own copies of songs added from elsewhere this session, by the key of the song added.
-     *
-     * VK adds a song by making a copy under the account, with an id of its own, and only that copy can be
-     * taken out again. So un-hearting the search result that was just hearted means finding its copy.
-     */
-    private val vkCopies = ConcurrentHashMap<String, Track>()
-
-    private suspend fun vkLike(track: Track, liking: Boolean): LikeResult = try {
-        if (liking) {
-            val copy = vk.add(track)
-            if (copy == null) {
-                LikeResult(LikeOutcome.FAILED, "VK would not add that song.")
-            } else {
-                vkCopies[likeKey(track)] = copy
-                recentLikes[likeKey(copy)] = RecentLike(true, System.currentTimeMillis())
-                LikeResult(LikeOutcome.LIKED, "Added to My music on VK.")
-            }
-        } else {
-            val held = vkCopies[likeKey(track)] ?: track
-            if (vk.remove(held)) {
-                vkCopies.remove(likeKey(track))
-                recentLikes[likeKey(held)] = RecentLike(false, System.currentTimeMillis())
-                LikeResult(LikeOutcome.UNLIKED, "Removed from My music on VK.")
-            } else {
-                LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "Take it out of My music to unlike it: VK keeps your own copy there.")
-            }
-        }
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (failure: VkUnavailable) {
-        LikeResult(if (failure.signedOut) LikeOutcome.TOKEN_REJECTED else LikeOutcome.FAILED, failure.message ?: "VK refused.")
-    }
+    fun canKeep(track: Track): Boolean = track.provider != ProviderType.BANDCAMP
 
     fun exportAll(tracks: List<Track>) {
-        tracks.firstOrNull { !canKeep(it) }?.let { libraryNotice(keepRefusal(it)) }
+        tracks.firstOrNull { !canKeep(it) }?.let { libraryNotice(KEEPING_BANDCAMP) }
         @Suppress("NAME_SHADOWING") val tracks = tracks.filter(::canKeep)
         val folder = exportFolder()
         // Only the last one reveals the folder, or saving an album would open a window per track.
@@ -8281,10 +8137,10 @@ class AppState(
 private fun ProviderType.accountSlot(): ProviderType? = when (this) {
     ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> ProviderType.YOUTUBE_MUSIC
     ProviderType.SOUNDCLOUD -> ProviderType.SOUNDCLOUD
-    // No cookie session to keep. Bandcamp needs only a fan's name and VK keeps a token of its own, so a
-    // slot here would send them down the cookie paths below -- which fall back to YouTube's session, and
-    // disconnecting either would then have signed YouTube out.
-    ProviderType.BANDCAMP, ProviderType.VK, ProviderType.SPOTIFY, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
+    // No cookie session to keep. Bandcamp needs only a fan's name, so a
+    // slot here would send it down the cookie paths below -- which fall back to YouTube's session, and
+    // disconnecting it would then have signed YouTube out.
+    ProviderType.BANDCAMP, ProviderType.SPOTIFY, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
     ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO -> null
 }
 
@@ -8300,8 +8156,7 @@ internal fun NoctoriumPreferences.canListLibrary(provider: ProviderType): Boolea
     ProviderType.SPOTIFY -> true
     // A fan's collection is public, so the name in their address is all it takes.
     ProviderType.BANDCAMP -> bandcampUsername.isNotBlank()
-    // Signed in: the name is kept exactly as long as the session is.
-    ProviderType.VK -> vkAccountName.isNotBlank()
+
     // A public profile, as a Bandcamp fan's collection is: its number is all it takes.
     ProviderType.DEEZER -> deezerProfileId.isNotBlank()
     // Signed in: the account's id is kept exactly as long as the sign-in is.
@@ -8433,7 +8288,7 @@ const val FROM_TIKTOK = "From TikTok"
 
 internal const val NOT_A_MUSIC_LINK =
     "That isn't a link to a song or a playlist. Paste one from YouTube Music, YouTube, SoundCloud, Bandcamp, " +
-        "Spotify, VK, Apple Music, Deezer or Tidal."
+        "Spotify, Apple Music, Deezer or Tidal."
 
 /**
  * What to say once a link has been dealt with, or null where the screen already shows it: a song that is
@@ -8629,15 +8484,8 @@ private const val APPLE_MUSIC_DEVELOPER_TOKEN = "applemusic.developer_token"
 internal fun deviceCountry(): String? =
     java.util.Locale.getDefault().country.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase()
 
-/** Where the VK session's cookies are kept in the credential store, before any namespace. */
+/** Where an older Noctorium kept its VK session's cookies, before any namespace. */
 private const val VK_COOKIES = "vk.session_cookies"
-
-/** How many songs of My music are read for VK's hearts. */
-private const val VK_HEARTS = 1_000
-
-/** Why a VK song is not downloaded or saved. See [AppState.canKeep]. */
-private const val KEEPING_VK =
-    "VK songs play in Noctorium but cannot be downloaded: VK licenses its music for playing, not keeping."
 
 /** Why a Bandcamp song is not downloaded or saved. See [AppState.canKeep]. */
 private const val KEEPING_BANDCAMP =

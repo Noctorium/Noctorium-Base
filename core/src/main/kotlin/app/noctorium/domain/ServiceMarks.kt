@@ -26,7 +26,6 @@ object ServiceMarks {
         ProviderType.SOUNDCLOUD -> SOUNDCLOUD
         ProviderType.SPOTIFY -> SPOTIFY
         ProviderType.BANDCAMP -> BANDCAMP
-        ProviderType.VK -> VK
         ProviderType.APPLE_MUSIC -> APPLE_MUSIC
         ProviderType.DEEZER -> DEEZER
         ProviderType.TIDAL -> TIDAL
@@ -45,7 +44,6 @@ object ServiceMarks {
         ProviderType.SOUNDCLOUD -> "SC"
         ProviderType.SPOTIFY -> "SP"
         ProviderType.BANDCAMP -> "BC"
-        ProviderType.VK -> "VK"
         ProviderType.APPLE_MUSIC -> "AM"
         ProviderType.DEEZER -> "DZ"
         ProviderType.TIDAL -> "TD"
@@ -66,7 +64,6 @@ object ServiceMarks {
         ProviderType.SOUNDCLOUD -> 0xFFC45A16
         ProviderType.SPOTIFY -> 0xFF1DB954
         ProviderType.BANDCAMP -> 0xFF408294
-        ProviderType.VK -> 0xFF0077FF
         ProviderType.APPLE_MUSIC -> 0xFFFA243C
         ProviderType.DEEZER -> 0xFFA238FF
         ProviderType.TIDAL -> 0xFF000000
@@ -91,9 +88,6 @@ object ServiceMarks {
 
     // Simple Icons' bandcamp: the leaning band.
     private const val BANDCAMP = "M0 18.75l7.437-13.5H24l-7.438 13.5H0z"
-
-    // Simple Icons' vk: the letters in their rounded square.
-    private const val VK = "m9.489.004.729-.003h3.564l.73.003.914.01.433.007.418.011.403.014.388.016.374.021.36.025.345.03.333.033c1.74.196 2.933.616 3.833 1.516.9.9 1.32 2.092 1.516 3.833l.034.333.029.346.025.36.02.373.025.588.012.41.013.644.009.915.004.98-.001 3.313-.003.73-.01.914-.007.433-.011.418-.014.403-.016.388-.021.374-.025.36-.03.345-.033.333c-.196 1.74-.616 2.933-1.516 3.833-.9.9-2.092 1.32-3.833 1.516l-.333.034-.346.029-.36.025-.373.02-.588.025-.41.012-.644.013-.915.009-.98.004-3.313-.001-.73-.003-.914-.01-.433-.007-.418-.011-.403-.014-.388-.016-.374-.021-.36-.025-.345-.03-.333-.033c-1.74-.196-2.933-.616-3.833-1.516-.9-.9-1.32-2.092-1.516-3.833l-.034-.333-.029-.346-.025-.36-.02-.373-.025-.588-.012-.41-.013-.644-.009-.915-.004-.98.001-3.313.003-.73.01-.914.007-.433.011-.418.014-.403.016-.388.021-.374.025-.36.03-.345.033-.333c.196-1.74.616-2.933 1.516-3.833.9-.9 2.092-1.32 3.833-1.516l.333-.034.346-.029.36-.025.373-.02.588-.025.41-.012.644-.013.915-.009ZM6.79 7.3H4.05c.13 6.24 3.25 9.99 8.72 9.99h.31v-3.57c2.01.2 3.53 1.67 4.14 3.57h2.84c-.78-2.84-2.83-4.41-4.11-5.01 1.28-.74 3.08-2.54 3.51-4.98h-2.58c-.56 1.98-2.22 3.78-3.8 3.95V7.3H10.5v6.92c-1.6-.4-3.62-2.34-3.71-6.92Z"
 
     // Simple Icons' applemusic: the note in its rounded square. Its arcs' flags are written apart, as SVG also allows:
     // Simple Icons runs them into the next number ("0 00-.24"), which Compose's path parser reads as one number,

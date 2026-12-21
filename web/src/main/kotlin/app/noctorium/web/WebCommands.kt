@@ -392,7 +392,7 @@ class WebCommands(
                 "youtube" -> state.disconnectAccount(ProviderType.YOUTUBE_MUSIC)
                 "soundcloud" -> state.disconnectAccount(ProviderType.SOUNDCLOUD)
                 "bandcamp" -> state.setBandcampUsername("")
-                "vk" -> state.disconnectVk()
+
                 "applemusic" -> state.disconnectAppleMusic()
                 // A public profile, as Bandcamp's collection is: forgotten, and its lists leave the library.
                 "deezer" -> state.setDeezerProfile("")
@@ -434,8 +434,7 @@ class WebCommands(
             // importSpotifyData.
             "spotifyPublicAdd" -> state.addSpotifyPublicPlaylist(command.string("link")?.takeIf(String::isNotBlank) ?: return "No link")
             "spotifyPublicRemove" -> state.removeSpotifyPublicPlaylist(command.string("id")?.takeIf(String::isNotBlank) ?: return "Which playlist?")
-            // VK's session, pasted from a browser signed in on vk.ru; core checks it with VK before keeping it.
-            "vkSignIn" -> state.completeVkSignIn(command.string("text")?.takeIf(String::isNotBlank) ?: return "No cookies")
+
             // Apple Music's media-user-token, pasted from a signed-in browser, or a Cookie: line with it in; core
             // checks it with Apple before keeping it. A developer token of the listener's own, or a blank for none.
             "appleMusicSignIn" -> state.completeAppleMusicSignIn(command.string("text")?.takeIf(String::isNotBlank) ?: return "No token")

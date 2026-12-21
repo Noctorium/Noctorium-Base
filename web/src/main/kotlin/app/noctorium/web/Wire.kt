@@ -274,7 +274,6 @@ data class WLikes(
     val youTubeReady: Boolean,
     val channels: List<WChannel>,
     val spotifyReady: Boolean = false,
-    val vkReady: Boolean = false,
 )
 
 @Serializable
@@ -456,16 +455,6 @@ fun app.noctorium.social.TikTokFinding.wire(): WTikTok = when (this) {
 
 fun LinkState.wire() = WLink(status.name.lowercase(), link?.url, link?.provider, link?.kind?.name?.lowercase(), message, tracks.size, canKeepInLibrary)
 
-/** VK, signed in with a browser's session, and what to read before signing in. */
-@Serializable
-data class WVk(
-    val connected: Boolean,
-    val account: String,
-    val checking: Boolean,
-    val message: String? = null,
-    /** What signing in to VK means, and where the two cookies are: the terminal player says the same. */
-    val notice: List<String>,
-)
 
 /**
  * Apple Music, signed in with the token Apple's web player keeps in its media-user-token cookie: pasted here, since
@@ -685,13 +674,13 @@ data class WSettings(
     val spotifyAccount: String,
     val spotify: WSpotify,
     val bandcamp: WBandcamp,
-    val vk: WVk,
+
     val appleMusic: WAppleMusic,
     val deezer: WDeezer,
     val tidal: WTidal,
     /**
      * What goes above the sign-in or setup of each service in beta, by ProviderType's name -- core's one warning, for
-     * Spotify, Bandcamp, VK, Apple Music, Deezer and Tidal -- and nothing for YouTube Music, YouTube or SoundCloud.
+     * Spotify, Bandcamp, Apple Music, Deezer and Tidal -- and nothing for YouTube Music, YouTube or SoundCloud.
      */
     val betaWarnings: Map<String, String> = emptyMap(),
     /** How fast it plays, 1 being as recorded, from 0.5 to 2. */
@@ -987,7 +976,7 @@ class Wire(
             WLikes(
                 l.likedKeys.toList(), l.busyKeys.toList(), l.soundCloudReady, l.youTubeReady,
                 l.youTubeChannels.map { WChannel(it.pageId, it.name, it.authUser, it.photoUrl, it.handle, it.selected) },
-                l.spotifyReady, l.vkReady,
+                l.spotifyReady,
             ),
         )
     }
@@ -1061,13 +1050,7 @@ class Wire(
                     publicMessage = s.spotify.publicMessage,
                     dataImport = s.spotify.dataImport.wire(),
                 ),
-                vk = WVk(
-                    connected = s.vk.connected,
-                    account = s.vk.accountName,
-                    checking = s.vk.checking,
-                    message = s.vk.message,
-                    notice = ServiceHelp.VK_NOTICE + ServiceHelp.VK_COOKIES_HOW,
-                ),
+
                 appleMusic = WAppleMusic(
                     connected = s.appleMusic.connected,
                     checking = s.appleMusic.checking,
@@ -1261,7 +1244,7 @@ fun likeKeyOf(provider: ProviderType, id: String) = when (provider) {
     ProviderType.SOUNDCLOUD -> "sc:$id"
     ProviderType.SPOTIFY -> "spotify:$id"
     ProviderType.BANDCAMP -> "bc:$id"
-    ProviderType.VK -> "vk:$id"
+
     ProviderType.APPLE_MUSIC -> "am:$id"
     ProviderType.DEEZER -> "dz:$id"
     ProviderType.TIDAL -> "td:$id"

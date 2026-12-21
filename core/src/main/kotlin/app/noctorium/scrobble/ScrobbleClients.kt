@@ -108,7 +108,6 @@ internal class ListenBrainzClient(
                         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> "youtube.com"
                         ProviderType.SPOTIFY -> "spotify"
                         ProviderType.BANDCAMP -> "bandcamp.com"
-                        ProviderType.VK -> "vk.com"
                         ProviderType.APPLE_MUSIC -> "music.apple.com"
                         ProviderType.DEEZER -> "deezer.com"
                         ProviderType.TIDAL -> "tidal.com"

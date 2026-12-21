@@ -92,7 +92,7 @@ interface MusicBackend {
      * Hands over the services core reads for itself, so that their addresses are answered by core.
      *
      * Called once, by [app.noctorium.core.AppState], before anything plays. A backend that ignores it
-     * still plays everything it always has; it just cannot play Bandcamp or VK.
+     * still plays everything it always has; it just cannot play Bandcamp.
      */
     fun useServiceStreams(streams: ServiceStreams) {}
 

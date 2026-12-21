@@ -21,7 +21,7 @@ class SeekBarShapesTest {
 
     @Test
     fun `every bar stands between the shortest allowed and the full height, and they are not all alike`() {
-        listOf("YOUTUBE_MUSIC:PzYrr7K1dvU", "BANDCAMP:148177487", "", "VK:-2001_42").forEach { seed ->
+        listOf("YOUTUBE_MUSIC:PzYrr7K1dvU", "BANDCAMP:148177487", "", "DEEZER:3135556").forEach { seed ->
             val bars = SeekBar.barHeights(seed, 120)
             assertEquals(120, bars.size)
             bars.forEach { assertTrue(it in SeekBar.BARS_MIN_FRACTION..1f, "$seed: $it is out of range") }

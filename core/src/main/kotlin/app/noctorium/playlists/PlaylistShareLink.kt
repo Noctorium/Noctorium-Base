@@ -109,7 +109,6 @@ object PlaylistShareLink {
         ProviderType.SOUNDCLOUD -> "S"
         ProviderType.SPOTIFY -> "P"
         ProviderType.BANDCAMP -> "B"
-        ProviderType.VK -> "K"
         ProviderType.APPLE_MUSIC -> "A"
         ProviderType.DEEZER -> "D"
         ProviderType.TIDAL -> "T"
@@ -123,7 +122,6 @@ object PlaylistShareLink {
         "S" -> ProviderType.SOUNDCLOUD
         "P" -> ProviderType.SPOTIFY
         "B" -> ProviderType.BANDCAMP
-        "K" -> ProviderType.VK
         "A" -> ProviderType.APPLE_MUSIC
         "D" -> ProviderType.DEEZER
         "T" -> ProviderType.TIDAL

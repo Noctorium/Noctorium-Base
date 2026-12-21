@@ -11,7 +11,7 @@ class ServiceStandingTest {
     fun `every service but YouTube Music, YouTube, SoundCloud and files on the device is in beta`() {
         assertEquals(
             setOf(
-                ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK,
+                ProviderType.SPOTIFY, ProviderType.BANDCAMP,
                 ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL,
             ),
             ProviderType.entries.filter { it.inBeta }.toSet(),

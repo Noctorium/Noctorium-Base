@@ -49,7 +49,7 @@ sealed interface StreamWidgetStatus {
 /**
  * The stream widgets' web server: the pages a streaming program shows as a browser source, and what they read.
  *
- * HTTP over a plain socket, written out by hand as Connect's server and the VK relay are, and for their reason:
+ * HTTP over a plain socket, written out by hand as Connect's server is, and for its reason:
  * `core` runs on a phone too, and the JDK's own server does not exist on one. Less of HTTP is needed here than
  * either of them needs. Everything is read and nothing is changed, so GET and HEAD are answered and every other
  * method is refused; one request per connection; no request body is ever read.

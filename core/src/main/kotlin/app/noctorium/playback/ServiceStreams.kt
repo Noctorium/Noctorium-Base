@@ -3,8 +3,8 @@ package app.noctorium.playback
 /**
  * Audio from the services Noctorium reads for itself.
  *
- * yt-dlp on a computer and NewPipe on a phone find the audio of YouTube and SoundCloud. Bandcamp and VK are
- * read by clients in core instead -- the same code on every platform -- but their tracks still reach the
+ * yt-dlp on a computer and NewPipe on a phone find the audio of YouTube and SoundCloud. Bandcamp is
+ * read by a client in core instead -- the same code on every platform -- but its tracks still reach the
  * player the way every other track does: by address, through the backend. This is how a backend asks core
  * for those addresses, rather than pointing yt-dlp or NewPipe at a page neither of them can read.
  */
@@ -23,10 +23,4 @@ data class ServiceStream(
     val userAgent: String? = null,
     /** An HLS playlist rather than a file, which a browser needs telling: it plays one only through hls.js. */
     val isHls: Boolean = false,
-    /**
-     * Some of its HLS segments are AES-128 encrypted, which mpv mishandles: it plays on without them.
-     * A platform playing through mpv routes such a stream through [HlsRelay] first; Android's player and a
-     * browser's hls.js decrypt it themselves.
-     */
-    val decrypt: Boolean = false,
 )

@@ -732,11 +732,7 @@ data class NoctoriumPreferences(
      * Empty for a settings file from before there were any, which therefore reads as it always did.
      */
     val spotifyPublicPlaylists: List<String> = emptyList(),
-    /**
-     * The name of the VK account signed in, kept so Settings can say whose music is showing. Blank when
-     * nobody is: the session itself lives in the credential store, never here.
-     */
-    val vkAccountName: String = "",
+
     /**
      * The number of the listener's Deezer profile, `deezer.com/profile/<number>`, whose public playlists, loved
      * tracks and albums the library shows. Blank for none.
@@ -1398,7 +1394,7 @@ data class SettingsState(
     val soundCloudAccount: AccountConnectionState = AccountConnectionState(),
     val spotify: SpotifyConnectionState = SpotifyConnectionState(),
     val bandcamp: BandcampConnectionState = BandcampConnectionState(),
-    val vk: VkConnectionState = VkConnectionState(),
+
     val deezer: DeezerConnectionState = DeezerConnectionState(),
     val tidal: TidalConnectionState = TidalConnectionState(),
     val appleMusic: AppleMusicConnectionState = AppleMusicConnectionState(),
@@ -1459,14 +1455,6 @@ data class DeezerConnectionState(
     val message: String? = null,
 )
 
-/** The VK account, and how the last sign-in went. */
-data class VkConnectionState(
-    val connected: Boolean = false,
-    val accountName: String = "",
-    /** True while a sign-in is being checked with VK. */
-    val checking: Boolean = false,
-    val message: String? = null,
-)
 
 /** The Bandcamp collection the library shows, and how the last look for it went. */
 data class BandcampConnectionState(
@@ -1547,7 +1535,6 @@ val DEFAULT_HYBRID_SEARCH: Set<app.noctorium.domain.ProviderType> = setOf(
     app.noctorium.domain.ProviderType.SOUNDCLOUD,
     app.noctorium.domain.ProviderType.BANDCAMP,
     app.noctorium.domain.ProviderType.SPOTIFY,
-    app.noctorium.domain.ProviderType.VK,
 )
 
 /** Every service a Hybrid search can ask, in the order a choice of them is shown. See [DEFAULT_HYBRID_SEARCH]. */
@@ -1564,7 +1551,7 @@ enum class AutoplaySource(val displayName: String, val description: String) {
         "The same service",
         "YouTube Music's radio after a YouTube song, SoundCloud's related tracks after a SoundCloud one, " +
             "more from the artist after a Bandcamp or Spotify song -- or Spotify's own autoplay, while Spotify " +
-            "plays its songs itself -- VK's suggestions after a VK song, and Deezer's radio after a Deezer one.",
+            "plays its songs itself -- and Deezer's radio after a Deezer one.",
     ),
     YOUTUBE_MUSIC("YouTube Music radio", "YouTube Music's radio after every song, whatever service it came from."),
 }

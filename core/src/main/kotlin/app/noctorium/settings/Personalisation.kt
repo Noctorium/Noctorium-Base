@@ -259,7 +259,6 @@ enum class HomePart(val displayName: String, val description: String) {
     SOUNDCLOUD("From SoundCloud", "Your stream and its suggestions."),
     BANDCAMP("From Bandcamp", "Best-sellers, new releases and the genres you picked."),
     SPOTIFY("From Spotify", "Your top songs, and what you played lately."),
-    VK("From VK Music", "VK's suggestions for you, and what is popular there."),
     DEEZER("From Deezer", "Its charts and its editors' picks, and your loved tracks."),
     TIDAL("From Tidal", "The mixes Tidal makes for you."),
     APPLE_MUSIC("From Apple Music", "What you played lately, what it recommends, and what is most played where you are."),
@@ -272,7 +271,6 @@ fun List<HomeSection>.withoutHidden(hidden: Set<HomePart>): List<HomeSection> = 
         ProviderType.SOUNDCLOUD -> HomePart.SOUNDCLOUD in hidden
         ProviderType.BANDCAMP -> HomePart.BANDCAMP in hidden
         ProviderType.SPOTIFY -> HomePart.SPOTIFY in hidden
-        ProviderType.VK -> HomePart.VK in hidden
         ProviderType.DEEZER -> HomePart.DEEZER in hidden
         ProviderType.TIDAL -> HomePart.TIDAL in hidden
         ProviderType.APPLE_MUSIC -> HomePart.APPLE_MUSIC in hidden

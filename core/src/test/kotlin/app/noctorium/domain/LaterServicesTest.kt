@@ -127,6 +127,28 @@ class LaterServicesTest {
         assertEquals(setOf(HomePart.GREETING), preferences.hiddenHomeParts)
     }
 
+    /** VK Music was dropped in 0.75.0: what an older Noctorium kept of it reads as a service this one never knew. */
+    @Test
+    fun `files from before VK Music was dropped lose its songs and nothing else`() {
+        val playlists = folder.resolve("playlists.json")
+        Files.writeString(playlists, """[{"id":"p1","title":"Mixed","tracks":[${song("a")},${song("-2001_5", "VK")},${song("c")}]}]""")
+        assertEquals(listOf("a", "c"), LocalPlaylistRepository(playlists).load().single().tracks.map { it.id })
+
+        val queue = folder.resolve("queue.json")
+        Files.writeString(queue, """{"tracks":[${song("-2001_5", "VK")},${song("b")}],"index":0,"positionMs":5000}""")
+        assertEquals(listOf("b"), QueueStore(queue).load()!!.tracks.map { it.id })
+
+        val settings = folder.resolve("settings.json")
+        Files.writeString(
+            settings,
+            """{"profileName":"Someone Made Up","vkAccountName":"Someone","hybridSearch":["SOUNDCLOUD","VK"],"hiddenHomeParts":["VK","GREETING"]}""",
+        )
+        val preferences = SettingsRepository(settings).load()
+        assertEquals("Someone Made Up", preferences.profileName)
+        assertEquals(setOf(ProviderType.SOUNDCLOUD), preferences.hybridSearch)
+        assertEquals(setOf(HomePart.GREETING), preferences.hiddenHomeParts)
+    }
+
     @Test
     fun `settings are written as they always were`() {
         val file = folder.resolve("settings.json")

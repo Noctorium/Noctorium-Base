@@ -219,7 +219,6 @@ the playlist commands take.
 | `spotifyDevice` | id (string) |
 | `spotifyPublicAdd` | link (string) |
 | `spotifyPublicRemove` | id (string) |
-| `vkSignIn` | text (string) |
 | `appleMusicSignIn` | text (string) |
 | `appleMusicDeveloperToken` | token (string) |
 | `deezerProfile` | profile (string) |

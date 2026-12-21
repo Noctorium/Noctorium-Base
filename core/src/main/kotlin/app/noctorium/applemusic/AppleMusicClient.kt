@@ -48,7 +48,7 @@ data class AppleMusicRecommendation(val title: String, val playlists: List<Playl
 /**
  * Apple Music's catalogue and a listener's library, through the Apple Music API at api.music.apple.com.
  *
- * Unofficial in the way VK's is: this reads what Apple's own web player at music.apple.com reads, with the
+ * Unofficial: this reads what Apple's own web player at music.apple.com reads, with the
  * developer token that player is served ([AppleMusicDeveloperToken]) and, for the library, the token Apple's own
  * sign-in page leaves in that player's `media-user-token` cookie. Nothing here is a password, and no password
  * passes through Noctorium: the listener signs in on Apple's page. Apple can change any of it whenever it likes,

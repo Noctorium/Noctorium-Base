@@ -71,7 +71,7 @@ class YtDlpService(
             ProviderType.SPOTIFY -> throw BackendException("Spotify is not searched through yt-dlp")
             // Each searched through its own interface, which yt-dlp has none of. Apple Music, Deezer and Tidal
             // are libraries to read, as Spotify is, and their songs are matched elsewhere when played.
-            ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL ->
+            ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL ->
                 throw BackendException("${provider.displayName} is not searched through yt-dlp")
             ProviderType.LOCAL -> throw BackendException("Local search is not supported by yt-dlp")
             ProviderType.RADIO -> throw BackendException("Radio is searched through Radio Browser, not yt-dlp")
@@ -172,7 +172,7 @@ class YtDlpService(
      */
     private val addresses = AudioAddressCache()
 
-    /** Bandcamp and VK, which core reads for itself. See [ServiceStreams]. */
+    /** Bandcamp, which core reads for itself. See [ServiceStreams]. */
     @Volatile private var serviceStreams: ServiceStreams? = null
 
     override fun useServiceStreams(streams: ServiceStreams) {
@@ -193,11 +193,6 @@ class YtDlpService(
         streamAgents[address] = agent
     }
 
-    /** Decrypts the HLS streams mpv cannot, for the player. Started the first time one is played. */
-    private val relay by lazy { HlsRelay() }
-
-    /** What mpv is given for a stream core found: the stream itself, or the relay's clear copy of it. */
-    private fun forMpv(stream: ServiceStream): String = if (stream.decrypt) relay.relay(stream.address) else stream.address
 
     override suspend fun resolveAudio(sourceUrl: String): String {
         require(sourceUrl.startsWith("https://") || sourceUrl.startsWith("http://")) {
@@ -206,7 +201,7 @@ class YtDlpService(
         return addresses.resolve(sourceUrl) {
             // Core's own services first: yt-dlp would be asked to read a page it does not need to read, or
             // one it cannot read at all.
-            serviceStream(sourceUrl)?.let { return@resolve forMpv(it) }
+            serviceStream(sourceUrl)?.let { return@resolve it.address }
             engine.audio(sourceUrl)?.let { found ->
                 found.userAgent?.let { rememberAgent(found.address, it) }
                 return@resolve found.address
@@ -450,7 +445,7 @@ class YtDlpService(
                 ProviderType.YOUTUBE_MUSIC -> "https://music.youtube.com/watch?v=$raw"
                 ProviderType.YOUTUBE_VIDEO -> "https://www.youtube.com/watch?v=$raw"
                 ProviderType.SOUNDCLOUD -> null
-                ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC,
+                ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC,
                 ProviderType.DEEZER, ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO -> null
             }
         } ?: return null

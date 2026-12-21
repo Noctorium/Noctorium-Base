@@ -20,8 +20,6 @@ enum class ProviderType(val displayName: String) {
     /** Bandcamp: albums and tracks from its own pages, played as the 128 kbps stream those pages carry. */
     BANDCAMP("Bandcamp"),
 
-    /** VK's music, through the API its own apps use, with the listener's VK account. */
-    VK("VK Music"),
 
     /**
      * Apple Music: a library and a catalogue to read, never a source to play from, as Spotify is.
@@ -62,7 +60,7 @@ enum class ProviderType(val displayName: String) {
 val ProviderType.isReference: Boolean get() = when (this) {
     ProviderType.SPOTIFY, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL -> true
     ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO, ProviderType.SOUNDCLOUD, ProviderType.BANDCAMP,
-    ProviderType.VK, ProviderType.LOCAL, ProviderType.RADIO -> false
+    ProviderType.LOCAL, ProviderType.RADIO -> false
 }
 
 /**
@@ -78,7 +76,7 @@ val ProviderType.isReference: Boolean get() = when (this) {
 val ProviderType.inBeta: Boolean get() = when (this) {
     ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO, ProviderType.SOUNDCLOUD, ProviderType.LOCAL,
     ProviderType.RADIO -> false
-    ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
+    ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
     ProviderType.TIDAL -> true
 }
 
@@ -129,7 +127,6 @@ data class Track(
  */
 val Track.pageUrl: String get() = when (provider) {
     ProviderType.BANDCAMP -> app.noctorium.bandcamp.BandcampSource.page(sourceUrl)
-    ProviderType.VK -> app.noctorium.vk.VkSource.page(sourceUrl)
     else -> sourceUrl
 }
 
@@ -245,7 +242,7 @@ fun Playlist.editableOnService(): Boolean = when (provider) {
     ProviderType.SOUNDCLOUD -> id.isNotEmpty() && id.all(Char::isDigit)
     ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO ->
         (id.startsWith("PL") || id.startsWith("VL")) && ownedByListener != false
-    ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.LOCAL, ProviderType.RADIO, ProviderType.APPLE_MUSIC,
+    ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.LOCAL, ProviderType.RADIO, ProviderType.APPLE_MUSIC,
     ProviderType.DEEZER, ProviderType.TIDAL -> false
 }
 

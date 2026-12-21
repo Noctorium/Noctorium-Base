@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Spotify and VK links, as their share buttons and address bars give them. */
+/** Spotify links, as their share buttons and address bars give them. */
 class ServiceLinksTest {
     private val id = "4uLU6hMCjMI75M1A2tKUQC"
 
@@ -56,15 +56,8 @@ class ServiceLinksTest {
     }
 
     @Test
-    fun `a VK song or playlist is a link on either of VK's hosts`() {
-        assertEquals(
-            MusicLink(ProviderType.VK, LinkKind.TRACK, "-2001_123", "https://vk.ru/audio-2001_123"),
-            findMusicLink("https://vk.com/audio-2001_123"),
-        )
-        assertEquals(
-            MusicLink(ProviderType.VK, LinkKind.PLAYLIST, "playlist:-2000_77_abc9", "https://vk.ru/music/playlist/-2000_77_abc9"),
-            findMusicLink("https://vk.ru/music/album/-2000_77_abc9"),
-        )
-        assertNull(findMusicLink("https://vk.ru/feed"))
+    fun `VK, dropped in 0_75, is no longer a music link`() {
+        assertNull(findMusicLink("https://vk.com/audio-2001_123"))
+        assertNull(findMusicLink("https://vk.ru/music/album/-2000_77_abc9"))
     }
 }

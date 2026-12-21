@@ -8,7 +8,7 @@ package app.noctorium.domain
 fun Playlist.isArtistPage(): Boolean = id.startsWith(ARTIST_NAMED) || when (provider) {
     ProviderType.BANDCAMP -> app.noctorium.bandcamp.BandcampMusicProvider.isArtist(this)
     ProviderType.SPOTIFY, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL -> id.startsWith(ARTIST)
-    ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO, ProviderType.SOUNDCLOUD, ProviderType.VK, ProviderType.LOCAL,
+    ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO, ProviderType.SOUNDCLOUD, ProviderType.LOCAL,
     ProviderType.RADIO -> false
 }
 
@@ -31,13 +31,13 @@ fun List<Playlist>.likedFirst(): List<Playlist> = filter { it.isLikedCollection(
 fun Playlist.isAlbumPage(): Boolean = when (provider) {
     ProviderType.BANDCAMP, ProviderType.SPOTIFY, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL ->
         id.startsWith(ALBUM)
-    ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO, ProviderType.SOUNDCLOUD, ProviderType.VK, ProviderType.LOCAL,
+    ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO, ProviderType.SOUNDCLOUD, ProviderType.LOCAL,
     ProviderType.RADIO -> false
 }
 
 /**
  * An artist's page on any service, found by their name when it is opened: the page pressing an artist's name opens
- * where the song carried no id of theirs worth having, and every artist YouTube Music, YouTube, SoundCloud and VK have.
+ * where the song carried no id of theirs worth having, and every artist YouTube Music, YouTube and SoundCloud have.
  */
 const val ARTIST_NAMED = "artist-named:"
 

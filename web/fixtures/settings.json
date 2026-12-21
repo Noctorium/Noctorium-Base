@@ -1149,17 +1149,6 @@
             }
         ]
     },
-    "vk": {
-        "connected": false,
-        "account": "",
-        "checking": false,
-        "notice": [
-            "VK offers no music to other apps, so Noctorium uses your vk.ru session the way VK's own web player does.",
-            "That is against VK's terms. VK may ask you to confirm it is you, or freeze an account it thinks is automated.",
-            "Many songs do not play outside Russia, and VK's songs cannot be downloaded.",
-            "In a browser signed in to vk.ru, open the developer tools' cookies: copy p from login.vk.ru, and remixsid from vk.ru. They stay on this computer, in its credential store."
-        ]
-    },
     "appleMusic": {
         "connected": false,
         "checking": false,
@@ -1190,7 +1179,6 @@
     "betaWarnings": {
         "SPOTIFY": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
         "BANDCAMP": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
-        "VK": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
         "APPLE_MUSIC": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
         "DEEZER": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.",
         "TIDAL": "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk."
@@ -1202,7 +1190,7 @@
         {
             "name": "SAME_SERVICE",
             "title": "The same service",
-            "description": "YouTube Music's radio after a YouTube song, SoundCloud's related tracks after a SoundCloud one, more from the artist after a Bandcamp or Spotify song -- or Spotify's own autoplay, while Spotify plays its songs itself -- VK's suggestions after a VK song, and Deezer's radio after a Deezer one."
+            "description": "YouTube Music's radio after a YouTube song, SoundCloud's related tracks after a SoundCloud one, more from the artist after a Bandcamp or Spotify song -- or Spotify's own autoplay, while Spotify plays its songs itself -- and Deezer's radio after a Deezer one."
         },
         {
             "name": "YOUTUBE_MUSIC",
@@ -1217,8 +1205,7 @@
         "YOUTUBE_VIDEO",
         "SOUNDCLOUD",
         "BANDCAMP",
-        "SPOTIFY",
-        "VK"
+        "SPOTIFY"
     ],
     "hybridServices": [
         "YOUTUBE_MUSIC",
@@ -1226,7 +1213,6 @@
         "SOUNDCLOUD",
         "BANDCAMP",
         "SPOTIFY",
-        "VK",
         "APPLE_MUSIC",
         "DEEZER",
         "TIDAL"

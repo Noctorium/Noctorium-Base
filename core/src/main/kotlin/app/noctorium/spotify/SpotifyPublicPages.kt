@@ -113,7 +113,7 @@ internal class DefaultSpotifyPageHttp(private val http: Http = Http()) : Spotify
  * website, `open.spotify.com/embed/playlist/<id>`, and that page carries the playlist's name, whose it is, its
  * cover and its songs as data for its own small player. That data is what is read here, and nothing else.
  *
- * Unofficial in the way VK's and Apple Music's reading is, and it can break. The page is laid out for Spotify's own
+ * Unofficial in the way Apple Music's reading is, and it can break. The page is laid out for Spotify's own
  * player, not for anybody else, and Spotify can change it at any time; when it does, this stops working until
  * Noctorium is updated. That is [SpotifyPublicRead.Changed], said in plain words rather than shown as an empty
  * playlist. It goes no further than the page: no token is asked for and no other interface is read.

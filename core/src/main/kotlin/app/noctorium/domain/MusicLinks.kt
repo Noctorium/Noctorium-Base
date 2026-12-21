@@ -32,7 +32,7 @@ data class MusicLink(
 
 /**
  * The first link in [text] to something on a service Noctorium reads -- YouTube Music, YouTube, SoundCloud,
- * Bandcamp, Spotify, VK, Apple Music, Deezer or Tidal -- or null when there is none.
+ * Bandcamp, Spotify, Apple Music, Deezer or Tidal -- or null when there is none.
  *
  * In the text rather than being the text, because what gets pasted is often a message around a link --
  * "listen to this https://youtu.be/…", or the title and link a share sheet writes together. And a link
@@ -65,7 +65,7 @@ fun hasMusicLink(text: String): Boolean = findMusicLink(text) != null
  * purpose: [readLink] is the part that decides, this only finds places worth asking about.
  */
 private val CANDIDATE = Regex(
-    """(?<![a-z0-9.-])(?:https?://)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com|youtu\.be|soundcloud\.com|soundcloud\.app\.goo\.gl|bandcamp\.com|open\.spotify\.com|spotify\.link|spoti\.fi|vk\.ru|vk\.com|deezer\.com|deezer\.page\.link|tidal\.com|music\.apple\.com)(?:/[^\s<>"']*)?""",
+    """(?<![a-z0-9.-])(?:https?://)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com|youtu\.be|soundcloud\.com|soundcloud\.app\.goo\.gl|bandcamp\.com|open\.spotify\.com|spotify\.link|spoti\.fi|deezer\.com|deezer\.page\.link|tidal\.com|music\.apple\.com)(?:/[^\s<>"']*)?""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -109,7 +109,6 @@ private fun readLink(raw: String): MusicLink? {
         host == "spotify.link" || host == "spoti.fi" -> segments.firstOrNull()?.takeIf(SOUNDCLOUD_NAME::matches)?.let { code ->
             MusicLink(ProviderType.SPOTIFY, LinkKind.SHORT, code, "https://$host/$code")
         }
-        host == "vk.ru" || host == "vk.com" || host == "m.vk.ru" || host == "m.vk.com" -> vk(segments)
         host == "deezer.com" -> deezer(segments)
         // Deezer's share button: a code that says nothing until it is followed.
         host == "link.deezer.com" && segments.firstOrNull() == "s" ->
@@ -260,26 +259,6 @@ private fun spotify(segments: List<String>): MusicLink? {
 }
 
 private val SPOTIFY_ID = Regex("""[A-Za-z0-9]{22}""")
-
-/**
- * A VK song, `vk.ru/audio<owner>_<id>`, or a VK playlist or album, `vk.ru/music/playlist/<owner>_<id>_<key>`.
- * Either host, vk.ru or vk.com, is the same place.
- */
-private fun vk(segments: List<String>): MusicLink? {
-    val first = segments.firstOrNull() ?: return null
-    VK_SONG.matchEntire(first)?.let { match ->
-        val id = "${match.groupValues[1]}_${match.groupValues[2]}"
-        return MusicLink(ProviderType.VK, LinkKind.TRACK, id, "https://vk.ru/audio$id")
-    }
-    if (first == "music" && segments.getOrNull(1) in setOf("playlist", "album")) {
-        val id = segments.getOrNull(2)?.takeIf(VK_PLAYLIST::matches) ?: return null
-        return MusicLink(ProviderType.VK, LinkKind.PLAYLIST, "playlist:$id", "https://vk.ru/music/playlist/$id")
-    }
-    return null
-}
-
-private val VK_SONG = Regex("""audio(-?\d+)_(\d+)""")
-private val VK_PLAYLIST = Regex("""-?\d+_\d+(_[A-Za-z0-9]+)?""")
 
 private fun soundCloud(segments: List<String>): MusicLink? {
     val user = segments.getOrNull(0)?.takeIf(SOUNDCLOUD_NAME::matches) ?: return null

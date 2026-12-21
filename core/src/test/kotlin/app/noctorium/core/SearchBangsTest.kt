@@ -31,7 +31,7 @@ class SearchBangsTest {
             "!ytm" to SearchMode.YOUTUBE_MUSIC, "!yt" to SearchMode.YOUTUBE_MUSIC, "!YouTube" to SearchMode.YOUTUBE_MUSIC,
             "!ytv" to SearchMode.YOUTUBE_VIDEO, "!SC" to SearchMode.SOUNDCLOUD, "!soundcloud" to SearchMode.SOUNDCLOUD,
             "!sp" to SearchMode.SPOTIFY, "!Spotify" to SearchMode.SPOTIFY, "!bc" to SearchMode.BANDCAMP,
-            "!bandcamp" to SearchMode.BANDCAMP, "!vk" to SearchMode.VK, "!VK" to SearchMode.VK, "!all" to SearchMode.HYBRID,
+            "!bandcamp" to SearchMode.BANDCAMP, "!all" to SearchMode.HYBRID,
         ).forEach { (bang, mode) ->
             assertEquals(mode, SearchBangs.parse("$bang around the world").mode, bang)
             assertEquals(mode, SearchBangs.parse("around the world $bang").mode, bang)

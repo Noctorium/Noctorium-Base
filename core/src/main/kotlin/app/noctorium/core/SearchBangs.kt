@@ -32,7 +32,6 @@ object SearchBangs {
         "spotify" to SearchMode.SPOTIFY,
         "bc" to SearchMode.BANDCAMP,
         "bandcamp" to SearchMode.BANDCAMP,
-        "vk" to SearchMode.VK,
         "dz" to SearchMode.DEEZER,
         "deezer" to SearchMode.DEEZER,
         "td" to SearchMode.TIDAL,

@@ -68,7 +68,7 @@ class BackendMusicProvider(
             )
             ProviderType.YOUTUBE_VIDEO -> return emptyList()
             // Each of these has a provider of its own, or none to search.
-            ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
+            ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
             ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO -> return emptyList()
         }
         return searches.mapIndexed { index, (query, labels) ->
@@ -110,7 +110,7 @@ class BackendMusicProvider(
                     sourceUrl = "https://soundcloud.com/$username/likes",
                 )
         }
-        ProviderType.YOUTUBE_VIDEO, ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.VK, ProviderType.APPLE_MUSIC,
+        ProviderType.YOUTUBE_VIDEO, ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC,
         ProviderType.DEEZER, ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO -> emptyList()
     }
 
