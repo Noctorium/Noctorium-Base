@@ -85,7 +85,11 @@ internal object AppStateHarness {
         override fun close() = Unit
 
         /** The song reaching its end, the way a real player reports it: idle, with the song still in hand. */
-        fun finish() = mutable.update { it.copy(status = PlaybackStatus.IDLE, positionMs = it.durationMs) }
+        fun finish() {
+            // Long enough for everything watching to have seen it play: a real song never ends the moment it starts.
+            Thread.sleep(100)
+            mutable.update { it.copy(status = PlaybackStatus.IDLE, positionMs = it.durationMs) }
+        }
 
         /** The song playing on to [positionMs]. */
         fun reach(positionMs: Long) = mutable.update { it.copy(positionMs = positionMs) }
