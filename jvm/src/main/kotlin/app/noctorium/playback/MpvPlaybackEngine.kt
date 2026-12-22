@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -525,8 +526,11 @@ class MpvPlaybackEngine(
     override suspend fun play(track: Track) {
         // A track chosen afresh starts with its full allowance of recoveries. See [recover].
         recoveries = 0
-        start(track, startMs = 0)
+        start(track, startMs = 0, play = plays.incrementAndGet())
     }
+
+    /** Counts what was asked for, plays and stops, so bringing back a song that broke gives way to anything newer. */
+    private val plays = java.util.concurrent.atomic.AtomicInteger()
 
     /**
      * How many times the current track has been brought back after mpv gave up on it.
@@ -536,7 +540,11 @@ class MpvPlaybackEngine(
      */
     @Volatile private var recoveries = 0
 
-    private suspend fun start(track: Track, startMs: Long): Unit = playMutex.withLock {
+    /** [play] is which of [plays] this is; a [recovery] of one that is no longer the last does nothing. */
+    private suspend fun start(track: Track, startMs: Long, play: Int, recovery: Boolean = false): Unit = playMutex.withLock {
+        // Cancelled while it waited its turn: a song chosen since has played, and must not be stood down.
+        currentCoroutineContext().ensureActive()
+        if (recovery && play != plays.get()) return@withLock
         // The same song brought back after a failure is the same stream; anything else is learnt afresh.
         val sameSong = mutableState.value.track?.queueKey == track.queueKey
         // Another song chosen while one plays fades into it, with a crossfade set; a recovery never does.
@@ -601,7 +609,7 @@ class MpvPlaybackEngine(
             }
             mutableState.update { it.copy(status = PlaybackStatus.PLAYING) }
             PlaybackLog.event("playback_started", mapOf("track" to track.queueKey, "processId" to process?.pid()))
-            startProgressTicker()
+            startProgressTicker(play)
         } catch (cancellation: CancellationException) {
             // Somebody pressed something else. Not a failure, and not something to show a message about
             // -- but the player still has to be stood down and the status still has to leave RESOLVING.
@@ -953,6 +961,7 @@ class MpvPlaybackEngine(
     }
 
     override suspend fun stop() {
+        plays.incrementAndGet()
         stopFading()
         stopProcess()
         mutableState.update { it.copy(status = PlaybackStatus.IDLE, track = null) }
@@ -1163,7 +1172,7 @@ class MpvPlaybackEngine(
     override fun songCacheBytes(): Long = songCache?.bytes() ?: 0L
     override fun clearSongCache() { songCache?.clear() }
 
-    private fun startProgressTicker() {
+    private fun startProgressTicker(play: Int) {
         progressJob?.cancel()
         formatTicks = 0
         progressJob = scope.launch {
@@ -1210,7 +1219,7 @@ class MpvPlaybackEngine(
                             )
                             // From outside this loop: starting again stops this ticker, and a coroutine
                             // that waits on its own cancellation waits forever.
-                            scope.launch { recover(track, current.positionMs) }
+                            scope.launch { recover(track, current.positionMs, play) }
                         } else if (failed || cutShort) {
                             val complaint = mpvComplaint()
                             mutableState.update {
@@ -1337,9 +1346,9 @@ class MpvPlaybackEngine(
      * is asking for the same answer. The phone has done this for refused streams all along; the desktop
      * showed an error and stopped.
      */
-    private suspend fun recover(track: Track, atMs: Long) {
+    private suspend fun recover(track: Track, atMs: Long, play: Int) {
         resolver.forgetAudio(track.sourceUrl)
-        runCatching { start(track, startMs = (atMs - RESUME_OVERLAP_MS).coerceAtLeast(0)) }
+        runCatching { start(track, startMs = (atMs - RESUME_OVERLAP_MS).coerceAtLeast(0), play, recovery = true) }
     }
 
     /**

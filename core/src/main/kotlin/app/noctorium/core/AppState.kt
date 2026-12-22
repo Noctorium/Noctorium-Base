@@ -178,6 +178,7 @@ import app.noctorium.update.AppVersion
 import app.noctorium.update.AvailableUpdate
 import app.noctorium.update.UpdateCheck
 import app.noctorium.update.UpdateChecker
+import app.noctorium.update.UpdateClock
 import app.noctorium.update.UpdateDownloader
 import app.noctorium.update.UpdateInstaller
 import app.noctorium.update.UpdateState
@@ -202,6 +203,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.supervisorScope
@@ -685,12 +687,14 @@ class AppState(
     /** What this platform can do about a new version, which on some of them is nothing. */
     private val updateInstaller: UpdateInstaller = UpdateInstaller.none(),
     /**
-     * Whether the one quiet check at launch is this class's to make. The terminal player says no: it is
+     * Whether the quiet checks -- at launch, and every six hours after -- are this class's to make. The terminal player says no: it is
      * started many times a day, for a single search as often as for an evening of music, and every start
      * asking GitHub would soon use up the sixty questions an hour GitHub answers without an account. It
      * decides for itself when a check is due, and makes it.
      */
     private val checkForUpdatesAtLaunch: Boolean = true,
+    private val updateChecker: UpdateChecker = UpdateChecker(updateInstaller.currentVersion, updateInstaller.channel, updateInstaller.wrongBuild),
+    private val updateClock: UpdateClock = UpdateClock(),
     /**
      * Whether launching reads Home, the likes and the like from every signed-in service.
      *
@@ -1191,7 +1195,6 @@ class AppState(
         AppVersion.set(updateInstaller.currentVersion)
     }
 
-    private val updateChecker = UpdateChecker(updateInstaller.currentVersion, updateInstaller.channel, updateInstaller.wrongBuild)
     private val updateDownloader = UpdateDownloader()
     private var updateJob: Job? = null
     /**
@@ -1299,9 +1302,14 @@ class AppState(
         // most wanted when the internet is not working, and a device that could not find the speaker in
         // the next room until Vercel answered would be useless exactly then.
         startConnect()
-        // One quiet request, and only when it has been left switched on. Nothing is said unless there is
-        // something to say.
-        if (checkForUpdatesAtLaunch && storedPreferences.updates.checkOnLaunch) checkForUpdates(quietly = true)
+        // One quiet request now and every six hours, and only when it has been left switched on. Nothing is said
+        // unless there is something to say.
+        if (checkForUpdatesAtLaunch) scope.launch {
+            while (true) {
+                checkForUpdatesIfDue()
+                delay(UpdateClock.LOOK_MS)
+            }
+        }
         // Reading the stored refresh token decrypts through PowerShell, so it stays off the launch path.
         // What a sign-in begun in the first moment has already said is kept, rather than wiped by this: the message is
         // the one there when this lands, not the one there before the reading.
@@ -6131,6 +6139,8 @@ class AppState(
         // The listener's own title and artist go on last, over whatever the page said, so they are what
         // the player shows, the scrobbler sends and the notification reads out.
         val shown = enriched.edited(mutableUi.value.trackEdits)
+        // Another song was chosen while this one was looked up: the lookups above swallow the cancelling.
+        currentCoroutineContext().ensureActive()
         if (shown != playable) queue.replace(playable.queueKey, shown)
         rememberRecent(enriched)
         fromTheTop = null
@@ -7178,7 +7188,9 @@ class AppState(
         updateJob?.cancel()
         updateJob = scope.launch {
             mutableUpdates.update { it.copy(checking = true, message = null) }
-            when (val result = updateChecker.check()) {
+            val result = updateChecker.check()
+            if (result !is UpdateCheck.Failed) updateClock.answered()
+            when (result) {
                 is UpdateCheck.Available -> mutableUpdates.update {
                     it.copy(
                         checking = false,
@@ -7201,6 +7213,14 @@ class AppState(
                 }
             }
         }
+    }
+
+    /**
+     * The quiet check, when one is due and the listener wants them. Called while Noctorium is open, and each time it
+     * comes to the front: a phone keeps an app alive for days, so its launch alone would hardly ever look.
+     */
+    fun checkForUpdatesIfDue() {
+        if (checkForUpdatesAtLaunch && mutableSettings.value.preferences.updates.checkOnLaunch && updateClock.due()) checkForUpdates(quietly = true)
     }
 
     /**

@@ -64,4 +64,29 @@ class RapidPlayTest {
             audio.toFile().delete()
         }
     }
+
+    /** mpv dying is answered by starting its song again, which used to happen over a song chosen in the meantime. */
+    @Test
+    fun `a song whose player died does not come back over the one chosen since`() = runBlocking {
+        BackendLocator.mpv() ?: return@runBlocking
+        val audio = silenceWav() ?: return@runBlocking
+        val engine = MpvPlaybackEngine(resolver = YtDlpService(), downloadedFile = { audio }, audioOutput = "null")
+        try {
+            for (n in 1..6) {
+                engine.play(track(100 + n))
+                mpvsOfThisProcess().forEach { it.destroyForcibly() }
+                // Around the quarter of a second the engine takes to notice.
+                delay(150L + n * 30)
+                engine.play(track(200 + n))
+                delay(900)
+                assertEquals("rapid-${200 + n}", engine.state.value.track?.id)
+                assertEquals(PlaybackStatus.PLAYING, engine.state.value.status)
+                assertEquals(1, mpvsOfThisProcess().size)
+            }
+        } finally {
+            engine.close()
+            mpvsOfThisProcess().forEach { it.destroyForcibly() }
+            audio.toFile().delete()
+        }
+    }
 }

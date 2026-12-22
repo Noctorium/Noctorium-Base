@@ -7,7 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,8 @@ class NoctoriumPlaybackEngine(
     }
 
     override suspend fun play(track: Track) = playMutex.withLock {
+        // Cancelled while it waited its turn: a song chosen since has played, and must not be stood down.
+        currentCoroutineContext().ensureActive()
         ticker?.cancel()
         mutableState.update { it.copy(status = PlaybackStatus.RESOLVING, track = track, errorMessage = null, positionMs = 0, durationMs = track.durationMs ?: 0, loops = 0, format = null) }
         PlaybackLog.event("playback_requested", mapOf("track" to track.queueKey, "player" to "noctorium"))

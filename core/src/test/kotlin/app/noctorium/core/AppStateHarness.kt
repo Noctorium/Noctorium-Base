@@ -184,6 +184,10 @@ internal object AppStateHarness {
         lyrics: app.noctorium.lyrics.LyricsRepository = app.noctorium.lyrics.LyricsRepository(),
         // SoundCloud's API is never reached from a harness unless a test says: no client id, so nothing asks it.
         soundCloudClientIds: app.noctorium.social.SoundCloudClientIdProvider = app.noctorium.social.SoundCloudClientIdProvider { null },
+        // Looking for a newer Noctorium by itself: never, unless a test brings a GitHub of its own.
+        checkForUpdates: Boolean = false,
+        updateChecker: app.noctorium.update.UpdateChecker = app.noctorium.update.UpdateChecker(null, app.noctorium.update.UpdateChannel.UNMANAGED),
+        updateClock: app.noctorium.update.UpdateClock = app.noctorium.update.UpdateClock(),
     ): AppState = AppState(
         lyricsRepository = lyrics,
         ytDlp = backend,
@@ -195,7 +199,9 @@ internal object AppStateHarness {
         settingsRepository = SettingsRepository(settings),
         queueStore = queueStore,
         playHistory = history,
-        checkForUpdatesAtLaunch = false,
+        checkForUpdatesAtLaunch = checkForUpdates,
+        updateChecker = updateChecker,
+        updateClock = updateClock,
         refreshAtLaunch = false,
         accountClient = accountClient,
         listenUrl = listenUrl,
