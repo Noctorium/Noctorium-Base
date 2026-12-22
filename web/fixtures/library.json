@@ -24,7 +24,7 @@
     ],
     "local": [
         {
-            "id": "65f88517-75a5-4c54-ad4f-1655cf9ca978",
+            "id": "cc467798-86e7-4e2f-b691-2ba21261cdc4",
             "title": "Mine",
             "tracks": [
                 {
@@ -46,7 +46,7 @@
             ]
         },
         {
-            "id": "4093a4ef-f167-40fb-88e0-68dbdd8db6a0",
+            "id": "f741bd1b-bc11-47bc-a242-58babeafaf16",
             "title": "Everything",
             "tracks": [],
             "smart": {
@@ -63,7 +63,95 @@
             }
         },
         {
-            "id": "c0709f0b-deff-42b0-82ed-21f2f6109208",
+            "id": "e46fbefe-b130-45d2-9e80-2564b834916d",
+            "title": "Other",
+            "tracks": []
+        },
+        {
+            "id": "17d82246-705d-49a8-9403-a7530d5c3032",
+            "title": "Mine",
+            "tracks": [
+                {
+                    "key": "BANDCAMP:148177487",
+                    "provider": "BANDCAMP",
+                    "id": "148177487",
+                    "title": "Awake",
+                    "artists": [
+                        {
+                            "id": "338921882",
+                            "name": "Tycho",
+                            "provider": "BANDCAMP"
+                        }
+                    ],
+                    "artistLine": "Tycho",
+                    "durationMs": 283000,
+                    "sourceUrl": "https://tycho.bandcamp.com/track/awake#bandcamp-track=148177487&band=338921882"
+                }
+            ]
+        },
+        {
+            "id": "29456472-b18d-40ce-b2c0-586f596b9c86",
+            "title": "Everything",
+            "tracks": [],
+            "smart": {
+                "rules": [
+                    {
+                        "kind": "SHORTER_THAN_SECONDS",
+                        "number": 1,
+                        "text": ""
+                    }
+                ],
+                "matchAll": true,
+                "limit": 50,
+                "order": "MOST_PLAYED"
+            }
+        },
+        {
+            "id": "4e725aeb-74fc-4632-86de-57b319928f35",
+            "title": "Other",
+            "tracks": []
+        },
+        {
+            "id": "9cd4f480-205e-4626-9a90-f4afa2538f4a",
+            "title": "Mine",
+            "tracks": [
+                {
+                    "key": "BANDCAMP:148177487",
+                    "provider": "BANDCAMP",
+                    "id": "148177487",
+                    "title": "Awake",
+                    "artists": [
+                        {
+                            "id": "338921882",
+                            "name": "Tycho",
+                            "provider": "BANDCAMP"
+                        }
+                    ],
+                    "artistLine": "Tycho",
+                    "durationMs": 283000,
+                    "sourceUrl": "https://tycho.bandcamp.com/track/awake#bandcamp-track=148177487&band=338921882"
+                }
+            ]
+        },
+        {
+            "id": "bf2e237d-f7e8-4e5f-8ee1-652e384cec5f",
+            "title": "Everything",
+            "tracks": [],
+            "smart": {
+                "rules": [
+                    {
+                        "kind": "SHORTER_THAN_SECONDS",
+                        "number": 1,
+                        "text": ""
+                    }
+                ],
+                "matchAll": true,
+                "limit": 50,
+                "order": "MOST_PLAYED"
+            }
+        },
+        {
+            "id": "1b36a141-0a2b-4f32-b6b6-8c950fba8ee0",
             "title": "Other",
             "tracks": []
         }

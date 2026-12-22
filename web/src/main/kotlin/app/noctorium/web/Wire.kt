@@ -758,7 +758,63 @@ data class WSettings(
     val desktopApp: Boolean = false,
     /** The desktop app's player bar, by PlayerBarStyle's name: the front-ends draw the bar the app draws. */
     val playerBarStyle: String = "INLINE",
+    /** How the desktop app is set out, so a front-end can be set out the same. */
+    val desktop: WDesktop = WDesktop(),
 )
+
+/**
+ * The desktop app's own layout: its typeface and sizes, its player bar's place and buttons, its now playing screen.
+ * [fontFile] and [fontBoldFile] are to be had from `/api/font/`; both absent means the system's own typeface.
+ */
+@Serializable
+data class WDesktop(
+    val font: String = "DEFAULT",
+    val fontFile: String? = null,
+    val fontBoldFile: String? = null,
+    /** What the typeface is drawn at against the others, and the listener's own text size: multiply by both. */
+    val fontScale: Float = 1f,
+    val textSize: String = "DEFAULT",
+    val textScale: Float = 1f,
+    val corners: String = "SOFT",
+    val cornerScale: Float = 1f,
+    val barPosition: String = "BOTTOM",
+    val hiddenButtons: List<String> = emptyList(),
+    val shownButtons: List<String> = emptyList(),
+    val nowPlayingLayout: String = "SIDE_BY_SIDE",
+    val sidebarPlaylists: Boolean = false,
+    val hiddenPages: List<String> = emptyList(),
+    val playerBars: List<WChoice> = emptyList(),
+    val fonts: List<WChoice> = emptyList(),
+    val textSizes: List<WChoice> = emptyList(),
+    val cornerStyles: List<WChoice> = emptyList(),
+    val nowPlayingLayouts: List<WChoice> = emptyList(),
+    val buttons: List<WChoice> = emptyList(),
+) {
+    companion object {
+        fun of(p: app.noctorium.settings.NoctoriumPreferences): WDesktop = WDesktop(
+            font = p.font.name,
+            fontFile = p.font.regularFile?.substringAfterLast('/'),
+            fontBoldFile = p.font.boldFile?.substringAfterLast('/'),
+            fontScale = p.font.scale,
+            textSize = p.textSize.name,
+            textScale = p.textSize.scale,
+            corners = p.cornerStyle.name,
+            cornerScale = p.cornerStyle.scale,
+            barPosition = p.playerBarPosition.name,
+            hiddenButtons = p.desktop.hiddenPlayerButtons.map { it.name },
+            shownButtons = p.desktop.shownPlayerButtons.map { it.name },
+            nowPlayingLayout = p.desktop.nowPlaying.layout.name,
+            sidebarPlaylists = p.desktop.sidebarPlaylists,
+            hiddenPages = p.desktop.hiddenDestinations.map { it.name },
+            playerBars = app.noctorium.settings.PlayerBarStyle.entries.map { WChoice(it.name, it.displayName, it.description) },
+            fonts = app.noctorium.settings.FontChoice.entries.map { WChoice(it.name, it.displayName, it.description) },
+            textSizes = app.noctorium.settings.TextSize.entries.map { WChoice(it.name, it.displayName) },
+            cornerStyles = app.noctorium.settings.CornerStyle.entries.map { WChoice(it.name, it.displayName) },
+            nowPlayingLayouts = app.noctorium.settings.NowPlayingLayout.entries.map { WChoice(it.name, it.displayName, it.description) },
+            buttons = app.noctorium.settings.PlayerButton.entries.map { WChoice(it.name, it.displayName) },
+        )
+    }
+}
 
 @Serializable
 data class WDownload(val track: WTrack, val bytes: Long, val at: Long)
@@ -1135,6 +1191,7 @@ class Wire(
                 version = version,
                 desktopApp = desktopApp,
                 playerBarStyle = p.playerBarStyle.name,
+                desktop = if (desktopApp) WDesktop.of(p) else WDesktop(),
                 desktopYouTube = desktopYouTube,
                 desktopSoundCloud = desktopSoundCloud,
                 message = s.message,

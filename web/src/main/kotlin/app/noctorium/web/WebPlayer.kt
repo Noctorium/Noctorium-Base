@@ -343,6 +343,15 @@ class WebPlayer(
                 call.response.headers.append("Cache-Control", "private, max-age=3600")
                 call.respondBytes(image.second, ContentType.parse(image.first))
             }
+            // One of the typefaces Noctorium carries, for a front-end to be set in the same one: only those, by their own names.
+            get("/api/font/{file}") {
+                if (!authorised(call)) return@get call.respondText("Unauthorised", status = HttpStatusCode.Unauthorized)
+                val path = app.noctorium.settings.FontChoice.entries.flatMap { listOfNotNull(it.regularFile, it.boldFile) }
+                    .firstOrNull { it.substringAfterLast('/') == call.parameters["file"] }
+                val font = path?.let { app.noctorium.settings.FontChoice::class.java.getResourceAsStream("/$it") }
+                    ?: return@get call.respondText("No such typeface", status = HttpStatusCode.NotFound)
+                call.respondBytes(font.use { it.readBytes() }, ContentType.parse("font/ttf"))
+            }
             get("/api/address") {
                 if (!authorised(call)) return@get call.respondText("Unauthorised", status = HttpStatusCode.Unauthorized)
                 call.respondText(buildJsonObject { put("address", address); put("local", localAddress) }.toString(), ContentType.Application.Json)

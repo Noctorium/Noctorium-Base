@@ -25,6 +25,7 @@ import app.noctorium.settings.ServiceBadgeStyle
 import app.noctorium.settings.ThemePreset
 import app.noctorium.settings.TimeDisplay
 import app.noctorium.settings.VisualiserStyle
+import app.noctorium.settings.withPlayerButton
 import app.noctorium.playback.VolumeBoost
 import app.noctorium.social.YouTubeChannel
 import kotlinx.coroutines.CoroutineScope
@@ -316,6 +317,20 @@ class WebCommands(
             "lookForget" -> state.forgetLook(command.string("name") ?: return "Which one?")
             "lookUndo" -> state.undoLook()
             "lookFile" -> state.takeLookFile(command.string("text").orEmpty()) ?: return "That file is not a Noctorium look"
+            "playerBar" -> state.setPlayerBarStyle(choice<app.noctorium.settings.PlayerBarStyle>(command.string("name")) ?: return "No such bar")
+            "barPosition" -> state.setPlayerBarPosition(choice<app.noctorium.settings.PlayerBarPosition>(command.string("name")) ?: return "Top or bottom?")
+            "playerButton" -> {
+                val button = choice<app.noctorium.settings.PlayerButton>(command.string("name")) ?: return "No such button"
+                val on = command.bool("on") ?: return "On or off?"
+                state.updateDesktop { withPlayerButton(button, on) }
+            }
+            "nowPlayingLayout" -> {
+                val layout = choice<app.noctorium.settings.NowPlayingLayout>(command.string("name")) ?: return "No such layout"
+                state.updateNowPlaying { copy(layout = layout) }
+            }
+            "font" -> state.setFont(choice<app.noctorium.settings.FontChoice>(command.string("name")) ?: return "No such typeface")
+            "textSize" -> state.setTextSize(choice<app.noctorium.settings.TextSize>(command.string("name")) ?: return "No such size")
+            "corners" -> state.setCornerStyle(choice<app.noctorium.settings.CornerStyle>(command.string("name")) ?: return "No such corners")
             "homeLayout" -> state.setHomeLayout(choice<app.noctorium.settings.HomeLayout>(command.string("name")) ?: return "No such layout")
             "serviceBadgeStyle" -> state.setServiceBadgeStyle(choice<ServiceBadgeStyle>(command.string("name")) ?: return "No such badges")
             "appIconStyle" -> state.setAppIconStyle(choice<app.noctorium.settings.AppIconStyle>(command.string("name")) ?: return "No such icon")

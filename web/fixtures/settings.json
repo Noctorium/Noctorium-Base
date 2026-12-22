@@ -1494,5 +1494,309 @@
     "desktopSoundCloud": false,
     "version": "0.0.0-fixture",
     "desktopApp": true,
-    "playerBarStyle": "INLINE"
+    "playerBarStyle": "INLINE",
+    "desktop": {
+        "font": "DEFAULT",
+        "fontScale": 1.0,
+        "textSize": "DEFAULT",
+        "textScale": 1.0,
+        "corners": "SOFT",
+        "cornerScale": 1.0,
+        "barPosition": "BOTTOM",
+        "hiddenButtons": [],
+        "shownButtons": [],
+        "nowPlayingLayout": "SIDE_BY_SIDE",
+        "sidebarPlaylists": false,
+        "hiddenPages": [],
+        "playerBars": [
+            {
+                "name": "INLINE",
+                "title": "Inline",
+                "description": "One row: transport on the left, then the track, the seek bar and the tools."
+            },
+            {
+                "name": "STACKED",
+                "title": "Stacked",
+                "description": "Seek bar across the top, with the track on the left and controls centred beneath."
+            },
+            {
+                "name": "CENTERED",
+                "title": "Centred",
+                "description": "The track on the left, the controls in the middle with the seek bar under them, the tools on the right."
+            },
+            {
+                "name": "SLIM",
+                "title": "Slim",
+                "description": "One short row with every control and a hairline of progress, so the page gets as much of the window as it can."
+            },
+            {
+                "name": "SLIM_LEFT",
+                "title": "Slim left",
+                "description": "Slim with the controls on the left and the track after them."
+            },
+            {
+                "name": "SPOTLIGHT",
+                "title": "Spotlight",
+                "description": "A taller bar with a large cover, tinted with the colours of the artwork."
+            },
+            {
+                "name": "FLOATING",
+                "title": "Floating",
+                "description": "The bar lifted off the edge of the window and rounded, with a gap all round it, like a dock."
+            },
+            {
+                "name": "ISLAND",
+                "title": "Island",
+                "description": "Only a small pill in the middle: the cover, the track, previous, play and next, and the progress along its edge."
+            },
+            {
+                "name": "DISPLAY",
+                "title": "Display",
+                "description": "The track in a display at the centre, like a stereo's, with the controls to its left and the volume to its right."
+            },
+            {
+                "name": "TASKBAR",
+                "title": "Taskbar",
+                "description": "A desktop's taskbar: a start button that opens Now playing, the song as a pressed button, and a tray with the volume and the clock."
+            },
+            {
+                "name": "TOOLBAR",
+                "title": "Toolbar",
+                "description": "One row of flat buttons, as a desktop music player has them: add to a playlist, previous, play, pause, stop and next, a slider and the time, then repeat, shuffle and the volume."
+            },
+            {
+                "name": "TOOLBAR_2",
+                "title": "Toolbar 2",
+                "description": "The Toolbar's flat buttons with play and pause as one, and more of them: like, lyrics and the queue, repeat and shuffle, the sleep timer, Connect, the speed and the volume."
+            }
+        ],
+        "fonts": [
+            {
+                "name": "DEFAULT",
+                "title": "Default",
+                "description": "The system's own typeface."
+            },
+            {
+                "name": "SERIF",
+                "title": "Serif",
+                "description": "A book face, like the notes in a record sleeve."
+            },
+            {
+                "name": "MONO",
+                "title": "Monospace",
+                "description": "Every letter the same width, like a terminal."
+            },
+            {
+                "name": "INTER",
+                "title": "Inter",
+                "description": "Clear and plain, made for screens."
+            },
+            {
+                "name": "MANROPE",
+                "title": "Manrope",
+                "description": "Modern and a little rounded."
+            },
+            {
+                "name": "SPACE_GROTESK",
+                "title": "Space Grotesk",
+                "description": "A grotesque with quirks in its letters."
+            },
+            {
+                "name": "POPPINS",
+                "title": "Poppins",
+                "description": "Geometric, round and friendly."
+            },
+            {
+                "name": "NUNITO",
+                "title": "Nunito",
+                "description": "Soft, with rounded ends."
+            },
+            {
+                "name": "LORA",
+                "title": "Lora",
+                "description": "A book serif, warm and easy to read."
+            },
+            {
+                "name": "PLAYFAIR",
+                "title": "Playfair Display",
+                "description": "A fashion magazine's high-contrast serif."
+            },
+            {
+                "name": "DM_SERIF",
+                "title": "DM Serif Display",
+                "description": "A bold display serif, like a poster."
+            },
+            {
+                "name": "JETBRAINS_MONO",
+                "title": "JetBrains Mono",
+                "description": "A coder's monospace."
+            },
+            {
+                "name": "VT323",
+                "title": "VT323",
+                "description": "An old terminal's glowing letters."
+            },
+            {
+                "name": "PRESS_START",
+                "title": "Press Start 2P",
+                "description": "Pixels, like an arcade machine."
+            },
+            {
+                "name": "ORBITRON",
+                "title": "Orbitron",
+                "description": "Square and space-age."
+            },
+            {
+                "name": "ATKINSON",
+                "title": "Atkinson Hyperlegible",
+                "description": "Made to tell every letter apart, for low vision."
+            },
+            {
+                "name": "COMIC_NEUE",
+                "title": "Comic Neue",
+                "description": "Casual and hand-drawn, but tidy."
+            },
+            {
+                "name": "CAVEAT",
+                "title": "Caveat",
+                "description": "Handwriting."
+            }
+        ],
+        "textSizes": [
+            {
+                "name": "SMALL",
+                "title": "Small"
+            },
+            {
+                "name": "DEFAULT",
+                "title": "Default"
+            },
+            {
+                "name": "LARGE",
+                "title": "Large"
+            },
+            {
+                "name": "LARGEST",
+                "title": "Largest"
+            }
+        ],
+        "cornerStyles": [
+            {
+                "name": "SHARP",
+                "title": "Sharp"
+            },
+            {
+                "name": "SOFT",
+                "title": "Soft"
+            },
+            {
+                "name": "ROUND",
+                "title": "Round"
+            }
+        ],
+        "nowPlayingLayouts": [
+            {
+                "name": "SIDE_BY_SIDE",
+                "title": "Side by side",
+                "description": "The track, the controls and the cover on the left, with the queue and lyrics beside them."
+            },
+            {
+                "name": "PANEL_LEFT",
+                "title": "Panel left",
+                "description": "The same, turned round: the queue and lyrics on the left and the record on the right."
+            },
+            {
+                "name": "STAGE",
+                "title": "Centre stage",
+                "description": "A large cover in the middle of the screen with the track and controls beside it, and nothing else."
+            },
+            {
+                "name": "FOCUS",
+                "title": "Focus",
+                "description": "The cover, the track and the controls stacked down the middle, like a record on a shelf."
+            },
+            {
+                "name": "BANNER",
+                "title": "Banner",
+                "description": "The track in one band across the top, and the queue and lyrics the full width beneath it."
+            },
+            {
+                "name": "SING_ALONG",
+                "title": "Sing along",
+                "description": "The lyrics large across most of the screen, with the cover and controls in a column beside them."
+            },
+            {
+                "name": "IMMERSIVE",
+                "title": "Full cover",
+                "description": "The cover fills the screen, and the track and the controls sit over its foot."
+            },
+            {
+                "name": "SPLIT",
+                "title": "Split",
+                "description": "The cover fills the left half from top to bottom, and the track, the controls and the panel share the right."
+            },
+            {
+                "name": "COVER_FLOW",
+                "title": "Cover flow",
+                "description": "The queue as a row of covers turned towards the one playing, with the track and the controls beneath."
+            },
+            {
+                "name": "TURNTABLE",
+                "title": "Turntable",
+                "description": "The record on a turntable whose arm crosses it as the song plays, with the queue and lyrics beside it."
+            },
+            {
+                "name": "POSTER",
+                "title": "Big type",
+                "description": "No cover: the title and the artist set large, like a poster, with the controls under them."
+            },
+            {
+                "name": "PLAYLIST",
+                "title": "Playlist",
+                "description": "The cover in a panel on the left, the queue as a table with columns, and an info bar with the title large and a visualiser."
+            }
+        ],
+        "buttons": [
+            {
+                "name": "SHUFFLE",
+                "title": "Shuffle"
+            },
+            {
+                "name": "REPEAT",
+                "title": "Repeat"
+            },
+            {
+                "name": "LIKE",
+                "title": "Like"
+            },
+            {
+                "name": "LYRICS",
+                "title": "Lyrics"
+            },
+            {
+                "name": "QUEUE",
+                "title": "Queue"
+            },
+            {
+                "name": "SLEEP_TIMER",
+                "title": "Sleep timer"
+            },
+            {
+                "name": "VOLUME",
+                "title": "Volume"
+            },
+            {
+                "name": "SPEED",
+                "title": "Speed"
+            },
+            {
+                "name": "DEVICES",
+                "title": "Devices and Connect"
+            },
+            {
+                "name": "STOP",
+                "title": "Stop"
+            }
+        ]
+    }
 }

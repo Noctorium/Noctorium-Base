@@ -21,6 +21,8 @@ talk to.
 - **Origin:** a client that sends an `Origin` header must send one ending in `//<Host>`. Native clients simply
   send none.
 - **Artwork:** `GET /api/cover?url=…` with the key gives any cover through Noctorium.
+- **Typefaces:** `GET /api/font/<file>` with the key gives one of Noctorium's own, by the names in the settings part's
+  `desktop.fontFile` and `desktop.fontBoldFile` (from 0.76.0). Both are absent when it is the system's.
 
 ## From Noctorium
 
@@ -171,6 +173,13 @@ the playlist commands take.
 | `lookUndo` |  |
 | `lookFile` | text (string) |
 | `homeLayout` | name (string) |
+| `playerBar` | name (string) |
+| `barPosition` | name (string) |
+| `playerButton` | name (string), on (bool) |
+| `nowPlayingLayout` | name (string) |
+| `font` | name (string) |
+| `textSize` | name (string) |
+| `corners` | name (string) |
 | `serviceBadgeStyle` | name (string) |
 | `appIconStyle` | name (string) |
 | `timeDisplay` | name (string) |

@@ -77,6 +77,22 @@
             "sourceUrl": "https://tycho.bandcamp.com/track/song-12"
         },
         {
+            "key": "BANDCAMP:903",
+            "provider": "BANDCAMP",
+            "id": "903",
+            "title": "Song 3",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 300000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-3"
+        },
+        {
             "key": "BANDCAMP:902",
             "provider": "BANDCAMP",
             "id": "902",
@@ -106,6 +122,70 @@
             ],
             "artistLine": "Tycho",
             "durationMs": 100000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-1"
+        },
+        {
+            "key": "BANDCAMP:9013",
+            "provider": "BANDCAMP",
+            "id": "9013",
+            "title": "Song 13",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 200000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-13"
+        },
+        {
+            "key": "BANDCAMP:950",
+            "provider": "BANDCAMP",
+            "id": "950",
+            "title": "Harbour Lights",
+            "artists": [
+                {
+                    "id": "lanterns",
+                    "name": "The Paper Lanterns",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "The Paper Lanterns",
+            "durationMs": 200000,
+            "sourceUrl": "https://example.invalid/track/0"
+        },
+        {
+            "key": "BANDCAMP:702",
+            "provider": "BANDCAMP",
+            "id": "702",
+            "title": "Song 2",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 200000,
+            "sourceUrl": "https://tycho.bandcamp.com/track/song-2"
+        },
+        {
+            "key": "BANDCAMP:701",
+            "provider": "BANDCAMP",
+            "id": "701",
+            "title": "Song 1",
+            "artists": [
+                {
+                    "id": "338921882",
+                    "name": "Tycho",
+                    "provider": "BANDCAMP"
+                }
+            ],
+            "artistLine": "Tycho",
+            "durationMs": 200000,
             "sourceUrl": "https://tycho.bandcamp.com/track/song-1"
         }
     ],
