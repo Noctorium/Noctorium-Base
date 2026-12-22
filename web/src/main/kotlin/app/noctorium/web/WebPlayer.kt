@@ -190,7 +190,7 @@ class WebPlayer(
         state.settings.map { it.preferences.autoplay }.distinctUntilChanged().marks("queue")
         state.radio.marks("queue")
         // A radio that found nothing says so, as the hosted player's does.
-        scope.launch { state.radio.collect { it.problem?.let { m -> notice(m) } } }
+        scope.launch { state.radio.map { it.problem }.distinctUntilChanged().collect { it?.let { m -> notice(m) } } }
         state.ui.marks("home", "search")
         state.library.marks("library")
         // The library part is in the Library's order, pins first: a pin or a play reorders it.
@@ -234,12 +234,13 @@ class WebPlayer(
                 }
             }
         }
-        // Messages core wants shown, passed to every page as a passing notice.
-        scope.launch { state.likes.collect { it.message?.let { m -> notice(m) } } }
-        scope.launch { state.library.collect { it.notice?.let { m -> notice(m) } } }
-        scope.launch { state.downloadState.collect { it.message?.let { m -> notice(m) } } }
-        scope.launch { state.connect.collect { it.message?.let { m -> notice(m) } } }
-        scope.launch { state.settings.collect { it.message?.let { m -> notice(m) } } }
+        // Messages core wants shown, passed to every page as a passing notice: once each, however often the rest of
+        // their state changes while they stand.
+        scope.launch { state.likes.map { it.message }.distinctUntilChanged().collect { it?.let { m -> notice(m) } } }
+        scope.launch { state.library.map { it.notice }.distinctUntilChanged().collect { it?.let { m -> notice(m) } } }
+        scope.launch { state.downloadState.map { it.message }.distinctUntilChanged().collect { it?.let { m -> notice(m) } } }
+        scope.launch { state.connect.map { it.message }.distinctUntilChanged().collect { it?.let { m -> notice(m) } } }
+        scope.launch { state.settings.map { it.message }.distinctUntilChanged().collect { it?.let { m -> notice(m) } } }
         // What adding or taking out a public Spotify playlist came to, for a page that did it from somewhere other
         // than Settings -- Keep in library, over a pasted link -- and would not otherwise hear. Settings says it too.
         scope.launch {
