@@ -64,8 +64,8 @@ data class PlaylistSyncState(
  * when Noctorium opens; and every few minutes while it is open, for what another device changed.
  *
  * [current] and [apply] are the library's playlists, read and replaced; [version] goes up with every change made
- * to them here, so a sync that finds the library changed under it leaves the change alone and goes again rather
- * than putting back what was there before. [phoneFolder] is the phone's way into a folder its file picker chose.
+ * to them here. [apply] is told the version its list was made from and answers false, changing nothing, when there
+ * has been a change since: the sync then goes again rather than putting back what was there before. [phoneFolder] is the phone's way into a folder its file picker chose.
  */
 class PlaylistSyncController(
     private val scope: CoroutineScope,
@@ -74,7 +74,7 @@ class PlaylistSyncController(
     private val device: () -> String,
     private val current: () -> List<LocalPlaylist>,
     private val version: () -> Long,
-    private val apply: (List<LocalPlaylist>) -> Unit,
+    private val apply: (List<LocalPlaylist>, Long) -> Boolean,
     private val tombstonePath: Path? = LocalPlaylistRepository.defaultStorePath()?.resolveSibling("noctorium-playlists-sync.json"),
     private val phoneFolder: ((String) -> PlaylistCloud)? = null,
     private val googleAuth: GoogleDriveAuth = GoogleDriveAuth(openBrowser),
@@ -120,8 +120,10 @@ class PlaylistSyncController(
      * clock is behind the one that changed it, or the deleted playlist would come back from the other's copy.
      */
     fun deleted(id: String, lastChanged: Long = 0) {
-        tombstones = tombstones + (id to maxOf(System.currentTimeMillis(), lastChanged + 1))
-        saveTombstones()
+        synchronized(this) {
+            tombstones = tombstones + (id to maxOf(System.currentTimeMillis(), lastChanged + 1))
+            saveTombstones()
+        }
         changedSoon()
     }
 
@@ -133,11 +135,14 @@ class PlaylistSyncController(
             try {
                 repeat(3) {
                     val before = version()
-                    val merge = NoctoriumPlaylistSync(cloud, device()).sync(current(), tombstones)
-                    if (version() != before) return@repeat // changed while syncing: go again with the change
-                    tombstones = merge.tombstones
-                    saveTombstones()
-                    if (merge.local != current()) apply(merge.local)
+                    val stones = tombstones
+                    val merge = NoctoriumPlaylistSync(cloud, device()).sync(current(), stones)
+                    if (!apply(merge.local, before)) return@repeat // changed while syncing: go again with the change
+                    synchronized(this) {
+                        // With any deletion made in the meantime.
+                        tombstones = merge.tombstones + tombstones.filter { (id, at) -> stones[id] != at }
+                        saveTombstones()
+                    }
                     mutableState.update { it.copy(syncing = false, problem = null, lastSyncedAtMillis = System.currentTimeMillis()) }
                     return
                 }

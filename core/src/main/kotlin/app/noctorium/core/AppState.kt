@@ -858,6 +858,9 @@ class AppState(
      * file kept whichever finished last; and a change made just before quitting went with the scope.
      */
     private val playlistWrites = Any()
+
+    /** Held while the playlists and [playlistVersion] change together, so a sync never replaces a change it has not seen. */
+    private val playlistEdits = Any()
     private val playlistVersion = java.util.concurrent.atomic.AtomicLong()
     @Volatile private var playlistsWritten = 0L
 
@@ -1009,7 +1012,7 @@ class AppState(
         },
         current = { mutableLibrary.value.localPlaylists },
         version = { playlistVersion.get() },
-        apply = { playlistsFromSync(it) },
+        apply = ::playlistsFromSync,
         phoneFolder = phonePlaylistFolder,
     )
     val library: StateFlow<LibraryState> = mutableLibrary.asStateFlow()
@@ -4511,10 +4514,17 @@ class AppState(
         scope.launch(Dispatchers.IO) { playlistSync.syncNow() }
     }
 
-    /** What another device changed, put in place here: the same as an edit, but not synced back out again. */
-    private fun playlistsFromSync(playlists: List<LocalPlaylist>) = persistPlaylists(playlists, fromSync = true)
+    /**
+     * What another device changed, put in place here: the same as an edit, but not synced back out again. Refused
+     * where a playlist was changed here since [version], which would otherwise be lost.
+     */
+    private fun playlistsFromSync(playlists: List<LocalPlaylist>, version: Long): Boolean = synchronized(playlistEdits) {
+        if (playlistVersion.get() != version) return false
+        if (playlists != mutableLibrary.value.localPlaylists) persistPlaylists(playlists, fromSync = true)
+        true
+    }
 
-    private fun persistPlaylists(playlists: List<LocalPlaylist>, fromSync: Boolean = false) {
+    private fun persistPlaylists(playlists: List<LocalPlaylist>, fromSync: Boolean = false) = synchronized(playlistEdits) {
         val before = mutableLibrary.value.localPlaylists
         mutableLibrary.update { state ->
             state.copy(

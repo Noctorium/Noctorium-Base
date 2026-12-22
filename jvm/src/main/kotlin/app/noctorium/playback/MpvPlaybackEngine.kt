@@ -526,11 +526,16 @@ class MpvPlaybackEngine(
     override suspend fun play(track: Track) {
         // A track chosen afresh starts with its full allowance of recoveries. See [recover].
         recoveries = 0
-        start(track, startMs = 0, play = plays.incrementAndGet())
+        val play = plays.incrementAndGet()
+        recovery?.cancel()
+        start(track, startMs = 0, play)
     }
 
     /** Counts what was asked for, plays and stops, so bringing back a song that broke gives way to anything newer. */
     private val plays = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The bringing back under way, if any, which can take seconds of looking up. */
+    @Volatile private var recovery: Job? = null
 
     /**
      * How many times the current track has been brought back after mpv gave up on it.
@@ -962,6 +967,7 @@ class MpvPlaybackEngine(
 
     override suspend fun stop() {
         plays.incrementAndGet()
+        recovery?.cancel()
         stopFading()
         stopProcess()
         mutableState.update { it.copy(status = PlaybackStatus.IDLE, track = null) }
@@ -1219,7 +1225,7 @@ class MpvPlaybackEngine(
                             )
                             // From outside this loop: starting again stops this ticker, and a coroutine
                             // that waits on its own cancellation waits forever.
-                            scope.launch { recover(track, current.positionMs, play) }
+                            recovery = scope.launch { recover(track, current.positionMs, play) }
                         } else if (failed || cutShort) {
                             val complaint = mpvComplaint()
                             mutableState.update {
