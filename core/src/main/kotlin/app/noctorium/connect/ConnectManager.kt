@@ -417,6 +417,9 @@ class ConnectManager(
      */
     fun announceNow() = discovery.announceNow()
 
+    /** Being found without looking for others, to spare a phone's battery: see [ConnectDiscovery.quiet]. */
+    fun setQuiet(quiet: Boolean) = synchronized(lifecycle) { discovery.quiet = quiet }
+
     // -- driving another device ------------------------------------------------------------------
 
     /**
@@ -896,14 +899,14 @@ class ConnectManager(
      */
     private suspend fun keepHouse() {
         while (scope.isActive) {
-            addresses.keys.forEach { probe(it) }
+            if (!discovery.quiet) addresses.keys.forEach { probe(it) }
             discovery.prune()
             val driving = currentDriver()
             if (mutableState.value.controlledBy != driving) {
                 mutableState.update { it.copy(controlledBy = driving, controlledById = driver?.id) }
                 discovery.announceNow()
             }
-            delay(ConnectProtocol.ANNOUNCE_EVERY_MS)
+            delay(discovery.beatMs)
         }
     }
 

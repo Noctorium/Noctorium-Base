@@ -4,6 +4,16 @@ Noctorium (the desktop app, the CLI's `noctorium web`) serves the web player and
 only. A front-end is handed the address with its key in `NOCTORIUM_ADDRESS`, e.g.
 `http://127.0.0.1:7320/?key=…`.
 
+## The wire's number
+
+The wire has a number, `WIRE_VERSION` in `Wire.kt`: **1**. It is raised only when an existing part, field or command
+changes or goes away in a way that breaks a front-end written against it. Something new does not raise it, so a
+front-end ignores what it does not know.
+
+Front-ends have versions of their own. Each release of one carries a file named `wire-<number>` for the wire it speaks,
+and Noctorium installs the newest release with its own number, so a front-end never lands on a Noctorium it cannot
+talk to.
+
 ## Connecting
 
 - **WebSocket:** `ws://127.0.0.1:<port>/api/live`, with the key as the `key` query parameter, the

@@ -1036,7 +1036,7 @@ class AppState(
             return PlaybackSnapshot(
                 playing = now.isPlaying,
                 track = now.track?.toWire(),
-                positionMs = now.positionMs,
+                positionMs = positionNow(),
                 durationMs = now.durationMs,
                 volume = now.volume,
                 queueSize = queued.tracks.size,
@@ -1120,14 +1120,25 @@ class AppState(
     /** When the player last said where it is, and where: between its reports the song goes on. */
     @Volatile private var positionSaid = 0L to 0L
 
+    private fun positionNow(): Long = positionSaid.let { (at, position) ->
+        // A minute is far past any pause between reports: past it, the player is not saying.
+        if (playback.value.isPlaying) position + (System.currentTimeMillis() - at).coerceIn(0, 60_000) else playback.value.positionMs
+    }
+
+    /** Whether Noctorium is on a screen. Always, but on a phone, which says: what only the eye needs rests while it is not. */
+    private val onScreen = MutableStateFlow(true)
+
+    fun setOnScreen(on: Boolean) {
+        onScreen.value = on
+    }
+
+    /** True while parts of this song are to be skipped, which has to happen at the moment they start. */
+    private val skipping = MutableStateFlow(false)
+
     /** This player, as a room listening together is allowed to keep it in time. */
     private val togetherHost = object : TogetherHost {
         override val status: PlaybackStatus get() = playback.value.status
-        override val positionMs: Long
-            get() = positionSaid.let { (at, position) ->
-                // A minute is far past any pause between reports: past it, the player is not saying.
-                if (playback.value.isPlaying) position + (System.currentTimeMillis() - at).coerceIn(0, 60_000) else playback.value.positionMs
-            }
+        override val positionMs: Long get() = positionNow()
 
         override fun showQueue(tracks: List<Track>, index: Int) = queue.mirror(tracks, index)
 
@@ -1168,7 +1179,7 @@ class AppState(
     val shownPlayback: StateFlow<PlaybackState> = combine(
         playback,
         connect,
-        connect.map { it.target != null && it.remote?.playing == true }.distinctUntilChanged().flatMapLatest { moving ->
+        combine(connect.map { it.target != null && it.remote?.playing == true }, onScreen) { moving, seen -> moving && seen }.distinctUntilChanged().flatMapLatest { moving ->
             if (moving) flow { while (true) { emit(System.currentTimeMillis()); delay(SHOWN_POSITION_TICK_MS) } } else flowOf(0L)
         },
     ) { local, connect, _ -> connect.playbackToShow(local, System.currentTimeMillis()) }
@@ -1291,6 +1302,7 @@ class AppState(
         observeQueueForKeeping()
         observeLikesForKeeping()
         observeNonMusicSegments()
+        observeOnScreen()
         if (refreshAtLaunch) warmUpForTheLikeliestPlay()
         observeDiscordPresence()
         observeRemotePresence()
@@ -5075,8 +5087,24 @@ class AppState(
                 .distinctUntilChanged()
                 .collect { videoId ->
                     skipJob?.cancel()
+                    skipping.value = false
                     skipJob = videoId?.let { id -> launch { skipNonMusicIn(id) } }
                 }
+        }
+    }
+
+    /** What rests while nobody looks: how often the player says where it is, and Connect listening for other devices. */
+    private fun observeOnScreen() {
+        scope.launch {
+            // A crossfade starts by the place in the song, skipping does too, and what streams it or shows it elsewhere reads it.
+            combine(onScreen, skipping, mutableSettings.map { it.preferences.run { crossfadeSeconds > 0 || streamWidgets.enabled || remoteControl.enabled } }) { seen, skips, needed ->
+                seen || skips || needed
+            }.distinctUntilChanged().collect { followed -> runCatching { player.setFollowed(followed) } }
+        }
+        scope.launch {
+            combine(onScreen, playback.map { it.isPlaying || it.status == PlaybackStatus.RESOLVING }, connect.map { it.target != null || it.controlledBy != null }) { seen, playing, busy ->
+                !seen && !playing && !busy
+            }.distinctUntilChanged().collect(connectManager::setQuiet)
         }
     }
 
@@ -5087,6 +5115,7 @@ class AppState(
         PlaybackLog.event("segments_known", mapOf("video" to videoId, "count" to segments.size))
         var skipper = SegmentSkipper(segments)
         var loops = playback.value.loops
+        skipping.value = true
         playback.collect { state ->
             if (!mutableSettings.value.preferences.skipNonMusic || state.status != PlaybackStatus.PLAYING) return@collect
             // Round again on repeat-one: the segments are back, so the skips are too.
@@ -8145,9 +8174,12 @@ class AppState(
     init {
         // The day and the night turn by themselves, and the seasons with them.
         scope.launch {
-            while (true) {
-                turnTheme()
-                delay(30_000)
+            // At once on coming back to the screen, and not at all off it.
+            onScreen.collectLatest { seen ->
+                while (seen) {
+                    turnTheme()
+                    delay(30_000)
+                }
             }
         }
         // A sound for something gone wrong, once for each message.

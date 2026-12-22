@@ -90,6 +90,22 @@ class ConnectDiscovery(
     val running: Boolean get() = socket != null
 
     /**
+     * Being found, without looking: nobody is at this device and nothing plays on it. It goes on saying it is here, a
+     * little less often, but does not have the radio awake for everything the others say. They can still play to it.
+     */
+    @Volatile
+    var quiet = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!running) return
+            if (value) presence.release() else { presence.acquire(); announceNow() }
+        }
+
+    /** How often to say it is here. */
+    val beatMs: Long get() = if (quiet) ConnectProtocol.QUIET_ANNOUNCE_EVERY_MS else ConnectProtocol.ANNOUNCE_EVERY_MS
+
+    /**
      * Starts announcing and listening.
      *
      * [announcement] is read on every beat rather than once, because the name, the port and the account
@@ -104,7 +120,7 @@ class ConnectDiscovery(
             return
         }
 
-        presence.acquire()
+        if (!quiet) presence.acquire()
         socket = bound
         val started = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = started
@@ -211,7 +227,7 @@ class ConnectDiscovery(
                 lastSentAt = clock()
             }
             prune()
-            withTimeoutOrNull(ConnectProtocol.ANNOUNCE_EVERY_MS) { wake.receive() }
+            withTimeoutOrNull(beatMs) { wake.receive() }
             // A few a second at most, however fast things change: a seek bar dragged is a change a frame.
             val since = clock() - lastSentAt
             if (since in 0 until MIN_ANNOUNCE_GAP_MS) delay(MIN_ANNOUNCE_GAP_MS - since)

@@ -45,6 +45,9 @@ object ConnectProtocol {
     /** How often a device says it is here, and how often one added by its address is asked whether it still is. */
     const val ANNOUNCE_EVERY_MS = 3_000L
 
+    /** The beat of a phone in a pocket with nothing playing: often enough that one lost packet does not take it off the others' lists. */
+    const val QUIET_ANNOUNCE_EVERY_MS = 5_000L
+
     /** The wire format version, so a future change can be recognised rather than misread. */
     const val VERSION = 1
 

@@ -121,6 +121,12 @@ interface PlaybackEngine : AutoCloseable {
     suspend fun setSameLoudness(on: Boolean) {}
 
     /**
+     * Whether anything follows the place in the song from moment to moment: the seek bar on the screen, or something that
+     * acts on it. With nothing following, a player on a battery may say where it is less often. See [positionTickMs].
+     */
+    suspend fun setFollowed(on: Boolean) {}
+
+    /**
      * The booster's level, from [VolumeBoost.OFF_PERCENT] (off) to [VolumeBoost.MAX_PERCENT], applied at once
      * -- without a gap where the engine can -- and to every track after. Always behind a limiter, so a high
      * level is loud and not broken. Told at start and on every change, like the equaliser.
@@ -168,3 +174,14 @@ const val MIN_SPEED = 0.5f
 
 /** The fastest: double. Beyond it speech stops being words. */
 const val MAX_SPEED = 2f
+
+/** How long a player waits before saying again where it is: [often] while that is followed, or up to two seconds, and never past the song's end. */
+fun positionTickMs(followed: Boolean, often: Long, state: PlaybackState): Long =
+    when {
+        followed -> often
+        // A radio station, which has no end to be near.
+        state.durationMs <= 0 -> UNFOLLOWED_TICK_MS
+        else -> ((state.durationMs - state.positionMs) / 2).coerceIn(often, UNFOLLOWED_TICK_MS)
+    }
+
+private const val UNFOLLOWED_TICK_MS = 2_000L

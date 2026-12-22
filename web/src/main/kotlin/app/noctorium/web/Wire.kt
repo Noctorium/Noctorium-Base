@@ -56,6 +56,13 @@ import kotlinx.serialization.json.encodeToJsonElement
  * a lot of bytes for a seek bar.
  */
 
+/**
+ * The number of this wire. Raised only when something a front-end already uses changes or goes away, so that an older
+ * one would break; something new does not raise it. A front-end's release carries a file named wire-<number>, and
+ * Noctorium downloads the newest release that has its own. See WIRE.md.
+ */
+const val WIRE_VERSION = 1
+
 val wireJson = Json { encodeDefaults = true; explicitNulls = false; ignoreUnknownKeys = true }
 
 /** The setup's taste: artists by name, moods by Base's Mood name. */
