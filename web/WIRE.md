@@ -220,7 +220,7 @@ the playlist commands take.
 | `roomForEveryone` | on (bool) |
 | `roomParty` | on (bool) |
 | `checkUpdates` |  |
-| `showWindow` | `page`? (a Destination's name, e.g. `settings`): brings up the desktop app's own window there; refused by `noctorium web` |
+| `showWindow` | `page`? (a Destination's name, e.g. `settings`, or `year` for the year in review): brings up the desktop app's own window there; refused by `noctorium web` |
 | `phoneSignIn` |  |
 | `cancelSignIn` |  |
 | `cookies` | service (string), text (string) |
