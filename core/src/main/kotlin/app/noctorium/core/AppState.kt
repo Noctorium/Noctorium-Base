@@ -6186,6 +6186,8 @@ class AppState(
         currentCoroutineContext().ensureActive()
         if (shown != playable) queue.replace(playable.queueKey, shown)
         rememberRecent(enriched)
+        // Or since: whoever watches the list just written may have chosen another already.
+        currentCoroutineContext().ensureActive()
         fromTheTop = null
         player.play(shown)
         // The song the queue was left in last time, picked up where it was left.
