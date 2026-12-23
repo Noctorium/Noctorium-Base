@@ -177,6 +177,9 @@ class StreamWidgetsFromTheAppTest {
             state.running()
             state.play(deezerSong)
             waitFor("the recording to play") { state.playback.value.track?.id == "yt-paper-moons" }
+            waitFor("the song to reach the widgets") {
+                Json.parseToJsonElement(RawHttp.request(port, path = "/api/now-playing").text).jsonObject["track"] is JsonObject
+            }
             val reply = Json.parseToJsonElement(RawHttp.request(port, path = "/api/now-playing").text).jsonObject
             val track = reply["track"]!!.jsonObject
             assertEquals("Deezer", track["service"]!!.jsonObject["name"]!!.jsonPrimitive.content)
