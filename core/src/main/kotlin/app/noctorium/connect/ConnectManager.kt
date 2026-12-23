@@ -186,6 +186,9 @@ class ConnectManager(
 ) : AutoCloseable, ConnectCommands {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** What other devices asked for, done one after the other: side by side, a seek bar's last place could be overtaken by one before it. */
+    private val inOrder = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { asked -> scope.launch { for (work in asked) runCatching { work() } } }
     private val mutableState = MutableStateFlow(ConnectState())
     val state: StateFlow<ConnectState> = mutableState.asStateFlow()
 
@@ -778,7 +781,7 @@ class ConnectManager(
             else -> command.fromDeviceName?.let { Driver(command.fromDeviceId, it, clock()) } ?: driver
         }
 
-        scope.launch {
+        val work: suspend () -> Unit = {
             runCatching {
                 when (command.type) {
                     CommandType.TAKE_OVER -> {
@@ -804,6 +807,8 @@ class ConnectManager(
             // Every other device's Connect page shows what this one is doing; it has just changed.
             discovery.announceNow()
         }
+        // Starting a song can take seconds, and must not keep the one chosen after it, or a stop, waiting.
+        if (command.type in STARTS_OR_STOPS) scope.launch { work() } else inOrder.trySend(work)
 
         log("${command.type} from ${command.fromDeviceName ?: "another device"}")
         mutableState.update { it.copy(controlledBy = currentDriver(), controlledById = driver?.id) }
@@ -1006,6 +1011,8 @@ class ConnectManager(
     }
 
     companion object {
+        private val STARTS_OR_STOPS = setOf(CommandType.TAKE_OVER, CommandType.HAND_BACK, CommandType.NEXT, CommandType.PREVIOUS, CommandType.JUMP)
+
         const val CONNECT_KEY = "noctorium.connect_key"
 
         /** Fast enough that a remote seek bar moves, slow enough to be invisible on a battery. */

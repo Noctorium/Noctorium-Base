@@ -84,6 +84,18 @@ class ConnectManagerTest {
         assertFalse(slowHost.tookOver)
     }
 
+    @Test
+    fun `a seek bar let go at one place does not end up at a place before it`() = runBlocking {
+        manager.handle(Command(CommandType.SEEK, positionMs = SLOW_PLACE))
+        manager.handle(Command(CommandType.SEEK, positionMs = 90_000))
+        delay(900)
+        assertEquals(90_000, slowHost.position)
+    }
+
+    private companion object {
+        const val SLOW_PLACE = 5_000L
+    }
+
     /** Stands in for a player that has to fetch a stream before it can make a sound. */
     private class SlowHost : ConnectHost {
         @Volatile var tookOver = false
@@ -101,7 +113,10 @@ class ConnectManagerTest {
         override suspend fun pause() = Unit
         override suspend fun next() = Unit
         override suspend fun previous() = Unit
-        override suspend fun seekTo(positionMs: Long) = Unit
+        override suspend fun seekTo(positionMs: Long) {
+            if (positionMs == SLOW_PLACE) delay(300)
+            position = positionMs
+        }
         override suspend fun setVolume(value: Float) = Unit
         override suspend fun setShuffle(enabled: Boolean) = Unit
         override suspend fun setRepeat(mode: String) = Unit
