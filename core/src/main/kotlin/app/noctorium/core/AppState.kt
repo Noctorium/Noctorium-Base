@@ -1792,7 +1792,7 @@ class AppState(
         // A season's theme stands while it lasts; day and night take over again after it.
         if (now.seasonApplied != null) return
         val due = now.dayAndNight.due(minuteOfDay(), systemDark) ?: return
-        if (due != now.theme) updatePreferences { copy(theme = due) }
+        if (due != now.theme) updatePreferences { if (theme == now.theme && seasonApplied == null) copy(theme = due) else this }
     }
 
     /** Today, for the seasons; a test sets it. */
@@ -1806,16 +1806,20 @@ class AppState(
      */
     private fun turnSeason() {
         val now = mutableSettings.value.preferences
-        val season = if (now.seasons) Seasons.seasonFor(today()) else null
-        when {
-            season != null && now.seasonApplied != season.name -> updatePreferences {
-                copy(
-                    themeBeforeSeason = if (theme in Seasons.THEMES) themeBeforeSeason else theme,
-                    theme = season.theme,
-                    seasonApplied = season.name,
-                )
-            }
-            season == null && now.seasonApplied != null -> updatePreferences { seasonPutAway() }
+        // Decided again as it is written: a theme picked in between is the listener's, and was being replaced.
+        if (now.seasonTurned() != now) updatePreferences { seasonTurned() }
+    }
+
+    private fun NoctoriumPreferences.seasonTurned(): NoctoriumPreferences {
+        val season = if (seasons) Seasons.seasonFor(today()) else null
+        return when {
+            season != null && seasonApplied != season.name -> copy(
+                themeBeforeSeason = if (theme in Seasons.THEMES) themeBeforeSeason else theme,
+                theme = season.theme,
+                seasonApplied = season.name,
+            )
+            season == null && seasonApplied != null -> seasonPutAway()
+            else -> this
         }
     }
 
