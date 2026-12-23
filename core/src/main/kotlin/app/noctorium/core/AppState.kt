@@ -6308,7 +6308,8 @@ class AppState(
             // The whole previous state, not only its status: once playback has gone idle the position is
             // back at zero, and how far the track actually got is the one thing a listen is measured by.
             var previous = playback.value
-            playback.drop(1).collect { current ->
+            // Not drop(1): a song that started between these two lines would be the one dropped, and its end missed.
+            playback.collect { current ->
                 val finished = previous.status in setOf(PlaybackStatus.PLAYING, PlaybackStatus.PAUSED) &&
                     current.status == PlaybackStatus.IDLE && current.track != null
                 if (finished) {
