@@ -29,6 +29,9 @@ interface SecretStore {
 
     fun remove(key: String)
 
+    /** What to tell the listener about where the last secret went, when it is not where they would expect. */
+    val note: String? get() = null
+
     fun contains(key: String): Boolean = get(key)?.isNotBlank() == true
 
     companion object {

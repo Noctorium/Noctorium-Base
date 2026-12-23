@@ -6981,9 +6981,20 @@ class AppState(
     fun cancelNoctoriumVerification() = mutableAccount.update { it.copy(verification = null, message = null) }
 
     private suspend fun signedInToNoctorium(result: AccountResult.Success) {
-        withContext(Dispatchers.IO) { runCatching { credentials.put(NOCTORIUM_TOKEN, result.token) } }
+        val kept = withContext(Dispatchers.IO) { runCatching { credentials.put(NOCTORIUM_TOKEN, result.token) } }
+        kept.onFailure { problem ->
+            // Everything the account does reads the token back from there, so without it this is not signed in.
+            SettingsLog.event("session_not_kept", mapOf("error" to describeFailure(problem)))
+            mutableAccount.update {
+                it.copy(busy = false, deviceSignIn = null, verification = null, message = "Your sign-in could not be saved: ${describeFailure(problem)}")
+            }
+            return
+        }
         mutableAccount.update {
-            it.copy(user = result.user, busy = false, deviceSignIn = null, verification = null, message = "Signed in as ${result.user.displayName}.")
+            it.copy(
+                user = result.user, busy = false, deviceSignIn = null, verification = null,
+                message = listOfNotNull("Signed in as ${result.user.displayName}.", credentials.note).joinToString(" "),
+            )
         }
         prepareConnect()
         reportPlays()
