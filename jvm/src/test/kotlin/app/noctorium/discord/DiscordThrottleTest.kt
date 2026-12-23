@@ -130,4 +130,122 @@ class DiscordThrottleTest {
 
         assertEquals(settled, recording.writes, "an unchanged card was written again")
     }
+
+    /** What each write said, less the handshake; null for the card taken away. */
+    private class Cards : DiscordTransport {
+        val said = java.util.concurrent.CopyOnWriteArrayList<String>()
+        override fun write(bytes: ByteArray) {
+            val text = String(bytes, 8, bytes.size - 8)
+            if ("SET_ACTIVITY" in text) said += text
+        }
+        override fun close() = Unit
+    }
+
+    private suspend fun Cards.last(what: String, withinMs: Long = 6_000, is_: (String) -> Boolean) {
+        val deadline = System.currentTimeMillis() + withinMs
+        while (System.currentTimeMillis() < deadline) {
+            if (said.lastOrNull()?.let(is_) == true) return
+            delay(25)
+        }
+        kotlin.test.fail("$what; the last card was ${said.lastOrNull()}")
+    }
+
+    private val on = DiscordPresenceSettings(enabled = true, applicationId = "1")
+
+    @Test
+    fun `the card goes when the music is stopped`() = runBlocking {
+        val cards = Cards()
+        val manager = DiscordPresenceManager(DiscordIpcClient({ cards }, 1), { 1_700_000_000 }, { 0L })
+        manager.apply(on, state(PlaybackStatus.PLAYING, 0), scope)
+        cards.last("the song never showed") { "Antarctica" in it }
+
+        manager.publish(PlaybackState(), scope)
+        cards.last("the stopped song stayed on the card") { "\"activity\":null" in it }
+    }
+
+    @Test
+    fun `the card goes when the last song ends`() = runBlocking {
+        val cards = Cards()
+        val manager = DiscordPresenceManager(DiscordIpcClient({ cards }, 1), { 1_700_000_000 }, { 0L })
+        manager.apply(on, state(PlaybackStatus.PLAYING, 0), scope)
+        cards.last("the song never showed") { "Antarctica" in it }
+
+        // Over, with the song still named: how the players say it.
+        manager.publish(state(PlaybackStatus.IDLE, 130_000), scope)
+        cards.last("the finished song stayed on the card") { "\"activity\":null" in it }
+    }
+
+    @Test
+    fun `the next song right after takes the card without a gap`() = runBlocking {
+        val cards = Cards()
+        val manager = DiscordPresenceManager(DiscordIpcClient({ cards }, 1), { 1_700_000_000 }, { 0L })
+        manager.apply(on, state(PlaybackStatus.PLAYING, 0), scope)
+        cards.last("the song never showed") { "Antarctica" in it }
+        manager.publish(state(PlaybackStatus.IDLE, 130_000), scope)
+        manager.publish(PlaybackState(PlaybackStatus.PLAYING, track.copy(id = "next", title = "Next one"), durationMs = 100_000), scope)
+        cards.last("the next song never showed") { "Next one" in it }
+        assertTrue(cards.said.none { "\"activity\":null" in it }, "the card went away between two songs")
+    }
+
+    @Test
+    fun `hiding the card while paused takes away the one that is up`() = runBlocking {
+        val cards = Cards()
+        val manager = DiscordPresenceManager(DiscordIpcClient({ cards }, 1), { 1_700_000_000 }, { 0L })
+        manager.apply(on, state(PlaybackStatus.PAUSED, 5_000), scope)
+        cards.last("the paused song never showed") { "paused" in it }
+
+        manager.apply(on.copy(paused = PausedBehaviour.CLEAR), state(PlaybackStatus.PAUSED, 5_000), scope)
+        cards.last("the card stayed up") { "\"activity\":null" in it }
+    }
+
+    @Test
+    fun `a card on its way is not sent after the card was switched off`() = runBlocking {
+        val cards = Cards()
+        val manager = DiscordPresenceManager(DiscordIpcClient({ cards }, 1), { 1_700_000_000 }, { 0L })
+        manager.apply(on, state(PlaybackStatus.PLAYING, 0), scope)
+        cards.last("the song never showed") { "Antarctica" in it }
+        manager.publish(state(PlaybackStatus.PLAYING, 60_000), scope)
+        manager.apply(on.copy(enabled = false), state(PlaybackStatus.PLAYING, 60_000), scope)
+        delay(5_000)
+        assertTrue("\"activity\":null" in cards.said.last(), "a card came back after it was switched off")
+    }
+
+    /** Discord takes five in twenty seconds, and may drop what comes after: the next song's, for one. */
+    @Test
+    fun `a song playing on is one card, not one every few seconds`() = runBlocking {
+        val cards = Cards()
+        // A minute and a half, a quarter of a second at a time, the clock and the song not on the same beat.
+        var now = 1_700_000_000_400L
+        val manager = DiscordPresenceManager(DiscordIpcClient({ cards }, 1), { now / 1_000 }, { now })
+        manager.apply(on, state(PlaybackStatus.PLAYING, 0), scope)
+        cards.last("the song never showed") { "Antarctica" in it }
+        var position = 0L
+        repeat(360) {
+            now += 250
+            position += 250
+            manager.publish(state(PlaybackStatus.PLAYING, position), scope)
+            delay(2)
+        }
+        delay(200)
+        assertEquals(1, cards.said.size)
+
+        // A seek is worth a card of its own.
+        manager.publish(state(PlaybackStatus.PLAYING, 10_000), scope)
+        delay(200)
+        assertEquals(2, cards.said.size)
+    }
+
+    @Test
+    fun `a card Discord did not take is sent again`() = runBlocking {
+        val cards = Cards()
+        var there = false
+        var now = 60_000L
+        val manager = DiscordPresenceManager(DiscordIpcClient({ if (there) cards else null }, 1), { 1_700_000_000 }, { now })
+        manager.apply(on, state(PlaybackStatus.PLAYING, 5_000), scope)
+        delay(300)
+        there = true
+        now = 120_000
+        manager.publish(state(PlaybackStatus.PLAYING, 5_000), scope)
+        cards.last("the same card was never tried again") { "Antarctica" in it }
+    }
 }

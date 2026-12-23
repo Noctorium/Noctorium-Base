@@ -208,10 +208,10 @@ fun buildPresenceActivity(
                     // works out the position from where the start sits relative to now.
                     PresenceTimestamps.PROGRESS -> {
                         put("start", nowEpochSeconds - positionMs / 1_000)
-                        put("end", nowEpochSeconds + (durationMs - positionMs) / 1_000)
+                        put("end", nowEpochSeconds - positionMs / 1_000 + durationMs / 1_000)
                     }
                     PresenceTimestamps.ELAPSED -> put("start", nowEpochSeconds - positionMs / 1_000)
-                    PresenceTimestamps.REMAINING -> put("end", nowEpochSeconds + (durationMs - positionMs) / 1_000)
+                    PresenceTimestamps.REMAINING -> put("end", nowEpochSeconds - positionMs / 1_000 + durationMs / 1_000)
                     PresenceTimestamps.NONE -> Unit
                 }
             }

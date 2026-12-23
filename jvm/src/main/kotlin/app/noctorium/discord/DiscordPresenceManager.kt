@@ -31,6 +31,12 @@ class DiscordPresenceManager(
 
     private var settings = DiscordPresenceSettings()
     private var lastPayload: JsonObject? = null
+
+    /** The next card goes out even if it is the last one again: that one was not taken, or no longer counts. */
+    @Volatile private var resend = false
+
+    /** The song on the card and when it started, by the clock. See [startOf]. */
+    private var started: Pair<String, Long>? = null
     private var lastSentAt = 0L
     private var updateJob: Job? = null
 
@@ -39,7 +45,7 @@ class DiscordPresenceManager(
         this.settings = settings
         if (changed) {
             // Force the next publish through, since the shape of the card may have changed entirely.
-            lastPayload = null
+            resend = true
             if (!settings.enabled) {
                 scope.launch { clear() }
                 return
@@ -50,17 +56,21 @@ class DiscordPresenceManager(
 
     override fun publish(playback: PlaybackState, scope: CoroutineScope) {
         if (!settings.enabled) return
-        val track = playback.track ?: return
         val playing = playback.status == PlaybackStatus.PLAYING
-        val activity = buildPresenceActivity(
-            settings = settings,
-            track = track,
-            positionMs = playback.positionMs,
-            durationMs = playback.durationMs,
-            playing = playing,
-            nowEpochSeconds = nowEpochSeconds(),
-        )
-        if (activity == lastPayload) return
+        // Nothing on, nothing on the card: left up, Discord ran the last song to its end and kept it there. Idle with a
+        // song still named is that song over, and no other after it.
+        val activity = playback.track?.takeIf { playback.status != PlaybackStatus.IDLE }?.let { track ->
+            buildPresenceActivity(
+                settings = settings,
+                track = track,
+                positionMs = playback.positionMs,
+                durationMs = playback.durationMs,
+                playing = playing,
+                nowEpochSeconds = startOf(track.queueKey, playback.positionMs) + playback.positionMs / 1_000,
+            )
+        }
+        if (activity == lastPayload && !resend) return
+        resend = false
         lastPayload = activity
         mutableStatus.update { it.copy(preview = activity.toPreview()) }
 
@@ -68,12 +78,15 @@ class DiscordPresenceManager(
         // a pause outright: the position stops changing the moment playback does, so nothing arrives
         // afterwards to carry the change through, and the card is left with a bar running on its own.
         // Cancelling any waiting send first means a newer state simply replaces an older one still queued.
-        val wait = MINIMUM_INTERVAL_MS - (elapsedMillis() - lastSentAt)
+        // The card is not taken away at once: between two songs there is often nothing on for a moment.
+        val wait = maxOf(MINIMUM_INTERVAL_MS - (elapsedMillis() - lastSentAt), if (activity == null) BEFORE_HIDING_MS else 0)
         updateJob?.cancel()
         updateJob = scope.launch {
             if (wait > 0) delay(wait)
+            if (activity == null && !client.connected) return@launch
             lastSentAt = elapsedMillis()
             if (!client.connected && !client.connect(settings.resolvedApplicationId())) {
+                resend = true
                 mutableStatus.value = DiscordPresenceStatus(
                     connected = false,
                     lastMessage = "Discord is not running, or the desktop client is not signed in.",
@@ -82,14 +95,32 @@ class DiscordPresenceManager(
                 return@launch
             }
             val sent = client.setActivity(activity, UUID.randomUUID().toString())
+            if (!sent) resend = true
             mutableStatus.update { it.copy(
                 connected = sent,
-                lastMessage = if (sent) "Your activity is live on Discord." else "Discord closed the connection.",
+                lastMessage = when {
+                    !sent -> "Discord closed the connection."
+                    activity == null -> "Activity hidden."
+                    else -> "Your activity is live on Discord."
+                },
             ) }
         }
     }
 
+    /**
+     * When the song on now started, in seconds of the clock, and the same answer for as long as it plays on. Worked out
+     * afresh each time it went back and forth by one, the clock and the song not turning a second at the same moment, and
+     * every turn was a new card: more than Discord takes, which could then drop the one that said the song was over.
+     */
+    private fun startOf(song: String, positionMs: Long): Long {
+        val now = nowEpochSeconds() - positionMs / 1_000
+        started?.let { (which, at) -> if (which == song && kotlin.math.abs(now - at) <= SAME_START_SECONDS) return at }
+        started = song to now
+        return now
+    }
+
     override suspend fun clear() {
+        updateJob?.cancel()
         lastPayload = null
         if (client.connected) client.setActivity(null, UUID.randomUUID().toString())
         mutableStatus.value = DiscordPresenceStatus(connected = client.connected, lastMessage = "Activity hidden.")
@@ -98,6 +129,7 @@ class DiscordPresenceManager(
     /** Tries a connection right away so the settings screen can report whether Discord answered. */
     override suspend fun testConnection(applicationId: String): String {
         client.disconnect()
+        resend = true
         val connected = client.connect(applicationId)
         mutableStatus.update { it.copy(connected = connected) }
         return if (connected) {
@@ -110,8 +142,12 @@ class DiscordPresenceManager(
     override fun close() = client.disconnect()
 
     private companion object {
-        /** Discord throttles activity writes; this keeps Noctorium well inside its limit. */
-        const val MINIMUM_INTERVAL_MS = 2_500L
+        /** Discord takes five activities in twenty seconds. */
+        const val MINIMUM_INTERVAL_MS = 4_000L
+        const val BEFORE_HIDING_MS = 1_000L
+
+        /** Further than this from where the song was thought to have started is a seek, or a wait for the network. */
+        const val SAME_START_SECONDS = 2
     }
 }
 
