@@ -103,6 +103,7 @@ enum class SidebarItem(val displayName: String, val canHide: Boolean = true) {
     NOW_PLAYING("Now playing"),
     QUEUE("Queue"),
     CONNECT("Connect"),
+    TOGETHER("Listen together"),
 }
 
 /**

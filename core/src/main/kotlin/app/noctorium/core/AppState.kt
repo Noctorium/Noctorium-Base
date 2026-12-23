@@ -227,11 +227,11 @@ import kotlin.math.min
 /**
  * The places the window or the phone can show.
  *
- * CONNECT is Noctorium Connect's own page: where the music is, every device on the network with what it is
+ * TOGETHER is Listen Together's: a room with other people. CONNECT is Noctorium Connect's own page: where the music is, every device on the network with what it is
  * playing, and moving the music between them. Everything it shows is in [AppState.connect] and
  * [AppState.musicPlace]; everything it does is [AppState.playOn], [AppState.playHere] and [AppState.moveMusic].
  */
-enum class Destination { HOME, SEARCH, LINK, LIBRARY, DOWNLOADS, NOW_PLAYING, QUEUE, SETTINGS, CONNECT, ACCOUNT }
+enum class Destination { HOME, SEARCH, LINK, LIBRARY, DOWNLOADS, NOW_PLAYING, QUEUE, SETTINGS, CONNECT, TOGETHER, ACCOUNT }
 
 /** What to do with a pasted link. Playing it is what pasting means; the rest are one tap away. */
 /** What a pasted link is for. KEEP: its songs as a playlist in the library, which the setup's "Bring your music" uses. */
