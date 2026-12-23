@@ -21,17 +21,16 @@ import java.util.concurrent.TimeUnit
  * to nothing. It is reached by running PowerShell rather than through JNA, because this happens a handful of
  * times per session and a process is cheaper to be sure of than a hand-written binding to a security API.
  *
- * On Linux it is the desktop's keyring — GNOME Keyring, KWallet, KeePassXC, whatever answers the Secret
- * Service — through `secret-tool`, for the same reason PowerShell is used on Windows. Nothing reaches the
- * disk from here at all; the keyring keeps it, locked with the session. Many distributions do not install that tool,
- * and some desktops have no keyring: a secret is then kept in [credentialPath], readable only by its owner, as
- * Noctorium Account does. Refusing it instead left somebody signed in on screen, with nothing that needs it working.
+ * On Linux it is [credentialPath], readable only by its owner, as many programs there do. It was the desktop's keyring,
+ * but a desktop asks for a password to be made up, or typed at every login, before a keyring takes anything, which is a
+ * lot to ask of somebody who wants to hear music. What an earlier Noctorium put in the keyring is moved to the file when
+ * it is asked for, if the keyring is open: nothing here makes the desktop ask for its password.
  *
  * On a Mac it is the login keychain, through `/usr/bin/security`, as a generic password under the service
  * "Noctorium" with the key as its account. Going through that one program every time is also what keeps
  * macOS from asking permission: an item belongs to the program that made it, and the same program reads it.
  *
- * With [rememberForSession], as in a terminal player on a server, a secret with no keyring to go to is held in memory
+ * With [rememberForSession], as in a terminal player, a secret with nowhere to go is held in memory
  * until the program exits instead, and the caller is expected to say so. Where there is nowhere at all, [put] refuses,
  * as the interface asks.
  */
@@ -52,13 +51,7 @@ class SecureCredentialStore(
     private val forNow = ConcurrentHashMap<String, String>()
 
     /** Whether a secret put here outlives the program: false only when it would be held in memory. */
-    val persistent: Boolean get() = isWindows || keychain() != null || keyring() != null || privateFile() != null
-
-    @Volatile override var note: String? = null
-        private set
-
-    /** The file a secret goes in on Linux without a keyring, or null where it does not go in one. */
-    private fun privateFile(): Path? = credentialPath.takeUnless { isWindows || isMac || rememberForSession }
+    val persistent: Boolean get() = isWindows || keychain() != null || (!isMac && credentialPath != null)
 
     @Synchronized
     override fun put(key: String, secret: String) {
@@ -84,26 +77,12 @@ class SecureCredentialStore(
             forNow[key] = secret
             return
         }
-        val tool = keyring()
-        val file = privateFile()
-        if (tool != null) {
-            val stored = runCatching { run(tool, listOf("store", "--label=Noctorium ($key)") + attributes(key), stdin = secret) }
-            if (stored.isSuccess) {
-                note = null
-                // One left from before there was a keyring would otherwise outlive this.
-                forgetInFile(key)
-                return
-            }
-            if (file == null) stored.getOrThrow()
-        }
-        if (file != null) {
+        if (credentialPath != null) {
             writeKept(readKept() + (key to secret))
-            note = "This computer has no keyring Noctorium can use, so your sign-in is kept in $file, readable only by you."
             return
         }
         check(rememberForSession) {
-            "There is no keyring to keep this in. Install secret-tool (libsecret) and sign in to a desktop " +
-                "session, or set ${SecretStore.environmentNameFor(key)}."
+            "There is nowhere to keep this. Set ${SecretStore.environmentNameFor(key)} instead."
         }
         forNow[key] = secret
     }
@@ -120,10 +99,9 @@ class SecureCredentialStore(
             val tool = keychain() ?: return null
             return runCatching { readFromKeychain(tool, keychainAccount(key)) }.getOrNull()
         }
-        // The file first: it only holds what the keyring would not take, which is newer than anything in there.
-        return readKept()[key]?.takeIf(String::isNotEmpty)
-            ?: keyring()?.let { tool -> runCatching { run(tool, listOf("lookup") + attributes(key)).trimEnd('\r', '\n') }.getOrNull() }
-                ?.takeIf(String::isNotEmpty)
+        // In the file at all, even as nothing, is newer than anything still in the keyring.
+        val kept = readKept()
+        return if (key in kept) kept.getValue(key).takeIf(String::isNotEmpty) else moveFromKeyring(key)
     }
 
     @Synchronized
@@ -145,8 +123,9 @@ class SecureCredentialStore(
             }
             return
         }
-        forgetInFile(key)
-        keyring()?.let { tool -> runCatching { run(tool, listOf("clear") + attributes(key)) } }
+        // One in a keyring that is not open cannot be taken out of it without asking, so the file says it is gone.
+        if (inKeyring(key) == InKeyring.LOCKED) writeKept(readKept() + (key to "")) else forgetInFile(key)
+        clearInKeyring(key)
     }
 
     /**
@@ -261,6 +240,32 @@ class SecureCredentialStore(
 
     private fun keyring(): Path? = if (isWindows || isMac) null else keyringAnswer
 
+    private enum class InKeyring { NONE, LOCKED, OPEN }
+
+    /** Whether an earlier Noctorium left [key] in the keyring. Searching never opens a locked one, as looking up does. */
+    private fun inKeyring(key: String): InKeyring {
+        val tool = keyring() ?: return InKeyring.NONE
+        val found = runCatching { run(tool, listOf("search") + attributes(key)) }.getOrDefault("")
+        return when {
+            found.lineSequence().any { it.startsWith("secret = ") } -> InKeyring.OPEN
+            found.isBlank() -> InKeyring.NONE
+            else -> InKeyring.LOCKED
+        }
+    }
+
+    private fun clearInKeyring(key: String) {
+        if (inKeyring(key) == InKeyring.OPEN) keyring()?.let { tool -> runCatching { run(tool, listOf("clear") + attributes(key)) } }
+    }
+
+    /** Takes [key] out of the keyring and into the file, if it is there to be taken. */
+    private fun moveFromKeyring(key: String): String? {
+        if (inKeyring(key) != InKeyring.OPEN) return null
+        val tool = keyring() ?: return null
+        val secret = runCatching { run(tool, listOf("lookup") + attributes(key)).trimEnd('\r', '\n') }.getOrNull()?.takeIf(String::isNotEmpty) ?: return null
+        if (credentialPath != null && runCatching { writeKept(readKept() + (key to secret)) }.isSuccess) clearInKeyring(key)
+        return secret
+    }
+
     private fun attributes(key: String) = listOf("application", "noctorium", "key", key)
 
     private fun run(tool: Path, arguments: List<String>, stdin: String? = null): String {
@@ -281,7 +286,7 @@ class SecureCredentialStore(
         if (key in values) writeKept(values - key)
     }
 
-    /** What is in the file: ciphertext on Windows, the secrets themselves on a Linux without a keyring. */
+    /** What is in the file: ciphertext on Windows, the secrets themselves on Linux. */
     private fun readKept(): Map<String, String> = runCatching {
         val path = credentialPath ?: return@runCatching emptyMap()
         if (!Files.isRegularFile(path)) emptyMap() else json.decodeFromString<Map<String, String>>(Files.readString(path))

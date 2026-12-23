@@ -6993,7 +6993,7 @@ class AppState(
         mutableAccount.update {
             it.copy(
                 user = result.user, busy = false, deviceSignIn = null, verification = null,
-                message = listOfNotNull("Signed in as ${result.user.displayName}.", credentials.note).joinToString(" "),
+                message = "Signed in as ${result.user.displayName}.",
             )
         }
         prepareConnect()
