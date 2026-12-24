@@ -853,7 +853,7 @@ data class WTogether(
     val everyone: Boolean = true,
     val busy: Boolean = false,
     val message: String? = null,
-    /** A party, and the page its guests add songs from: what the page's QR code says. */
+    /** A party, and the page friends add songs from: what the page's QR code says. */
     val party: Boolean = false,
     val partyLink: String? = null,
 )

@@ -54,7 +54,7 @@ data class Room(
     val playing: Boolean = false,
     val positionMs: Long = 0,
     val since: Long = 0,
-    /** A party: anybody with [TogetherState.partyLink] may add songs from their phone's browser, signed in or not. */
+    /** A party: anybody with [TogetherState.partyLink] and a Noctorium account may add songs from their phone's browser. */
     val party: Boolean = false,
 ) {
     val song: RoomSong? get() = queue.getOrNull(at)
@@ -100,14 +100,14 @@ data class TogetherState(
             mayControl -> "Everyone has the controls."
             else -> "The host has the controls. You can add songs."
         }
-        val party = if (room.room.party) " Party: guests add songs from the code." else ""
+        val party = if (room.room.party) " Party: friends add songs from the code." else ""
         return if (live) "$who $controls$party" else "Reconnecting to the room…"
     }
 
     /** The room's address, for sending to somebody. */
     val link: String? get() = code?.let { "${defaultListenUrl()}/$it" }
 
-    /** The page where a party's guests add songs, while the room is having one: what its QR code says. */
+    /** The page where a party's friends add songs, while the room is having one: what its QR code says. */
     val partyLink: String? get() = code?.takeIf { view?.room?.party == true }?.let { "${defaultListenUrl()}/party/$it" }
 
     /** Who added the room's song at [index] of the queue, which is the room's in the same order: "Added by Cy", or null. */
