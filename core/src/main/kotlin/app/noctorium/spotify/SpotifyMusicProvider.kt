@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.PlaybackContext
@@ -51,10 +52,10 @@ class SpotifyMusicProvider(
             val recent = async { client.recentlyPlayed(token).valueOrNull().orEmpty() }
             listOfNotNull(
                 top.await().takeIf { it.isNotEmpty() }?.let {
-                    HomeSection("spotify:top", "Your top songs on Spotify", type, "The last few weeks", it)
+                    HomeSection("spotify:top", t("Your top songs on Spotify"), type, t("The last few weeks"), it)
                 },
                 recent.await().takeIf { it.isNotEmpty() }?.let {
-                    HomeSection("spotify:recent", "Played lately on Spotify", type, "From any device", it)
+                    HomeSection("spotify:recent", t("Played lately on Spotify"), type, t("From any device"), it)
                 },
             )
         }

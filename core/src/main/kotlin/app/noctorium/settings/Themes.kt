@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 
 /**
@@ -36,7 +37,7 @@ data class ThemeColours(
  */
 @Serializable
 enum class ThemePreset(
-    val displayName: String,
+    displayName: String,
     val family: String,
     val colours: ThemeColours?,
     /** How it is drawn beyond its colours. Nearly every theme is only colours. */
@@ -182,6 +183,10 @@ enum class ThemePreset(
     SEASON_SUMMER("Summer", "Seasons", ThemeColours(0xFF140C06, 0xFF1C1209, 0xFF2A1B0E, 0xFFFFF3E2, 0xFFDCC0A0, 0xFFFFB347), hidden = true),
     SEASON_HALLOWEEN("Halloween", "Seasons", ThemeColours(0xFF0A0610, 0xFF110A18, 0xFF1E1228, 0xFFFFF1E6, 0xFFC9B4C8, 0xFFFF7A1A), hidden = true),
     CUSTOM("Custom", "Yours", null),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** The gold of the Shadow theme's ring and trim, beside its crimson accent. */

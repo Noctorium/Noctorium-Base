@@ -1,5 +1,6 @@
 package app.noctorium.playlists
 
+import app.noctorium.language.t
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.domain.namesMatch
@@ -9,7 +10,7 @@ import kotlin.random.Random
 
 /** What one rule of a smart playlist asks of a song. [SmartRule.number] and [SmartRule.text] are its one value. */
 @Serializable
-enum class SmartRuleKind(val label: String) {
+enum class SmartRuleKind(label: String) {
     LIKED("Liked"),
     NOT_LIKED("Not liked"),
     /** Played at least once in the last [SmartRule.number] days. */
@@ -25,18 +26,26 @@ enum class SmartRuleKind(val label: String) {
     ARTIST("By the artist"),
     SHORTER_THAN_SECONDS("Shorter than … seconds"),
     LONGER_THAN_SECONDS("Longer than … seconds"),
+    ;
+
+    private val labelInEnglish = label
+    val label: String get() = t(labelInEnglish)
 }
 
 @Serializable
 data class SmartRule(val kind: SmartRuleKind, val number: Int = 0, val text: String = "")
 
 @Serializable
-enum class SmartOrder(val label: String) {
+enum class SmartOrder(label: String) {
     MOST_PLAYED("Most played"),
     LAST_PLAYED("Played most lately"),
     LONGEST_AGO("Played longest ago"),
     RANDOM("Shuffled"),
     TITLE("By title"),
+    ;
+
+    private val labelInEnglish = label
+    val label: String get() = t(labelInEnglish)
 }
 
 /** A smart playlist's rules: every one of them or any, at most [limit] songs, in [order]. */
@@ -53,13 +62,13 @@ object SmartPlaylists {
     private const val DAY_MS = 86_400_000L
 
     /** Six to start from, offered when a smart playlist is made. */
-    val READY_MADE: List<Pair<String, SmartRules>> = listOf(
-        "On repeat" to SmartRules(listOf(SmartRule(SmartRuleKind.PLAYED_WITHIN_DAYS, 30), SmartRule(SmartRuleKind.PLAYED_AT_LEAST, 3)), limit = 50),
-        "Forgotten likes" to SmartRules(listOf(SmartRule(SmartRuleKind.LIKED), SmartRule(SmartRuleKind.NOT_PLAYED_WITHIN_DAYS, 90)), order = SmartOrder.RANDOM),
-        "New to you" to SmartRules(listOf(SmartRule(SmartRuleKind.NEW_WITHIN_DAYS, 7)), order = SmartOrder.LAST_PLAYED),
-        "Rediscover" to SmartRules(listOf(SmartRule(SmartRuleKind.PLAYED_AT_LEAST, 3), SmartRule(SmartRuleKind.NOT_PLAYED_WITHIN_DAYS, 60)), order = SmartOrder.RANDOM),
-        "Short songs" to SmartRules(listOf(SmartRule(SmartRuleKind.SHORTER_THAN_SECONDS, 150)), order = SmartOrder.RANDOM),
-        "Liked mix" to SmartRules(listOf(SmartRule(SmartRuleKind.LIKED)), limit = 100, order = SmartOrder.RANDOM),
+    val READY_MADE: List<Pair<String, SmartRules>> get() = listOf(
+        t("On repeat") to SmartRules(listOf(SmartRule(SmartRuleKind.PLAYED_WITHIN_DAYS, 30), SmartRule(SmartRuleKind.PLAYED_AT_LEAST, 3)), limit = 50),
+        t("Forgotten likes") to SmartRules(listOf(SmartRule(SmartRuleKind.LIKED), SmartRule(SmartRuleKind.NOT_PLAYED_WITHIN_DAYS, 90)), order = SmartOrder.RANDOM),
+        t("New to you") to SmartRules(listOf(SmartRule(SmartRuleKind.NEW_WITHIN_DAYS, 7)), order = SmartOrder.LAST_PLAYED),
+        t("Rediscover") to SmartRules(listOf(SmartRule(SmartRuleKind.PLAYED_AT_LEAST, 3), SmartRule(SmartRuleKind.NOT_PLAYED_WITHIN_DAYS, 60)), order = SmartOrder.RANDOM),
+        t("Short songs") to SmartRules(listOf(SmartRule(SmartRuleKind.SHORTER_THAN_SECONDS, 150)), order = SmartOrder.RANDOM),
+        t("Liked mix") to SmartRules(listOf(SmartRule(SmartRuleKind.LIKED)), limit = 100, order = SmartOrder.RANDOM),
     )
 
     /** One song Noctorium knows, with its listens, newest first. */

@@ -1,5 +1,6 @@
 package app.noctorium.discord
 
+import app.noctorium.language.t
 import app.noctorium.playback.PlaybackState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,15 +54,14 @@ interface PresenceReporter {
  * threaded through the state.
  */
 class NoPresenceReporter(
-    private val reason: String = "Discord Rich Presence needs the Discord desktop app, so it is not " +
-        "available on this device.",
+    private val reason: () -> String = { t("Discord Rich Presence needs the Discord desktop app, so it is not available on this device.") },
 ) : PresenceReporter {
-    private val mutableStatus = MutableStateFlow(DiscordPresenceStatus(lastMessage = reason))
+    private val mutableStatus = MutableStateFlow(DiscordPresenceStatus(lastMessage = reason()))
     override val status: StateFlow<DiscordPresenceStatus> = mutableStatus.asStateFlow()
 
     override fun apply(settings: DiscordPresenceSettings, playback: PlaybackState, scope: CoroutineScope) = Unit
 
     override fun publish(playback: PlaybackState, scope: CoroutineScope) = Unit
 
-    override suspend fun testConnection(applicationId: String): String = reason
+    override suspend fun testConnection(applicationId: String): String = reason()
 }

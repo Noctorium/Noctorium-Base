@@ -1,5 +1,6 @@
 package app.noctorium.downloads
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,7 +12,7 @@ import java.nio.file.Path
  * application keeps things, and exists so playback works with no connection. An export is a file for the
  * listener, named the way they would name it and put where they can find it.
  */
-enum class ExportFormat(val extension: String, val displayName: String) {
+enum class ExportFormat(val extension: String, displayName: String) {
     /**
      * Converted to MP3, by mpv on the desktop, and tagged with the cover. Plays on anything at all,
      * including a car stereo old enough to have a CD slot, and is the one format nobody has to think about.
@@ -27,6 +28,10 @@ enum class ExportFormat(val extension: String, val displayName: String) {
      * people know.
      */
     ORIGINAL("m4a", "Original quality")
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** Where exports go, and what they are called. */
@@ -65,7 +70,7 @@ object MusicExport {
         val artist = track.artistLine.trim()
         val title = track.title.trim()
         val stem = when {
-            artist.isBlank() && title.isBlank() -> "Unknown track"
+            artist.isBlank() && title.isBlank() -> t("Unknown track")
             artist.isBlank() -> title
             title.isBlank() -> artist
             // A title that already begins with the artist would otherwise read "X - X - Song".
@@ -97,9 +102,9 @@ object MusicExport {
 
         // Not merely non-blank: a title made only of characters that had to be replaced comes out as
         // punctuation, and a file called "-" is writable but tells the listener nothing about what it is.
-        if (cleaned.none(Char::isLetterOrDigit)) return "Unknown track"
+        if (cleaned.none(Char::isLetterOrDigit)) return t("Unknown track")
         // A reserved name is only reserved on its own, so anything appended settles it.
-        return if (cleaned.uppercase() in RESERVED) "$cleaned track" else cleaned
+        return if (cleaned.uppercase() in RESERVED) t("{0} track", cleaned) else cleaned
     }
 
     /**

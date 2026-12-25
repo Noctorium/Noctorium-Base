@@ -1,5 +1,7 @@
 package app.noctorium.settings
 
+import app.noctorium.language.Languages
+import app.noctorium.language.t
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.ProviderType
 import kotlinx.serialization.Serializable
@@ -91,7 +93,7 @@ object Equalizer {
  * plenty to hear and still sounds like the record.
  */
 @Serializable
-enum class EqualizerPreset(val displayName: String, val gains: List<Float>?) {
+enum class EqualizerPreset(displayName: String, val gains: List<Float>?) {
     FLAT("Flat", Equalizer.FLAT),
     BASS_BOOST("Bass boost", listOf(6f, 5f, 4f, 2f, 0f, 0f, 0f, 0f, 0f, 0f)),
     BASS_REDUCER("Less bass", listOf(-6f, -5f, -4f, -2f, 0f, 0f, 0f, 0f, 0f, 0f)),
@@ -108,6 +110,10 @@ enum class EqualizerPreset(val displayName: String, val gains: List<Float>?) {
     QUIET("Quiet listening", listOf(5f, 3f, 1f, 0f, 0f, 0f, 0f, 1f, 3f, 4f)),
     SPOKEN("Spoken word", listOf(-3f, -2f, 0f, 1f, 3f, 4f, 3f, 1f, -1f, -3f)),
     CUSTOM("Your own", null),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /**
@@ -123,8 +129,8 @@ enum class EqualizerPreset(val displayName: String, val gains: List<Float>?) {
  */
 @Serializable
 enum class FontChoice(
-    val displayName: String,
-    val description: String,
+    displayName: String,
+    description: String,
     /** The fonts' own name for themselves; null for the three each platform has. */
     val family: String? = null,
     /** The files' name in `fonts/`, without `_regular.ttf`. */
@@ -152,6 +158,24 @@ enum class FontChoice(
     CAVEAT("Caveat", "Handwriting.", "Caveat", "caveat", scale = 1.2f),
     ;
 
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
+
+    /** The typeface nearest this one that has Russian letters, for the seven that have none. */
+    internal val inRussian: FontChoice get() = when (this) {
+        SPACE_GROTESK, ATKINSON -> INTER
+        POPPINS, ORBITRON -> MANROPE
+        COMIC_NEUE -> NUNITO
+        DM_SERIF -> PLAYFAIR
+        VT323 -> JETBRAINS_MONO
+        else -> this
+    }
+
+    /** The one to draw with: this, or its nearest where the language in use has letters this has not. */
+    val drawn: FontChoice get() = if (Languages.locale.language == "ru") inRussian else this
+
     /** Whether it is one of the built-in files rather than the platform's own. */
     val builtIn: Boolean get() = file != null
 
@@ -177,19 +201,27 @@ data class LyricsLook(
 )
 
 @Serializable
-enum class LyricsSize(val displayName: String, val scale: Float) {
+enum class LyricsSize(displayName: String, val scale: Float) {
     SMALL("Small", .85f),
     DEFAULT("Default", 1f),
     LARGE("Large", 1.2f),
     HUGE("Huge", 1.45f),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
-enum class LyricsAlignment(val displayName: String) {
+enum class LyricsAlignment(displayName: String) {
     /** However each screen lays them out by itself. */
     AUTO("As laid out"),
     START("Left"),
     CENTRE("Centred"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /**
@@ -201,7 +233,7 @@ enum class LyricsAlignment(val displayName: String) {
  * a button overnight. A layout built around one, as the Toolbar is around Stop, shows it unless it is put away.
  */
 @Serializable
-enum class PlayerButton(val displayName: String, val optIn: Boolean = false) {
+enum class PlayerButton(displayName: String, val optIn: Boolean = false) {
     SHUFFLE("Shuffle"),
     REPEAT("Repeat"),
     LIKE("Like"),
@@ -215,6 +247,9 @@ enum class PlayerButton(val displayName: String, val optIn: Boolean = false) {
     /** Back to the start of the song, paused, the queue as it was: see [app.noctorium.core.AppState.stop]. */
     STOP("Stop", optIn = true),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 
     /**
      * Whether a bar shows this button, given the buttons put away ([hidden]) and the opt-in ones asked for
@@ -251,10 +286,11 @@ fun PhonePreferences.withPlayerButton(button: PlayerButton, shown: Boolean): Pho
 
 /** What Home is made of, each of which can be put away. */
 @Serializable
-enum class HomePart(val displayName: String, val description: String) {
+enum class HomePart(displayName: String, description: String) {
     GREETING("Greeting", "Good morning, and your name."),
     PINNED("Pinned", "What you pinned to Home."),
     RECENT("Played lately", "What you played last."),
+    FRIENDS("Friends", "What your friends are playing, when they show it."),
     YOUTUBE_MUSIC("From YouTube Music", "Its mixes and suggestions for you."),
     SOUNDCLOUD("From SoundCloud", "Your stream and its suggestions."),
     BANDCAMP("From Bandcamp", "Best-sellers, new releases and the genres you picked."),
@@ -262,6 +298,12 @@ enum class HomePart(val displayName: String, val description: String) {
     DEEZER("From Deezer", "Its charts and its editors' picks, and your loved tracks."),
     TIDAL("From Tidal", "The mixes Tidal makes for you."),
     APPLE_MUSIC("From Apple Music", "What you played lately, what it recommends, and what is most played where you are."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** Home's suggested rows, without the ones from a service the listener put away. */

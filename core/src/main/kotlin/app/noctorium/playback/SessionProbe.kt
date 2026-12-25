@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.domain.ProviderType
 import java.nio.file.Path
 
@@ -65,6 +66,6 @@ interface SessionProbe {
 object UncheckedSession : SessionProbe {
     override suspend fun probe(request: AccountProbeRequest) = AccountProbeResult(
         outcome = AccountProbeOutcome.COOKIES_READY,
-        detail = "Saved. Noctorium cannot verify a session on this device, so it is used as it is.",
+        detail = t("Saved. Noctorium cannot verify a session on this device, so it is used as it is."),
     )
 }

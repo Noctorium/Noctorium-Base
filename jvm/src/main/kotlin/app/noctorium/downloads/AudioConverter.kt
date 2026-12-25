@@ -1,5 +1,6 @@
 package app.noctorium.downloads
 
+import app.noctorium.language.t
 import app.noctorium.playback.BackendException
 import app.noctorium.playback.BackendLocator
 import kotlinx.coroutines.Dispatchers
@@ -27,9 +28,9 @@ class AudioConverter(
     override suspend fun toMp3(input: Path, output: Path, tags: AudioTags): Path =
         withContext(Dispatchers.IO) {
             val player = mpv() ?: throw BackendException(
-                "Making an MP3 needs mpv, which is missing. Settings, then Playback tools, installs it.",
+                t("Making an MP3 needs mpv, which is missing. Settings, then Playback tools, installs it."),
             )
-            if (!Files.isRegularFile(input)) throw BackendException("There is nothing to convert.")
+            if (!Files.isRegularFile(input)) throw BackendException(t("There is nothing to convert."))
 
             val command = buildList {
                 add(player.toString())
@@ -51,11 +52,11 @@ class AudioConverter(
             val output_ = process.inputStream.bufferedReader().use { it.readText() }
             if (!process.waitFor(CONVERT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                throw BackendException("Converting to MP3 took too long and was stopped.")
+                throw BackendException(t("Converting to MP3 took too long and was stopped."))
             }
             if (process.exitValue() != 0 || !Files.isRegularFile(output)) {
                 val reason = output_.lineSequence().lastOrNull { it.isNotBlank() }.orEmpty().take(200)
-                throw BackendException("Could not convert to MP3. $reason")
+                throw BackendException(t("Could not convert to MP3. {0}", reason))
             }
             // The tag mpv wrote is replaced by one with the album and the cover in it. A failure here
             // leaves a perfectly good MP3 with mpv's tag, which is not worth losing the song over.

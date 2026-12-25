@@ -1,14 +1,21 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 import java.util.Base64
 
 /** Which theme is on: the one chosen, or one for the day and another for the night. */
 @Serializable
-enum class ThemeMode(val displayName: String, val description: String) {
+enum class ThemeMode(displayName: String, description: String) {
     ONE("One theme", "The theme you chose, day and night."),
     SYSTEM("With the system", "Your day theme while the system is light, and your night theme while it is dark."),
     CLOCK("By the clock", "Your day theme and your night theme, each from the time you say."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** Two themes and when each is on. Times are minutes after midnight, this device's own time. */
@@ -54,7 +61,7 @@ data class SavedTheme(val name: String, val colours: ThemeColours) {
 
         /** [name] as it is kept: one line, no control characters, not too long, and never empty. */
         fun cleanName(name: String): String =
-            name.filterNot { it.isISOControl() }.trim().replace(Regex("\\s+"), " ").take(LONGEST_NAME).trim().ifEmpty { "My theme" }
+            name.filterNot { it.isISOControl() }.trim().replace(Regex("\\s+"), " ").take(LONGEST_NAME).trim().ifEmpty { t("My theme") }
     }
 }
 
@@ -109,10 +116,10 @@ object ThemeCode {
 /** What is hard to read in these colours, said plainly; empty when nothing is. */
 fun ThemeColours.hardToRead(): List<String> = buildList {
     listOf("page" to background, "panels" to panel, "cards" to card).forEach { (where, on) ->
-        if (contrastRatio(text, on) < 4.5) add("The writing is hard to read on the $where.")
+        if (contrastRatio(text, on) < 4.5) add(t("The writing is hard to read on the {0}.", where))
     }
-    if (contrastRatio(subtext, background) < 3.0) add("The quieter writing is hard to read on the page.")
-    if (contrastRatio(accent, background) < 2.0) add("The accent can hardly be told from the page.")
+    if (contrastRatio(subtext, background) < 3.0) add(t("The quieter writing is hard to read on the page."))
+    if (contrastRatio(accent, background) < 2.0) add(t("The accent can hardly be told from the page."))
 }
 
 /**

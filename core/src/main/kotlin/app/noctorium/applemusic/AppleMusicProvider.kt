@@ -1,5 +1,6 @@
 package app.noctorium.applemusic
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.PlaybackContext
@@ -47,17 +48,17 @@ class AppleMusicProvider(
         val charts = async { quietly { client.charts(where) } }
         buildList {
             recent.await()?.takeIf { it.isNotEmpty() }?.let {
-                add(HomeSection("applemusic:recent", "Played lately on Apple Music", type, "From any device", it))
+                add(HomeSection("applemusic:recent", t("Played lately on Apple Music"), type, t("From any device"), it))
             }
             recommended.await().orEmpty().forEachIndexed { index, row ->
-                add(HomeSection("applemusic:recommended:$index", row.title, type, "On Apple Music", emptyList(), row.playlists))
+                add(HomeSection("applemusic:recommended:$index", row.title, type, t("On Apple Music"), emptyList(), row.playlists))
             }
             charts.await()?.let { chart ->
                 chart.songs.takeIf { it.isNotEmpty() }?.let {
-                    add(HomeSection("applemusic:chart", "Top songs on Apple Music", type, "Most played where you are", it))
+                    add(HomeSection("applemusic:chart", t("Top songs on Apple Music"), type, t("Most played where you are"), it))
                 }
                 chart.albums.takeIf { it.isNotEmpty() }?.let {
-                    add(HomeSection("applemusic:chart-albums", "Top albums on Apple Music", type, "Most played where you are", emptyList(), it))
+                    add(HomeSection("applemusic:chart-albums", t("Top albums on Apple Music"), type, t("Most played where you are"), emptyList(), it))
                 }
             }
         }
@@ -101,7 +102,7 @@ class AppleMusicProvider(
     override suspend fun resolvePlaylistTracks(playlist: Playlist, from: Int, to: Int): List<Track> = emptyList()
 
     private suspend fun signedIn(): String =
-        userToken() ?: throw AppleMusicUnavailable("Sign in to Apple Music in Settings to open your library.")
+        userToken() ?: throw AppleMusicUnavailable(t("Sign in to Apple Music in Settings to open your library."))
 
     private suspend fun <T> quietly(read: suspend () -> T): T? = try {
         read()
@@ -113,7 +114,7 @@ class AppleMusicProvider(
 
     private fun librarySongsPlaylist() = Playlist(
         id = AppleMusicClient.LIBRARY_SONGS,
-        title = "Songs in your library",
+        title = t("Songs in your library"),
         provider = type,
         ownerName = "Apple Music",
         sourceUrl = "https://music.apple.com/library/songs",

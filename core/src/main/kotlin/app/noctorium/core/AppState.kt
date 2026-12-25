@@ -1,5 +1,8 @@
 package app.noctorium.core
 
+import app.noctorium.language.Languages
+import app.noctorium.language.Language
+import app.noctorium.language.t
 import app.noctorium.bandcamp.BandcampGenre
 
 import app.noctorium.bandcamp.BandcampMusicProvider
@@ -255,7 +258,7 @@ data class LinkState(
     val canKeepInLibrary: Boolean = false,
 )
 /** Which service's rows Home shows. */
-enum class ProviderFilter(val displayName: String) {
+enum class ProviderFilter(displayName: String) {
     ALL("All"),
     YOUTUBE_MUSIC("YouTube Music"),
     SOUNDCLOUD("SoundCloud"),
@@ -264,6 +267,9 @@ enum class ProviderFilter(val displayName: String) {
     DEEZER("Deezer"),
     TIDAL("Tidal"),
     APPLE_MUSIC("Apple Music");
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 
     /** Whether a row from [provider] belongs under this filter. YouTube's videos count as YouTube Music. */
     fun matches(provider: ProviderType): Boolean = when (this) {
@@ -284,7 +290,7 @@ enum class ProviderFilter(val displayName: String) {
  * unless the listener picks Radio, and Music again each time Noctorium starts -- a search box that had quietly
  * stayed on radio would read as every service having gone quiet.
  */
-enum class SearchKind(val displayName: String) {
+enum class SearchKind(displayName: String) {
     MUSIC("Music"),
     RADIO("Radio"),
     /** Artists by name, each opening their page on their service: see [AppState.openArtist]. */
@@ -295,9 +301,13 @@ enum class SearchKind(val displayName: String) {
     LYRICS("Lyrics"),
     /** People on Noctorium, each opening their profile: what they play now and played last, as they let it be seen. */
     USERS("Users"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
-enum class SearchMode(val displayName: String) {
+enum class SearchMode(displayName: String) {
     HYBRID("Hybrid"),
     SOUNDCLOUD("SoundCloud"),
     YOUTUBE_MUSIC("YouTube Music"),
@@ -307,6 +317,10 @@ enum class SearchMode(val displayName: String) {
     DEEZER("Deezer"),
     TIDAL("Tidal"),
     APPLE_MUSIC("Apple Music"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /**
@@ -334,7 +348,7 @@ data class ArtistDetails(
     val sections: List<HomeSection> = emptyList(),
 ) {
     /** "7.22M followers", "783K followers", or null. */
-    val followersLine: String? get() = followers?.let { "${compactFollowers(it)} followers" } ?: followersText?.let { "$it followers" }
+    val followersLine: String? get() = followers?.let { t("{0} followers", compactFollowers(it)) } ?: followersText?.let { t("{0} followers", it) }
 }
 
 /** 950, 12K, 1.2M: followers as a page says them. */
@@ -1207,6 +1221,7 @@ class AppState(
         // So that everything else which has to name a version -- the scrobblers, so far -- reports the
         // same one the updater compares against, rather than a constant somebody has to remember.
         AppVersion.set(updateInstaller.currentVersion)
+        app.noctorium.diagnostics.CrashLog.screen = { mutableUi.value.destination.name }
     }
 
     private val updateDownloader = UpdateDownloader()
@@ -1270,6 +1285,9 @@ class AppState(
     private val accountJobs = ConcurrentHashMap<ProviderType, Job>()
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Home being fetched. Above the block that first does, which would otherwise have it forgotten again. */
+    private var homeFetch: Job? = null
+
     init {
         // Before anything that watches the queue starts, so the queue it first sees is the kept one.
         restoreQueue()
@@ -1313,6 +1331,8 @@ class AppState(
         observeYouTubeHistory()
         observeArtistFollow()
         restoreNoctoriumAccount()
+        observeSettingsForSync()
+        observeLyricsLetters()
         // Started from the stored key rather than waiting for the service to confirm it. Connect is
         // most wanted when the internet is not working, and a device that could not find the speaker in
         // the next room until Vercel answered would be useless exactly then.
@@ -1734,17 +1754,17 @@ class AppState(
     fun saveQueueAsPlaylist(title: String): LocalPlaylist? {
         val tracks = queue.state.value.tracks.distinctBy(Track::queueKey)
         if (tracks.isEmpty()) {
-            libraryNotice("The queue is empty, so there is nothing to save.")
+            libraryNotice(t("The queue is empty, so there is nothing to save."))
             return null
         }
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isBlank()) {
-            libraryNotice("Give the playlist a name first.")
+            libraryNotice(t("Give the playlist a name first."))
             return null
         }
         val created = LocalPlaylist.create(cleanTitle).copy(tracks = tracks)
         persistPlaylists(mutableLibrary.value.localPlaylists + created)
-        libraryNotice("Saved the queue as \"$cleanTitle\", ${tracks.size} songs.")
+        libraryNotice(t("Saved the queue as \"{0}\", {1} songs.", cleanTitle, tracks.size))
         return created
     }
 
@@ -1921,6 +1941,22 @@ class AppState(
     fun setCornerStyle(style: CornerStyle) = updatePreferences { copy(cornerStyle = style) }
     fun setTextSize(size: TextSize) = updatePreferences { copy(textSize = size) }
 
+    fun setLanguage(language: Language) = updatePreferences { copy(language = language) }
+
+    /** Noctorium in the language the settings say, now and whenever that changes. The terminal player, which is in English only, does not ask for it. */
+    fun followLanguage() {
+        Languages.use(mutableSettings.value.preferences.language)
+        // Home's own headings were written when it was fetched, which may have been a moment ago in English.
+        if (Languages.current != Language.ENGLISH) refreshHome()
+        scope.launch {
+            mutableSettings.map { it.preferences.language }.distinctUntilChanged().drop(1).collect {
+                val before = Languages.current
+                Languages.use(it)
+                if (Languages.current != before) refreshHome()
+            }
+        }
+    }
+
     // --- Making it the listener's own: the accent, the typeface, the lyrics, Home, the equaliser ---
 
     /** The listener's own accent colour, which also chooses it. Kept opaque: an accent you can see through is no accent. */
@@ -2048,8 +2084,8 @@ class AppState(
         publishSpotifyState(
             message = when {
                 !spotifyAccess.isConfigured() -> SpotifyAuth.NO_APP
-                cleaned.isBlank() -> "Back to Noctorium's own Spotify app. Connect Spotify to read your library."
-                else -> "Your client id is saved. Connect Spotify to sign in through your own app."
+                cleaned.isBlank() -> t("Back to Noctorium's own Spotify app. Connect Spotify to read your library.")
+                else -> t("Your client id is saved. Connect Spotify to sign in through your own app.")
             },
         )
         mutableLibrary.update { it.withoutProvider(ProviderType.SPOTIFY).copy(loaded = false) }
@@ -2070,7 +2106,7 @@ class AppState(
         if (clientId.isBlank()) return publishSpotifyState(message = SpotifyAuth.NO_APP)
         val level = if (premium) SpotifyAccessLevel.PLAYBACK else SpotifyAccessLevel.LIBRARY
         scope.launch {
-            publishSpotifyState(connecting = true, message = "Finish signing in to Spotify in your browser.")
+            publishSpotifyState(connecting = true, message = t("Finish signing in to Spotify in your browser."))
             when (val result = SpotifyAuth(openBrowser = ::browseSecureUrl).authorize(clientId, level)) {
                 is SpotifyAuth.Result.Success -> {
                     withContext(Dispatchers.IO) { spotifyAccess.adopt(result.tokens) }
@@ -2091,9 +2127,9 @@ class AppState(
                             // Signed in, and still not allowed to read anything: the account is not one the app
                             // may read yet. Saying "connected" here would be the last true thing it heard.
                             profile is SpotifyRead.Failed -> spotifyRefusal(profile.detail)
-                            canPlay -> "Spotify Premium connected${if (name.isBlank()) "" else " as $name"}. Spotify songs now play in your Spotify app; keep it open on this or another device."
-                            name.isBlank() -> "Spotify connected. Your playlists are in the library."
-                            else -> "Spotify connected as $name. Your playlists are in the library."
+                            canPlay -> t("Spotify Premium connected{0}. Spotify songs now play in your Spotify app; keep it open on this or another device.", if (name.isBlank()) "" else t(" as {0}", name))
+                            name.isBlank() -> t("Spotify connected. Your playlists are in the library.")
+                            else -> t("Spotify connected as {0}. Your playlists are in the library.", name)
                         },
                     )
                     refreshLibrary(force = true)
@@ -2116,12 +2152,12 @@ class AppState(
      */
     fun setSpotifyPlayback(onSpotify: Boolean) {
         if (onSpotify && !(spotifyAccess.isConfigured() && mutableSettings.value.preferences.spotifyCanPlay)) {
-            publishSpotifyState(message = "Connect Spotify Premium first: playing on Spotify needs that sign-in.")
+            publishSpotifyState(message = t("Connect Spotify Premium first: playing on Spotify needs that sign-in."))
             return
         }
         updatePreferences { copy(spotifyPlayback = if (onSpotify) SpotifyPlayback.ON_SPOTIFY else SpotifyPlayback.MATCHED) }
         publishSpotifyState(
-            message = if (onSpotify) "Spotify songs play in your Spotify app." else "Spotify songs are matched on YouTube Music.",
+            message = if (onSpotify) t("Spotify songs play in your Spotify app.") else t("Spotify songs are matched on YouTube Music."),
         )
         if (onSpotify) refreshSpotifyDevices()
     }
@@ -2133,7 +2169,7 @@ class AppState(
             when (val devices = spotifyClient.devices(token)) {
                 is SpotifyRead.Ok -> publishSpotifyState(
                     devices = devices.value,
-                    message = if (devices.value.isEmpty()) "Spotify is not open anywhere right now. Open the Spotify app on a phone or computer." else null,
+                    message = if (devices.value.isEmpty()) t("Spotify is not open anywhere right now. Open the Spotify app on a phone or computer.") else null,
                 )
                 is SpotifyRead.Unauthorized -> publishSpotifyState(message = devices.detail)
                 is SpotifyRead.Failed -> publishSpotifyState(message = spotifyRefusal(devices.detail))
@@ -2147,7 +2183,7 @@ class AppState(
         val name = mutableSettings.value.spotify.devices.firstOrNull { it.id == deviceId }?.name
         publishSpotifyState(
             devices = mutableSettings.value.spotify.devices,
-            message = name?.let { "Spotify songs will play on $it." } ?: "Spotify songs will play wherever Spotify is active.",
+            message = name?.let { t("Spotify songs will play on {0}.", it) } ?: t("Spotify songs will play wherever Spotify is active."),
         )
     }
 
@@ -2178,18 +2214,12 @@ class AppState(
             // Spotify's own reason, which is about the app's owner and not about the listener at all. Telling
             // them their account is missing from a list, as this once did, sends them looking for the wrong fix.
             detail.contains("(403)") && detail.contains("Premium", ignoreCase = true) -> if (ownApp) {
-                "Spotify signed you in, but it reads nothing through your Spotify app until the account that owns " +
-                    "the app has Spotify Premium. Once it has, Spotify can take a few hours to allow it. " +
-                    SPOTIFY_WITHOUT_SIGN_IN
+                t("Spotify signed you in, but it reads nothing through your Spotify app until the account that owns the app has Spotify Premium. Once it has, Spotify can take a few hours to allow it. {0}", SPOTIFY_WITHOUT_SIGN_IN)
             } else {
-                "Spotify signed you in, but it reads nothing through Noctorium's Spotify app until the account " +
-                    "that owns that app has Spotify Premium. If yours has Premium, a Spotify app of your own " +
-                    "works instead, under Use your own Spotify app in Settings. " + SPOTIFY_WITHOUT_SIGN_IN
+                t("Spotify signed you in, but it reads nothing through Noctorium's Spotify app until the account that owns that app has Spotify Premium. If yours has Premium, a Spotify app of your own works instead, under Use your own Spotify app in Settings. {0}", SPOTIFY_WITHOUT_SIGN_IN)
             }
             detail.contains("(403)") && !ownApp ->
-                "Spotify signed you in, but it only lets Noctorium's Spotify app read the accounts added to it so " +
-                    "far, and yours is not one yet. You can use a Spotify app of your own instead, under Use your " +
-                    "own Spotify app in Settings. " + SPOTIFY_WITHOUT_SIGN_IN
+                t("Spotify signed you in, but it only lets Noctorium's Spotify app read the accounts added to it so far, and yours is not one yet. You can use a Spotify app of your own instead, under Use your own Spotify app in Settings. {0}", SPOTIFY_WITHOUT_SIGN_IN)
             else -> detail
         }
     }
@@ -2212,7 +2242,7 @@ class AppState(
                 state.copy(spotifyReady = false, likedKeys = state.likedKeys.filterNotTo(LinkedHashSet()) { it.startsWith("spotify:") })
             }
             forgetLikeWrites("spotify:")
-            publishSpotifyState(message = "Spotify disconnected.")
+            publishSpotifyState(message = t("Spotify disconnected."))
         }
     }
 
@@ -2222,7 +2252,7 @@ class AppState(
     /** Opens Spotify's developer dashboard, where the client id comes from. */
     fun openSpotifyDashboard() {
         runCatching { browseSecureUrl("https://developer.spotify.com/dashboard") }
-            .onFailure { publishSpotifyState(message = it.message ?: "Could not open Spotify's dashboard.") }
+            .onFailure { publishSpotifyState(message = it.message ?: t("Could not open Spotify's dashboard.")) }
     }
 
     private fun publishSpotifyState(
@@ -2277,13 +2307,13 @@ class AppState(
                     }
                 val said = when {
                     id == null -> if (findMusicLink(linkOrId)?.let { it.provider == ProviderType.SPOTIFY } == true) {
-                        "That Spotify link is not a playlist. Only playlists can be followed here; an album or a song opens from its link."
+                        t("That Spotify link is not a playlist. Only playlists can be followed here; an album or a song opens from its link.")
                     } else {
-                        "That is not a link to a Spotify playlist. In Spotify, choose Share, then Copy link to playlist, and paste it here."
+                        t("That is not a link to a Spotify playlist. In Spotify, choose Share, then Copy link to playlist, and paste it here.")
                     }
                     spotifyPublic.isFollowed(id) -> {
                         val title = spotifyPublic.states().firstOrNull { it.id == id }?.title?.takeIf(String::isNotBlank)
-                        if (title == null) "That playlist is already in your library." else "“$title” is already in your library."
+                        if (title == null) t("That playlist is already in your library.") else t("“{0}” is already in your library.", title)
                     }
                     else -> when (val read = spotifyPublic.read(id, keep = true)) {
                         is SpotifyPublicRead.Ok -> {
@@ -2300,20 +2330,20 @@ class AppState(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
-                publishSpotifyPublicState(message = readableFailure(error, "Could not add that playlist."), adding = false)
+                publishSpotifyPublicState(message = readableFailure(error, t("Could not add that playlist.")), adding = false)
             }
         }
     }
 
     /** "Added “Name”: 42 songs.", and what was left out, and the note about the hundred songs where it applies. */
     private fun addedMessage(list: app.noctorium.spotify.SpotifyPublicList): String = listOfNotNull(
-        "Added “${list.title}”: ${list.tracks.size} ${if (list.tracks.size == 1) "song" else "songs"}.",
+        t("Added “{0}”: {1}.", list.title, app.noctorium.domain.counted(list.tracks.size, "song")),
         when (list.leftOut) {
             0 -> null
-            1 -> "One entry that is not a song, such as a podcast episode, was left out."
-            else -> "${list.leftOut} entries that are not songs, such as podcast episodes, were left out."
+            1 -> t("One entry that is not a song, such as a podcast episode, was left out.")
+            else -> t("{0} entries that are not songs, such as podcast episodes, were left out.", list.leftOut)
         },
-        "Spotify's public page shows only a playlist's first 100 songs, so that is as far as Noctorium can read this one."
+        t("Spotify's public page shows only a playlist's first 100 songs, so that is as far as Noctorium can read this one.")
             .takeIf { list.mayBeLonger },
     ).joinToString(" ")
 
@@ -2330,7 +2360,7 @@ class AppState(
         scope.launch(Dispatchers.IO) {
             spotifyPublic.forget(spotifyId)
             publishSpotifyPublicState(
-                message = if (title == null) "Removed that playlist from your library." else "Removed “$title” from your library.",
+                message = if (title == null) t("Removed that playlist from your library.") else t("Removed “{0}” from your library.", title),
                 adding = mutableSettings.value.spotify.addingPublicPlaylist,
             )
         }
@@ -2385,7 +2415,7 @@ class AppState(
 
     private fun runSpotifyImport(fileName: String, read: ((String) -> Unit) -> SpotifyExport) {
         if (mutableSettings.value.spotify.dataImport.importing) return
-        publishSpotifyImport { it.copy(importing = true, progress = "Opening $fileName…", message = null, failed = false) }
+        publishSpotifyImport { it.copy(importing = true, progress = t("Opening {0}…", fileName), message = null, failed = false) }
         scope.launch(Dispatchers.IO) {
             try {
                 val export = read { step -> publishSpotifyImport { it.copy(progress = step) } }
@@ -2402,7 +2432,7 @@ class AppState(
             } catch (error: SpotifyExportUnreadable) {
                 publishSpotifyImport { it.copy(importing = false, progress = null, message = error.message, failed = true) }
             } catch (error: Exception) {
-                val said = "Could not read $fileName: ${error.message ?: error::class.java.simpleName}"
+                val said = t("Could not read {0}: {1}", fileName, error.message ?: error::class.java.simpleName)
                 publishSpotifyImport { it.copy(importing = false, progress = null, message = said.take(240), failed = true) }
             }
         }
@@ -2443,8 +2473,7 @@ class AppState(
             // Said in both places a track like this can be played from, because a track that makes no sound
             // and explains nothing is the worst outcome this path has. They are started from a playlist in the
             // library far more often than from anywhere else, and the home screen's banner is not visible there.
-            val explanation = "Could not find \"${track.title}\" by ${track.artistLine} to play. " +
-                "${track.provider.displayName} does not hand out its audio, so every track has to be matched elsewhere first."
+            val explanation = t("Could not find \"{0}\" by {1} to play. {2} does not hand out its audio, so every track has to be matched elsewhere first.", track.title, track.artistLine, track.provider.displayName)
             mutableUi.update { it.copy(errorMessage = explanation) }
             libraryNotice(explanation)
             return null
@@ -2495,7 +2524,7 @@ class AppState(
         val cleaned = username.trim().trim('/').substringAfterLast('/').take(80)
         updatePreferences { copy(soundCloudUsername = cleaned) }
         mutableLibrary.update { it.copy(loaded = false) }
-        mutableSettings.update { it.copy(message = "SoundCloud profile name saved as \"$cleaned\".") }
+        mutableSettings.update { it.copy(message = t("SoundCloud profile name saved as \"{0}\".", cleaned)) }
         if (cleaned.isNotBlank()) refreshLibrary(force = true)
     }
 
@@ -2510,7 +2539,7 @@ class AppState(
         val name = input.trim().substringBefore('?').trimEnd('/').substringAfterLast('/').removePrefix("@").take(64)
         if (name.isBlank()) {
             updatePreferences { copy(bandcampUsername = "") }
-            mutableSettings.update { it.copy(bandcamp = BandcampConnectionState(message = "Bandcamp collection removed.")) }
+            mutableSettings.update { it.copy(bandcamp = BandcampConnectionState(message = t("Bandcamp collection removed."))) }
             mutableLibrary.update { it.withoutProvider(ProviderType.BANDCAMP) }
             refreshHome()
             return
@@ -2523,13 +2552,13 @@ class AppState(
                 throw cancellation
             } catch (error: Exception) {
                 mutableSettings.update {
-                    it.copy(bandcamp = it.bandcamp.copy(checking = false, message = readableFailure(error, "Could not reach Bandcamp.")))
+                    it.copy(bandcamp = it.bandcamp.copy(checking = false, message = readableFailure(error, t("Could not reach Bandcamp."))))
                 }
                 return@launch
             }
             if (fan == null) {
                 mutableSettings.update {
-                    it.copy(bandcamp = it.bandcamp.copy(checking = false, message = "Bandcamp has no fan called \"$name\". It is the name at the end of your Bandcamp address."))
+                    it.copy(bandcamp = it.bandcamp.copy(checking = false, message = t("Bandcamp has no fan called \"{0}\". It is the name at the end of your Bandcamp address.", name)))
                 }
                 return@launch
             }
@@ -2560,7 +2589,7 @@ class AppState(
     fun setDeezerProfile(input: String) {
         if (input.isBlank()) {
             updatePreferences { copy(deezerProfileId = "", deezerProfileName = "") }
-            mutableSettings.update { it.copy(deezer = DeezerConnectionState(message = "Deezer profile removed.")) }
+            mutableSettings.update { it.copy(deezer = DeezerConnectionState(message = t("Deezer profile removed."))) }
             mutableLibrary.update { it.withoutProvider(ProviderType.DEEZER) }
             refreshHome()
             return
@@ -2569,23 +2598,23 @@ class AppState(
         scope.launch {
             val found = try {
                 val id = deezer.profileIn(input) ?: run {
-                    publishDeezerState(message = "That is not a Deezer profile. Paste the link to your profile, or the number at the end of it.")
+                    publishDeezerState(message = t("That is not a Deezer profile. Paste the link to your profile, or the number at the end of it."))
                     return@launch
                 }
                 id to deezer.profile(id)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
-                publishDeezerState(message = readableFailure(error, "Could not reach Deezer."))
+                publishDeezerState(message = readableFailure(error, t("Could not reach Deezer.")))
                 return@launch
             }
             val (id, profile) = found
             if (profile == null) {
-                publishDeezerState(message = "Deezer has no profile numbered $id. It is the number at the end of your profile's address.")
+                publishDeezerState(message = t("Deezer has no profile numbered {0}. It is the number at the end of your profile's address.", id))
                 return@launch
             }
             updatePreferences { copy(deezerProfileId = profile.id.toString(), deezerProfileName = profile.name) }
-            publishDeezerState(message = "Showing ${profile.name}'s playlists, loved tracks and albums from Deezer.")
+            publishDeezerState(message = t("Showing {0}'s playlists, loved tracks and albums from Deezer.", profile.name))
             mutableLibrary.update { it.withoutProvider(ProviderType.DEEZER).copy(loaded = false) }
             refreshLibrary(force = true)
             refreshHome()
@@ -2618,7 +2647,7 @@ class AppState(
                 }
             }
             if (stored.isFailure) {
-                publishTidalState(message = "Could not keep your Tidal app securely: ${stored.exceptionOrNull()?.message?.take(120)}")
+                publishTidalState(message = t("Could not keep your Tidal app securely: {0}", stored.exceptionOrNull()?.message?.take(120)))
                 return@launch
             }
             tidalAccess.useApp(id.takeIf(String::isNotBlank)?.let { TidalApp(it, secret) })
@@ -2626,9 +2655,9 @@ class AppState(
             publishTidalState(
                 message = when {
                     !tidalAccess.isConfigured() -> TidalAuth.NO_APP
-                    id.isBlank() -> "Back to Noctorium's own Tidal app. Connect Tidal to sign in."
-                    secret.isBlank() -> "Your Tidal app is saved. Connect Tidal to sign in through it; add its secret to search Tidal without signing in."
-                    else -> "Your Tidal app is saved. Tidal can be searched now; connect Tidal to see your collection."
+                    id.isBlank() -> t("Back to Noctorium's own Tidal app. Connect Tidal to sign in.")
+                    secret.isBlank() -> t("Your Tidal app is saved. Connect Tidal to sign in through it; add its secret to search Tidal without signing in.")
+                    else -> t("Your Tidal app is saved. Tidal can be searched now; connect Tidal to see your collection.")
                 },
             )
             mutableLibrary.update { it.withoutProvider(ProviderType.TIDAL).copy(loaded = false) }
@@ -2646,7 +2675,7 @@ class AppState(
         scope.launch {
             val clientId = withContext(Dispatchers.IO) { tidalAccess.clientId() }
             if (clientId.isBlank()) return@launch publishTidalState(message = TidalAuth.NO_APP)
-            publishTidalState(connecting = true, message = "Finish signing in to Tidal in your browser.")
+            publishTidalState(connecting = true, message = t("Finish signing in to Tidal in your browser."))
             when (val result = TidalAuth(openBrowser = ::browseSecureUrl).authorize(clientId)) {
                 is TidalAuth.Result.Success -> {
                     withContext(Dispatchers.IO) { tidalAccess.adopt(result.tokens) }
@@ -2658,7 +2687,7 @@ class AppState(
                         // Signed in, and still not allowed to say whose account it is: the app is not allowed to read
                         // the user. Saying "connected" here would be the last true thing it heard.
                         withContext(Dispatchers.IO) { tidalAccess.disconnect() }
-                        publishTidalState(message = readableFailure(failure, "Tidal signed you in, but would not say whose account it is."))
+                        publishTidalState(message = readableFailure(failure, t("Tidal signed you in, but would not say whose account it is.")))
                         return@launch
                     }
                     updatePreferences {
@@ -2668,7 +2697,7 @@ class AppState(
                             tidalCountry = account.country.orEmpty(),
                         )
                     }
-                    publishTidalState(message = "Tidal connected as ${account.name}. Your collection is in the library.")
+                    publishTidalState(message = t("Tidal connected as {0}. Your collection is in the library.", account.name))
                     mutableLibrary.update { it.withoutProvider(ProviderType.TIDAL).copy(loaded = false) }
                     refreshLibrary(force = true)
                     refreshHome()
@@ -2682,7 +2711,7 @@ class AppState(
     fun disconnectTidal() {
         scope.launch {
             forgetTidalSignIn()
-            publishTidalState(message = "Tidal disconnected.")
+            publishTidalState(message = t("Tidal disconnected."))
             refreshHome()
         }
     }
@@ -2701,8 +2730,8 @@ class AppState(
         val copied = runCatching { system.copyToClipboard(TidalAuth.redirectUri()) }
         scope.launch(Dispatchers.IO) {
             publishTidalState(
-                message = copied.exceptionOrNull()?.let { "Could not reach the clipboard: ${it.message}" }
-                    ?: "Redirect address copied. Paste it into your Tidal app's redirect URIs.",
+                message = copied.exceptionOrNull()?.let { t("Could not reach the clipboard: {0}", it.message) }
+                    ?: t("Redirect address copied. Paste it into your Tidal app's redirect URIs."),
             )
         }
     }
@@ -2710,7 +2739,7 @@ class AppState(
     /** Opens Tidal's developer dashboard, where a Tidal app of the listener's own is registered. */
     fun openTidalDeveloperPortal() {
         runCatching { browseSecureUrl(TidalApplication.DEVELOPER_PORTAL) }.onFailure { failure ->
-            scope.launch(Dispatchers.IO) { publishTidalState(message = failure.message ?: "Could not open Tidal's developer dashboard.") }
+            scope.launch(Dispatchers.IO) { publishTidalState(message = failure.message ?: t("Could not open Tidal's developer dashboard.")) }
         }
     }
 
@@ -2745,7 +2774,7 @@ class AppState(
      */
     fun completeAppleMusicSignIn(text: String) {
         val token = AppleMusicClient.userTokenIn(text) ?: run {
-            publishAppleMusicState(message = "That is not an Apple Music sign-in. It is the media-user-token cookie on music.apple.com.")
+            publishAppleMusicState(message = t("That is not an Apple Music sign-in. It is the media-user-token cookie on music.apple.com."))
             return
         }
         publishAppleMusicState(checking = true)
@@ -2755,7 +2784,7 @@ class AppState(
                 withContext(Dispatchers.IO) { credentials.put(APPLE_MUSIC_USER_TOKEN, token) }
                 appleMusicToken = true to token
                 updatePreferences { copy(appleMusicSignedIn = true, appleMusicStorefront = storefront) }
-                publishAppleMusicState(message = "Signed in to Apple Music. Your playlists and songs are in the library, and play matched on YouTube Music.")
+                publishAppleMusicState(message = t("Signed in to Apple Music. Your playlists and songs are in the library, and play matched on YouTube Music."))
                 mutableLibrary.update { it.withoutProvider(ProviderType.APPLE_MUSIC).copy(loaded = false) }
                 refreshLibrary(force = true)
                 refreshHome()
@@ -2764,9 +2793,9 @@ class AppState(
             } catch (failure: Exception) {
                 publishAppleMusicState(
                     message = if ((failure as? app.noctorium.applemusic.AppleMusicUnavailable)?.signedOut == true) {
-                        "Apple Music did not accept that sign-in. Sign in again on Apple's page."
+                        t("Apple Music did not accept that sign-in. Sign in again on Apple's page.")
                     } else {
-                        readableFailure(failure, "Could not sign in to Apple Music.")
+                        readableFailure(failure, t("Could not sign in to Apple Music."))
                     },
                 )
             }
@@ -2780,7 +2809,7 @@ class AppState(
             appleMusicToken = true to null
             updatePreferences { copy(appleMusicSignedIn = false, appleMusicStorefront = "") }
             mutableLibrary.update { it.withoutProvider(ProviderType.APPLE_MUSIC) }
-            publishAppleMusicState(message = "Signed out of Apple Music.")
+            publishAppleMusicState(message = t("Signed out of Apple Music."))
             refreshHome()
         }
     }
@@ -2796,12 +2825,12 @@ class AppState(
                 if (cleaned.isBlank()) credentials.remove(APPLE_MUSIC_DEVELOPER_TOKEN) else credentials.put(APPLE_MUSIC_DEVELOPER_TOKEN, cleaned)
             }
             if (stored.isFailure) {
-                publishAppleMusicState(message = "Could not keep the token securely: ${stored.exceptionOrNull()?.message?.take(120)}")
+                publishAppleMusicState(message = t("Could not keep the token securely: {0}", stored.exceptionOrNull()?.message?.take(120)))
                 return@launch
             }
             appleMusicOwnDeveloperToken = cleaned.ifBlank { null }
             publishAppleMusicState(
-                message = if (cleaned.isBlank()) "Apple Music is read the way its web player reads it again." else "Apple Music is read with your own developer token now.",
+                message = if (cleaned.isBlank()) t("Apple Music is read the way its web player reads it again.") else t("Apple Music is read with your own developer token now."),
             )
         }
     }
@@ -2899,7 +2928,7 @@ class AppState(
                         errorMessage = if (needsSoundCloudName) {
                             null
                         } else {
-                            "Sign in with Google in Settings to see your YouTube playlists here."
+                            t("Sign in with Google in Settings to see your YouTube playlists here.")
                         },
                     )
                 }
@@ -2944,7 +2973,7 @@ class AppState(
                     // Spotify that refused to be read sat silently behind a list of SoundCloud playlists, and
                     // the library looked as though Spotify had nothing in it.
                     errorMessage = failures.joinToString("\n").takeIf(String::isNotBlank)
-                        ?: "Connect Spotify under Settings › Spotify library to see your playlists here."
+                        ?: t("Connect Spotify under Settings › Spotify library to see your playlists here.")
                             .takeIf { spotifyHalfWay && playlists.isEmpty() },
                 )
             }
@@ -2988,7 +3017,7 @@ class AppState(
                 ?: return@launch updateOpenPlaylist(playlist) {
                     it.copy(
                         openPlaylistLoading = false,
-                        openPlaylistError = "No provider for ${playlist.provider.displayName}",
+                        openPlaylistError = t("No provider for {0}", playlist.provider.displayName),
                     )
                 }
             // yt-dlp reads a YouTube playlist with the same session cookies the sign-in produced. An artist opened by
@@ -3062,8 +3091,8 @@ class AppState(
     fun toggleLike(track: Track) {
         val key = likeKey(track)
         if (key in mutableLikes.value.busyKeys) return
-        if (track.provider == ProviderType.LOCAL) return likeMessage("Local files cannot be liked on a service.")
-        if (track.provider == ProviderType.RADIO) return likeMessage("Radio stations cannot be liked on a service.")
+        if (track.provider == ProviderType.LOCAL) return likeMessage(t("Local files cannot be liked on a service."))
+        if (track.provider == ProviderType.RADIO) return likeMessage(t("Radio stations cannot be liked on a service."))
         val liking = !mutableLikes.value.isLiked(track)
         if (liking) sound(app.noctorium.sound.UiSound.LIKE)
         scope.launch {
@@ -3143,7 +3172,7 @@ class AppState(
                 // A part of the listing can show a like, but cannot show that one is gone.
                 if (shown == liking && (liking || listed.complete)) {
                     mutableLikes.update {
-                        it.copy(message = if (liking) "Liked on SoundCloud." else "Removed from your SoundCloud likes.")
+                        it.copy(message = if (liking) t("Liked on SoundCloud.") else t("Removed from your SoundCloud likes."))
                     }
                     likeChecks.remove(key)
                     return@launch
@@ -3154,9 +3183,9 @@ class AppState(
                 state.copy(
                     likedKeys = if (liking) state.likedKeys - key else state.likedKeys + key,
                     message = if (liking) {
-                        "SoundCloud did not keep that like. Try again."
+                        t("SoundCloud did not keep that like. Try again.")
                     } else {
-                        "SoundCloud still has that like. Try again."
+                        t("SoundCloud still has that like. Try again.")
                     },
                 )
             }
@@ -3189,7 +3218,7 @@ class AppState(
         ProviderType.SOUNDCLOUD -> {
             val token = soundCloudToken()
             if (token.isNullOrBlank()) {
-                LikeResult(LikeOutcome.NEEDS_TOKEN, "Sign in to SoundCloud in Settings before liking tracks.")
+                LikeResult(LikeOutcome.NEEDS_TOKEN, t("Sign in to SoundCloud in Settings before liking tracks."))
             } else {
                 val first = soundCloudLike(track, token, liking)
                 // A refused token is usually one that has run out since it was read -- they last an hour --
@@ -3207,7 +3236,7 @@ class AppState(
             if (session?.sapisid == null) {
                 LikeResult(
                     LikeOutcome.NEEDS_TOKEN,
-                    "Sign in to YouTube Music in Settings before liking YouTube tracks.",
+                    t("Sign in to YouTube Music in Settings before liking YouTube tracks."),
                 )
             } else {
                 youTubeMusic.setLiked(track.id, liking, session)
@@ -3217,14 +3246,14 @@ class AppState(
         ProviderType.SPOTIFY -> if (!SpotifyDataExport.isSpotifyId(track.id)) {
             LikeResult(
                 LikeOutcome.UNSUPPORTED_TRACK,
-                "This song came from Spotify's data download without its Spotify address, so it cannot be liked on Spotify.",
+                t("This song came from Spotify's data download without its Spotify address, so it cannot be liked on Spotify."),
             )
         } else when (val token = spotifyAccessToken()) {
-            null -> LikeResult(LikeOutcome.NEEDS_TOKEN, "Connect Spotify in Settings before liking Spotify songs.")
+            null -> LikeResult(LikeOutcome.NEEDS_TOKEN, t("Connect Spotify in Settings before liking Spotify songs."))
             else -> when (val saved = spotifyClient.setSaved(track.id, liking, token)) {
                 is SpotifyRead.Ok -> LikeResult(
                     if (liking) LikeOutcome.LIKED else LikeOutcome.UNLIKED,
-                    if (liking) "Added to your Liked Songs on Spotify." else "Removed from your Liked Songs on Spotify.",
+                    if (liking) t("Added to your Liked Songs on Spotify.") else t("Removed from your Liked Songs on Spotify."),
                 )
                 is SpotifyRead.Unauthorized -> LikeResult(LikeOutcome.TOKEN_REJECTED, saved.detail)
                 is SpotifyRead.Failed -> LikeResult(LikeOutcome.FAILED, spotifyRefusal(saved.detail))
@@ -3232,14 +3261,13 @@ class AppState(
         }
 
         ProviderType.BANDCAMP ->
-            LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "Bandcamp has no likes; its wishlist is kept on Bandcamp.")
+            LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Bandcamp has no likes; its wishlist is kept on Bandcamp."))
         ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL -> LikeResult(
             LikeOutcome.UNSUPPORTED_TRACK,
-            "Noctorium cannot like songs on ${track.provider.displayName} yet. Play it, and the heart likes the " +
-                "recording it plays from instead.",
+            t("Noctorium cannot like songs on {0} yet. Play it, and the heart likes the recording it plays from instead.", track.provider.displayName),
         )
-        ProviderType.LOCAL -> LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "Local files cannot be liked.")
-        ProviderType.RADIO -> LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "Radio stations cannot be liked.")
+        ProviderType.LOCAL -> LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Local files cannot be liked."))
+        ProviderType.RADIO -> LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Radio stations cannot be liked."))
     }
 
     /**
@@ -3312,7 +3340,7 @@ class AppState(
             HomeSection(
                 id = "${ProviderType.YOUTUBE_MUSIC.name}:home:$index",
                 title = shelf.title,
-                subtitle = "On YouTube Music",
+                subtitle = t("On YouTube Music"),
                 provider = ProviderType.YOUTUBE_MUSIC,
                 tracks = shelf.tracks,
                 playlists = shelf.playlists,
@@ -3467,13 +3495,13 @@ class AppState(
         scope.launch(Dispatchers.IO) {
             val source = mutableSettings.value.preferences.soundCloudCookies
             if (!source.isConfigured) {
-                return@launch likeMessage("Connect a SoundCloud browser session or cookies.txt first.")
+                return@launch likeMessage(t("Connect a SoundCloud browser session or cookies.txt first."))
             }
             val token = runCatching { readSoundCloudToken(source) }.getOrNull()
             if (token.isNullOrBlank()) {
                 mutableLikes.update { it.copy(soundCloudReady = false) }
                 return@launch likeMessage(
-                    "No SoundCloud session token found in ${source.describe()}. Sign in to SoundCloud in that browser, then try again.",
+                    t("No SoundCloud session token found in {0}. Sign in to SoundCloud in that browser, then try again.", source.describe()),
                 )
             }
             // A fresh session, so whatever was refused before no longer applies.
@@ -3484,10 +3512,10 @@ class AppState(
             runCatching { credentials.put(SOUNDCLOUD_TOKEN, token) }
                 .onSuccess {
                     mutableLikes.update { it.copy(soundCloudReady = true) }
-                    likeMessage("Liking is connected. Noctorium can now like tracks on your SoundCloud account.")
+                    likeMessage(t("Liking is connected. Noctorium can now like tracks on your SoundCloud account."))
                     refreshLikes()
                 }
-                .onFailure { likeMessage("Could not store the token securely: ${it.message?.take(120)}") }
+                .onFailure { likeMessage(t("Could not store the token securely: {0}", it.message?.take(120))) }
         }
     }
 
@@ -3502,14 +3530,14 @@ class AppState(
         updatePreferences { copy(youtubeCookies = source, youtubeUserAgent = userAgent?.takeIf(String::isNotBlank) ?: youtubeUserAgent) }
         updateAccountState(
             ProviderType.YOUTUBE_MUSIC,
-            AccountConnectionState(AccountConnectionStatus.CONNECTED, "Signed in inside Noctorium."),
+            AccountConnectionState(AccountConnectionStatus.CONNECTED, t("Signed in inside Noctorium.")),
         )
         scope.launch {
             val ready = youTubeSession()?.sapisid != null
             mutableLikes.update { it.copy(youTubeReady = ready) }
             likeMessage(
-                if (ready) "YouTube Music sign-in complete."
-                else "Signed in, but no Google session cookie was found. Try signing in again.",
+                if (ready) t("YouTube Music sign-in complete.")
+                else t("Signed in, but no Google session cookie was found. Try signing in again."),
             )
             if (ready) {
                 mutableLibrary.update { it.copy(loaded = false) }
@@ -3523,10 +3551,10 @@ class AppState(
         updatePreferences { copy(soundCloudCookies = source) }
         updateAccountState(
             ProviderType.SOUNDCLOUD,
-            AccountConnectionState(AccountConnectionStatus.CONNECTED, "Signed in inside Noctorium."),
+            AccountConnectionState(AccountConnectionStatus.CONNECTED, t("Signed in inside Noctorium.")),
         )
         mutableLibrary.update { it.copy(loaded = false) }
-        likeMessage("SoundCloud sign-in complete. Playback and liking both use this session now.")
+        likeMessage(t("SoundCloud sign-in complete. Playback and liking both use this session now."))
 
         // One coroutine, in order, because the second half needs what the first half writes. Storing the
         // token and then going to look for it were two independent launches, and the look ran first: it
@@ -3631,7 +3659,7 @@ class AppState(
                 }
                 soundCloudSessionEnded = true
                 mutableLikes.update { it.copy(soundCloudReady = false) }
-                likeMessage("Your SoundCloud session has ended. Sign in again in Settings.")
+                likeMessage(t("Your SoundCloud session has ended. Sign in again in Settings."))
             }
             SoundCloudRefreshResult.Unavailable -> Unit
         }
@@ -3653,7 +3681,7 @@ class AppState(
         scope.launch {
             val token = soundCloudToken()
             if (token.isNullOrBlank()) {
-                if (announce) likeMessage("Sign in to SoundCloud first so Noctorium has a session to ask about.")
+                if (announce) likeMessage(t("Sign in to SoundCloud first so Noctorium has a session to ask about."))
                 return@launch
             }
             // Three independent routes, cheapest and most direct first. Whichever answers, we only need one.
@@ -3666,9 +3694,9 @@ class AppState(
                     val id = SoundCloudToken.userIdFrom(token)
                     likeMessage(
                         if (id != null) {
-                            "SoundCloud would not name account $id. Enter your profile name — the last part of your profile link — below."
+                            t("SoundCloud would not name account {0}. Enter your profile name — the last part of your profile link — below.", id)
                         } else {
-                            "Could not work out your profile from this session. Enter your profile name below."
+                            t("Could not work out your profile from this session. Enter your profile name below.")
                         },
                     )
                 }
@@ -3683,7 +3711,7 @@ class AppState(
         if (mutableSettings.value.preferences.soundCloudUsername == permalink) return
         updatePreferences { copy(soundCloudUsername = permalink) }
         mutableLibrary.update { it.copy(loaded = false, needsSoundCloudUsername = false) }
-        likeMessage("Signed in as $displayName ($permalink). Your playlists and feed are loading.")
+        likeMessage(t("Signed in as {0} ({1}). Your playlists and feed are loading.", displayName, permalink))
         refreshLibrary(force = true)
         refreshHome()
     }
@@ -3701,7 +3729,7 @@ class AppState(
                 likedKeys = state.likedKeys.filterNot { it.startsWith("sc:") }.toSet(),
             )
         }
-        likeMessage("Liking disconnected. Noctorium will not write to your SoundCloud account.")
+        likeMessage(t("Liking disconnected. Noctorium will not write to your SoundCloud account."))
     }
 
     fun clearLikeMessage() = mutableLikes.update { it.copy(message = null) }
@@ -3726,12 +3754,12 @@ class AppState(
         scope.launch {
             val session = youTubeSession()
             if (session?.sapisid == null) {
-                return@launch likeMessage("Sign in to YouTube Music first.")
+                return@launch likeMessage(t("Sign in to YouTube Music first."))
             }
             val channels = youTubeMusic.channels(session)
             mutableLikes.update { it.copy(youTubeChannels = channels) }
             if (channels.isEmpty()) {
-                likeMessage("YouTube did not list any channels for this account.")
+                likeMessage(t("YouTube did not list any channels for this account."))
             }
         }
     }
@@ -3747,7 +3775,7 @@ class AppState(
             )
         }
         mutableLibrary.update { it.copy(loaded = false) }
-        likeMessage("Now acting as ${channel.name} on YouTube Music.")
+        likeMessage(t("Now acting as {0} on YouTube Music.", channel.name))
         refreshLikes()
         refreshLibrary(force = true)
     }
@@ -3795,8 +3823,8 @@ class AppState(
                     ProviderType.YOUTUBE_MUSIC,
                     AccountConnectionState(
                         AccountConnectionStatus.CONNECTED,
-                        (if (channel != null) "Signed in as $channel" else "Signed in") +
-                            (if (renewed) " — the session was renewed just now." else "."),
+                        (if (channel != null) t("Signed in as {0}", channel) else t("Signed in")) +
+                            (if (renewed) t(" — the session was renewed just now.") else "."),
                     ),
                 )
                 mutableLikes.update { it.copy(youTubeReady = true) }
@@ -3807,8 +3835,8 @@ class AppState(
                     ProviderType.YOUTUBE_MUSIC,
                     AccountConnectionState(
                         AccountConnectionStatus.ERROR,
-                        "Your YouTube Music sign-in has expired.",
-                        "Sign in again to keep your likes, playlists and history working.",
+                        t("Your YouTube Music sign-in has expired."),
+                        t("Sign in again to keep your likes, playlists and history working."),
                     ),
                 )
                 mutableLikes.update { it.copy(youTubeReady = false) }
@@ -3886,10 +3914,10 @@ class AppState(
                 mutableArtistFollow.update { current ->
                     if (current?.channelId == artist.channelId) current.copy(following = !follow) else current
                 }
-                likeMessage(result?.detail ?: "Sign in to YouTube Music under Settings first.")
+                likeMessage(result?.detail ?: t("Sign in to YouTube Music under Settings first."))
                 return@launch
             }
-            likeMessage(if (follow) "Following ${artist.name} on YouTube Music." else "Stopped following ${artist.name}.")
+            likeMessage(if (follow) t("Following {0} on YouTube Music.", artist.name) else t("Stopped following {0}.", artist.name))
         }
     }
 
@@ -3911,7 +3939,7 @@ class AppState(
                 mutableLibrary.update { state ->
                     if (state.openPlaylist?.id == open.id) state.copy(openPlaylist = state.openPlaylist.copy(tracks = before)) else state
                 }
-                libraryNotice(result?.detail ?: "Sign in to YouTube Music under Settings first.")
+                libraryNotice(result?.detail ?: t("Sign in to YouTube Music under Settings first."))
             }
         }
     }
@@ -3940,7 +3968,7 @@ class AppState(
                 mutableTransfer.value = SignInTransfer.Waiting(invite.code())
             }
             if (received == null) {
-                mutableTransfer.value = SignInTransfer.Failed("Nothing arrived in time. Show a new code and scan it again.")
+                mutableTransfer.value = SignInTransfer.Failed(t("Nothing arrived in time. Show a new code and scan it again."))
                 return@launch
             }
             mutableTransfer.value = SignInTransfer.Checking
@@ -3965,12 +3993,12 @@ class AppState(
     fun sendYouTubeSignIn(code: String) {
         scope.launch {
             val invite = SessionTransfer.parseInvite(code)
-                ?: return@launch likeMessage("That is not a Noctorium sign-in code. Open the code on the computer and scan that.")
+                ?: return@launch likeMessage(t("That is not a Noctorium sign-in code. Open the code on the computer and scan that."))
             val preferences = mutableSettings.value.preferences
             val file = preferences.youtubeCookies.cookieFile.takeIf(String::isNotBlank)
-                ?: return@launch likeMessage("Sign in to YouTube Music on this phone first.")
+                ?: return@launch likeMessage(t("Sign in to YouTube Music on this phone first."))
             val cookies = withContext(Dispatchers.IO) { readCookieFile(Path.of(file)) }
-            if (!isYouTubeSignedIn(cookies)) return@launch likeMessage("Sign in to YouTube Music on this phone first.")
+            if (!isYouTubeSignedIn(cookies)) return@launch likeMessage(t("Sign in to YouTube Music on this phone first."))
             val problem = SessionTransfer.send(
                 invite,
                 TransferredSession(
@@ -3982,7 +4010,7 @@ class AppState(
                     userAgent = preferences.youtubeUserAgent,
                 ),
             )
-            likeMessage(problem ?: "Sent. The computer is signed in to YouTube Music now.")
+            likeMessage(problem ?: t("Sent. The computer is signed in to YouTube Music now."))
         }
     }
 
@@ -3994,9 +4022,9 @@ class AppState(
         scope.launch {
             val cookies = parsePastedCookies(text)
             if (!isYouTubeSignedIn(cookies)) {
-                return@launch likeMessage("Those cookies have no YouTube sign-in in them (no SAPISID). Copy them from music.youtube.com while signed in.")
+                return@launch likeMessage(t("Those cookies have no YouTube sign-in in them (no SAPISID). Copy them from music.youtube.com while signed in."))
             }
-            likeMessage(adoptYouTubeCookies(cookies) ?: "Signed in to YouTube Music from the pasted cookies.")
+            likeMessage(adoptYouTubeCookies(cookies) ?: t("Signed in to YouTube Music from the pasted cookies."))
         }
     }
 
@@ -4013,22 +4041,22 @@ class AppState(
         channelName: String = "",
         userAgent: String = "",
     ): String? {
-        val folder = dataDirectory() ?: return "There is nowhere to keep the session on this device."
+        val folder = dataDirectory() ?: return t("There is nowhere to keep the session on this device.")
         val destination = folder.resolve("youtube.cookies")
         val candidate = folder.resolve("youtube.cookies.checking")
         withContext(Dispatchers.IO) { writeCookieFile(cookies, candidate) }
         val keys = innertubeKeys.keys() ?: run {
             withContext(Dispatchers.IO) { Files.deleteIfExists(candidate) }
-            return "Could not reach YouTube Music to check the session."
+            return t("Could not reach YouTube Music to check the session.")
         }
         val header = withContext(Dispatchers.IO) { cookieHeaderFor(candidate, "youtube.com") }
         val state = youTubeMusic.signInState(YouTubeSession(keys, header, pageId.ifBlank { null }, authUser, userAgent.ifBlank { null }))
         if (state != YouTubeSignIn.SIGNED_IN) {
             withContext(Dispatchers.IO) { Files.deleteIfExists(candidate) }
             return if (state == YouTubeSignIn.SIGNED_OUT) {
-                "YouTube did not accept that session. Sign in again where it came from, then try once more."
+                t("YouTube did not accept that session. Sign in again where it came from, then try once more.")
             } else {
-                "Could not reach YouTube Music to check the session."
+                t("Could not reach YouTube Music to check the session.")
             }
         }
         withContext(Dispatchers.IO) {
@@ -4066,7 +4094,7 @@ class AppState(
      * has taken it, and is left exactly as it was when YouTube turns it down.
      */
     fun editYouTubePlaylist(playlistId: String, edit: PlaylistEdit) {
-        if (edit.isEmpty) return libraryNotice("Nothing was changed.")
+        if (edit.isEmpty) return libraryNotice(t("Nothing was changed."))
         withYouTubeWrite({ reflectPlaylistChange(playlistId) { it.afterEdit(edit) } }) { session ->
             youTubeMusic.editPlaylist(playlistId, edit, session)
         }
@@ -4092,7 +4120,7 @@ class AppState(
         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> createYouTubePlaylist(title, tracks, isPublic)
         ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
         ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO ->
-            libraryNotice("Playlists cannot be made on ${provider.displayName} from Noctorium.")
+            libraryNotice(t("Playlists cannot be made on {0} from Noctorium.", provider.displayName))
     }
 
     /** Adds a track to a playlist on the account that playlist belongs to. */
@@ -4101,7 +4129,7 @@ class AppState(
         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> addTrackToYouTubePlaylist(playlist.id, track)
         ProviderType.SPOTIFY, ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER,
         ProviderType.TIDAL, ProviderType.LOCAL, ProviderType.RADIO ->
-            libraryNotice("${playlist.provider.displayName} playlists are read-only in Noctorium.")
+            libraryNotice(t("{0} playlists are read-only in Noctorium.", playlist.provider.displayName))
     }
 
     /**
@@ -4129,7 +4157,7 @@ class AppState(
 
     fun addTrackToYouTubePlaylist(playlistId: String, track: Track) {
         if (!livesOnYouTube(track)) {
-            return libraryNotice("Only YouTube tracks can go into a YouTube Music playlist.")
+            return libraryNotice(t("Only YouTube tracks can go into a YouTube Music playlist."))
         }
         withYouTubeWrite { session -> youTubeMusic.addToPlaylist(playlistId, track.id, session) }
     }
@@ -4141,7 +4169,7 @@ class AppState(
         scope.launch {
             val session = youTubeSession()
             if (session?.sapisid == null) {
-                return@launch libraryNotice("Sign in to YouTube Music under Settings first.", problem = true)
+                return@launch libraryNotice(t("Sign in to YouTube Music under Settings first."), problem = true)
             }
             val result = write(session)
             libraryNotice(result.detail, problem = !result.ok)
@@ -4205,7 +4233,7 @@ class AppState(
      */
     fun addTrackToSoundCloudPlaylist(playlistId: String, track: Track) {
         if (track.provider != ProviderType.SOUNDCLOUD) {
-            return libraryNotice("Only SoundCloud tracks can go into a SoundCloud playlist.")
+            return libraryNotice(t("Only SoundCloud tracks can go into a SoundCloud playlist."))
         }
         withSoundCloudWrite { token, clientId, cookies ->
             // The number, not the address. A playlist is saved as a bare list of ids, so the phone's
@@ -4215,7 +4243,7 @@ class AppState(
                 ?: soundCloudAccount.trackId(track.sourceUrl, token, clientId)
                 ?: return@withSoundCloudWrite PlaylistWriteResult(
                     false,
-                    "SoundCloud would not say which track that is, so it was not added.",
+                    t("SoundCloud would not say which track that is, so it was not added."),
                 )
             playlistClient.addTrack(playlistId, id, track.title, token, clientId, cookies)
         }
@@ -4249,7 +4277,7 @@ class AppState(
     fun publishPlaylistToYouTube(playlist: LocalPlaylist, isPublic: Boolean = false) {
         val youTubeTracks = playlist.tracks.filter(::livesOnYouTube)
         if (youTubeTracks.isEmpty()) {
-            return libraryNotice("\"${playlist.title}\" has no YouTube tracks to publish.")
+            return libraryNotice(t("\"{0}\" has no YouTube tracks to publish.", playlist.title))
         }
         createYouTubePlaylist(playlist.title, youTubeTracks, isPublic)
     }
@@ -4258,7 +4286,7 @@ class AppState(
     fun publishPlaylistToSoundCloud(playlist: LocalPlaylist, isPublic: Boolean = false) {
         val soundCloudTracks = playlist.tracks.filter { it.provider == ProviderType.SOUNDCLOUD }
         if (soundCloudTracks.isEmpty()) {
-            return libraryNotice("\"${playlist.title}\" has no SoundCloud tracks to publish.")
+            return libraryNotice(t("\"{0}\" has no SoundCloud tracks to publish.", playlist.title))
         }
         createSoundCloudPlaylist(playlist.title, soundCloudTracks, isPublic)
     }
@@ -4274,7 +4302,7 @@ class AppState(
         scope.launch {
             val token = soundCloudToken()
             if (token.isNullOrBlank()) {
-                return@launch libraryNotice("Sign in to SoundCloud under Settings before editing its playlists.", problem = true)
+                return@launch libraryNotice(t("Sign in to SoundCloud under Settings before editing its playlists."), problem = true)
             }
             val result = write(token, soundCloudClientIds.clientId(), withContext(Dispatchers.IO) { soundCloudCookies() })
             libraryNotice(result.detail, problem = !result.ok)
@@ -4302,7 +4330,7 @@ class AppState(
     fun createPlaylist(title: String, firstTrack: Track? = null, noctorium: Boolean = false): LocalPlaylist? {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isBlank()) {
-            libraryNotice("Give the playlist a name first.")
+            libraryNotice(t("Give the playlist a name first."))
             return null
         }
         val created = LocalPlaylist.create(cleanTitle, synced = noctorium).let { playlist ->
@@ -4310,16 +4338,16 @@ class AppState(
         }
         persistPlaylists(mutableLibrary.value.localPlaylists + created)
         libraryNotice(
-            if (firstTrack == null) "Created \"$cleanTitle\"." else "Created \"$cleanTitle\" with ${firstTrack.title}.",
+            if (firstTrack == null) t("Created \"{0}\".", cleanTitle) else t("Created \"{0}\" with {1}.", cleanTitle, firstTrack.title),
         )
         return created
     }
 
     fun renamePlaylist(id: String, title: String) {
         val cleanTitle = title.trim().take(120)
-        if (cleanTitle.isBlank()) return libraryNotice("Give the playlist a name first.")
+        if (cleanTitle.isBlank()) return libraryNotice(t("Give the playlist a name first."))
         editPlaylist(id) { it.copy(title = cleanTitle) }
-        libraryNotice("Renamed to \"$cleanTitle\".")
+        libraryNotice(t("Renamed to \"{0}\".", cleanTitle))
     }
 
     fun deletePlaylist(id: String) {
@@ -4330,19 +4358,19 @@ class AppState(
         mutableLibrary.update { state ->
             if (state.openLocalPlaylist?.id == id) state.copy(openLocalPlaylist = null) else state
         }
-        libraryNotice("Deleted \"${removed.title}\".")
+        libraryNotice(t("Deleted \"{0}\".", removed.title))
     }
 
     /** A smart playlist: its songs worked out from [rules] whenever it is opened or played. See [SmartPlaylists]. */
     fun createSmartPlaylist(title: String, rules: SmartRules, noctorium: Boolean = false): LocalPlaylist? {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isBlank()) {
-            libraryNotice("Give the playlist a name first.")
+            libraryNotice(t("Give the playlist a name first."))
             return null
         }
         val created = LocalPlaylist.create(cleanTitle, synced = noctorium).copy(smart = rules)
         persistPlaylists(mutableLibrary.value.localPlaylists + created)
-        libraryNotice("Created the smart playlist \"$cleanTitle\".")
+        libraryNotice(t("Created the smart playlist \"{0}\".", cleanTitle))
         return created
     }
 
@@ -4360,12 +4388,12 @@ class AppState(
 
     fun addTrackToPlaylist(playlistId: String, track: Track) {
         val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.id == playlistId } ?: return
-        if (playlist.smart != null) return libraryNotice("\"${playlist.title}\" is a smart playlist: its songs come from its rules.")
+        if (playlist.smart != null) return libraryNotice(t("\"{0}\" is a smart playlist: its songs come from its rules.", playlist.title))
         if (playlist.tracks.any { it.queueKey == track.queueKey }) {
-            return libraryNotice("${track.title} is already in \"${playlist.title}\".")
+            return libraryNotice(t("{0} is already in \"{1}\".", track.title, playlist.title))
         }
         editPlaylist(playlistId) { it.copy(tracks = it.tracks + track) }
-        libraryNotice("Added ${track.title} to \"${playlist.title}\".")
+        libraryNotice(t("Added {0} to \"{1}\".", track.title, playlist.title))
     }
 
     fun removeTrackFromPlaylist(playlistId: String, queueKey: String) {
@@ -4422,8 +4450,8 @@ class AppState(
      */
     fun copySpotifyRedirectUri() {
         runCatching { system.copyToClipboard(SpotifyAuth.redirectUri()) }
-            .onSuccess { publishSpotifyState(message = "Redirect address copied. Paste it into your Spotify app.") }
-            .onFailure { publishSpotifyState(message = "Could not reach the clipboard: ${it.message}") }
+            .onSuccess { publishSpotifyState(message = t("Redirect address copied. Paste it into your Spotify app.")) }
+            .onFailure { publishSpotifyState(message = t("Could not reach the clipboard: {0}", it.message)) }
     }
 
     /** Copies the provider page for one track, which anyone can open with or without Noctorium. */
@@ -4436,42 +4464,42 @@ class AppState(
         java.nio.file.Files.createDirectories(folder)
         val name = (track.title + " - " + track.artistLine).replace(Regex("[\\\\/:*?\"<>|]"), "").trim().take(80).ifBlank { "Noctorium" }
         folder.resolve("$name - share card.png").also { java.nio.file.Files.write(it, png) }
-    }.onSuccess { libraryNotice("Share card saved to ${it.parent}.") }
-        .onFailure { libraryNotice("The share card could not be saved: ${it.message}", problem = true) }
+    }.onSuccess { libraryNotice(t("Share card saved to {0}.", it.parent)) }
+        .onFailure { libraryNotice(t("The share card could not be saved: {0}", it.message), problem = true) }
         .getOrNull()
 
     fun copyTrackLink(track: Track) {
         runCatching { system.copyToClipboard(track.pageUrl) }
-            .onSuccess { libraryNotice("Link to ${track.title} copied.") }
-            .onFailure { libraryNotice("Could not reach the clipboard.") }
+            .onSuccess { libraryNotice(t("Link to {0} copied.", track.title)) }
+            .onFailure { libraryNotice(t("Could not reach the clipboard.")) }
     }
 
     /** Copies a link that carries the whole playlist, so another Noctorium can rebuild it without a server. */
     fun copyPlaylistShareLink(playlist: LocalPlaylist) {
-        if (playlist.tracks.isEmpty()) return libraryNotice("Add a track before sharing this playlist.")
+        if (playlist.tracks.isEmpty()) return libraryNotice(t("Add a track before sharing this playlist."))
         val link = PlaylistShareLink.encode(playlist.title, playlist.tracks)
         runCatching { system.copyToClipboard(link) }
-            .onSuccess { libraryNotice("Share link copied — ${pluralTracks(playlist.trackCount)}, ${link.length} characters.") }
-            .onFailure { libraryNotice("Could not reach the clipboard.") }
+            .onSuccess { libraryNotice(t("Share link copied — {0}, {1} characters.", pluralTracks(playlist.trackCount), link.length)) }
+            .onFailure { libraryNotice(t("Could not reach the clipboard.")) }
     }
 
     /** Copies a readable track listing for sharing with people who do not run Noctorium. */
     fun copyPlaylistAsText(playlist: LocalPlaylist) {
-        if (playlist.tracks.isEmpty()) return libraryNotice("This playlist is empty.")
+        if (playlist.tracks.isEmpty()) return libraryNotice(t("This playlist is empty."))
         runCatching { system.copyToClipboard(shareableText(playlist.title, playlist.tracks)) }
-            .onSuccess { libraryNotice("Track list copied as text.") }
-            .onFailure { libraryNotice("Could not reach the clipboard.") }
+            .onSuccess { libraryNotice(t("Track list copied as text.")) }
+            .onFailure { libraryNotice(t("Could not reach the clipboard.")) }
     }
 
     fun importSharedPlaylist(link: String) {
         val shared = PlaylistShareLink.decode(link)
         if (shared == null) {
-            libraryNotice("That does not look like a Noctorium playlist link.")
+            libraryNotice(t("That does not look like a Noctorium playlist link."))
             return
         }
         val imported = LocalPlaylist.create(shared.title).copy(tracks = shared.tracks)
         persistPlaylists(mutableLibrary.value.localPlaylists + imported)
-        libraryNotice("Imported \"${shared.title}\" with ${pluralTracks(shared.tracks.size)}.")
+        libraryNotice(t("Imported \"{0}\" with {1}.", shared.title, pluralTracks(shared.tracks.size)))
     }
 
     fun clearLibraryNotice() = mutableLibrary.update { it.copy(notice = null, noticeIsProblem = false) }
@@ -4503,8 +4531,8 @@ class AppState(
         editPlaylist(id) { it.copy(synced = noctorium) }
         if (!noctorium) playlistSync.deleted(id, playlist.updatedAtMillisOrSeconds())
         libraryNotice(
-            if (noctorium) "\"${playlist.title}\" is a Noctorium playlist now: on every device you use Noctorium on."
-            else "\"${playlist.title}\" is a local playlist now, on this device only.",
+            if (noctorium) t("\"{0}\" is a Noctorium playlist now: on every device you use Noctorium on.", playlist.title)
+            else t("\"{0}\" is a local playlist now, on this device only.", playlist.title),
         )
     }
 
@@ -4613,7 +4641,7 @@ class AppState(
         accountJobs[slot] = scope.launch {
             updateAccountState(
                 slot,
-                AccountConnectionState(AccountConnectionStatus.CHECKING, "Checking ${source.describe()}…"),
+                AccountConnectionState(AccountConnectionStatus.CHECKING, t("Checking {0}…", source.describe())),
             )
             val result = accountProbe.probe(probeRequest(slot, source))
             if (result.usable) {
@@ -4621,13 +4649,13 @@ class AppState(
                 updatePreferences { withCookies(slot, verified) }
                 mutableLibrary.update { it.copy(loaded = false) }
                 updateAccountState(slot, AccountConnectionState(AccountConnectionStatus.CONNECTED, result.detail))
-                mutableSettings.update { it.copy(message = "${providerLabel(slot)} is connected through ${source.describe()}.") }
+                mutableSettings.update { it.copy(message = t("{0} is connected through {1}.", providerLabel(slot), source.describe())) }
             } else {
                 updateAccountState(
                     slot,
                     AccountConnectionState(accountStatusFor(result.outcome), result.detail, result.hint),
                 )
-                mutableSettings.update { it.copy(message = "${providerLabel(slot)} session was not saved: ${result.detail}") }
+                mutableSettings.update { it.copy(message = t("{0} session was not saved: {1}", providerLabel(slot), result.detail)) }
             }
         }
     }
@@ -4654,8 +4682,8 @@ class AppState(
                 slot,
                 AccountConnectionState(
                     AccountConnectionStatus.DISCONNECTED,
-                    "No session configured yet.",
-                    "Pick a browser or a cookies.txt file, then connect.",
+                    t("No session configured yet."),
+                    t("Pick a browser or a cookies.txt file, then connect."),
                 ),
             )
             return
@@ -4685,7 +4713,7 @@ class AppState(
             mutableLibrary.update { it.withoutProvider(slot) }
         }
         updateAccountState(slot, AccountConnectionState())
-        mutableSettings.update { it.copy(message = "${providerLabel(slot)} disconnected. Its playlists are gone from your library.") }
+        mutableSettings.update { it.copy(message = t("{0} disconnected. Its playlists are gone from your library.", providerLabel(slot))) }
     }
 
     fun setLastFmUsername(username: String) {
@@ -4697,17 +4725,17 @@ class AppState(
             runCatching { scrobbleManager.connectListenBrainz(token) }
                 .onSuccess { username ->
                     updatePreferences { copy(listenBrainzUsername = username) }
-                    mutableSettings.update { it.copy(message = "ListenBrainz connected as $username.") }
+                    mutableSettings.update { it.copy(message = t("ListenBrainz connected as {0}.", username)) }
                     saveScrobblersToAccount(lastFm = false)
                 }
-                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: "Could not connect ListenBrainz") } }
+                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: t("Could not connect ListenBrainz")) } }
         }
     }
 
     fun disconnectListenBrainz() {
         scrobbleManager.disconnectListenBrainz()
         updatePreferences { copy(listenBrainzUsername = "") }
-        mutableSettings.update { it.copy(message = "ListenBrainz disconnected.") }
+        mutableSettings.update { it.copy(message = t("ListenBrainz disconnected.")) }
     }
 
     fun beginLastFmLogin() = beginScrobblerLogin(AudioscrobblerSite.LAST_FM)
@@ -4732,14 +4760,14 @@ class AppState(
                     mutableSettings.update {
                         it.copy(
                             message = if (opened) {
-                                "Allow Noctorium on the ${site.displayName} page that just opened. No page? Copy the link and open it in your browser."
+                                t("Allow Noctorium on the {0} page that just opened. No page? Copy the link and open it in your browser.", site.displayName)
                             } else {
-                                "Your browser did not open. Copy the link into it, and allow Noctorium on ${site.displayName} there."
+                                t("Your browser did not open. Copy the link into it, and allow Noctorium on {0} there.", site.displayName)
                             },
                         )
                     }
                 }
-                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: "Could not start ${site.displayName} sign-in") } }
+                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: t("Could not start {0} sign-in", site.displayName)) } }
         }
     }
 
@@ -4747,7 +4775,7 @@ class AppState(
         approvalJobs[site] = scope.launch {
             val username = runCatching { scrobbleManager.awaitApproval(site, token) }.getOrNull() ?: return@launch
             rememberScrobblerUsername(site, username)
-            mutableSettings.update { it.copy(message = "${site.displayName} connected as $username.") }
+            mutableSettings.update { it.copy(message = t("{0} connected as {1}.", site.displayName, username)) }
             if (site == AudioscrobblerSite.LAST_FM) saveScrobblersToAccount(listenBrainz = false)
         }
     }
@@ -4763,17 +4791,17 @@ class AppState(
     fun copyScrobblerSignInLink(site: AudioscrobblerSite) {
         val state = scrobbleManager.state.value
         val link = (if (site == AudioscrobblerSite.LAST_FM) state.lastFm else state.libreFm).approvalUrl
-            ?: return mutableSettings.update { it.copy(message = "Start ${site.displayName} sign-in first.") }
+            ?: return mutableSettings.update { it.copy(message = t("Start {0} sign-in first.", site.displayName)) }
         runCatching { system.copyToClipboard(link) }
-            .onSuccess { mutableSettings.update { it.copy(message = "Link copied. Open it in your browser and allow Noctorium on ${site.displayName}.") } }
-            .onFailure { mutableSettings.update { it.copy(message = "Could not reach the clipboard. The link is $link") } }
+            .onSuccess { mutableSettings.update { it.copy(message = t("Link copied. Open it in your browser and allow Noctorium on {0}.", site.displayName)) } }
+            .onFailure { mutableSettings.update { it.copy(message = t("Could not reach the clipboard. The link is {0}", link)) } }
     }
 
     fun configureLastFmApplication(apiKey: String, sharedSecret: String) {
         scope.launch {
             runCatching { scrobbleManager.configureLastFmApplication(apiKey, sharedSecret) }
-                .onSuccess { mutableSettings.update { it.copy(message = "Last.fm application credentials saved securely.") } }
-                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: "Could not save Last.fm credentials") } }
+                .onSuccess { mutableSettings.update { it.copy(message = t("Last.fm application credentials saved securely.")) } }
+                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: t("Could not save Last.fm credentials")) } }
         }
     }
 
@@ -4787,9 +4815,9 @@ class AppState(
             runCatching { scrobbleManager.completeAuthorization(site) }
                 .onSuccess { username ->
                     rememberScrobblerUsername(site, username)
-                    mutableSettings.update { it.copy(message = "${site.displayName} connected as $username.") }
+                    mutableSettings.update { it.copy(message = t("{0} connected as {1}.", site.displayName, username)) }
                 }
-                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: "${site.displayName} approval is not complete") } }
+                .onFailure { error -> mutableSettings.update { it.copy(message = error.message ?: t("{0} approval is not complete", site.displayName)) } }
         }
     }
 
@@ -4801,7 +4829,7 @@ class AppState(
         approvalJobs.remove(site)?.cancel()
         scrobbleManager.disconnect(site)
         rememberScrobblerUsername(site, "")
-        mutableSettings.update { it.copy(message = "${site.displayName} disconnected.") }
+        mutableSettings.update { it.copy(message = t("{0} disconnected.", site.displayName)) }
     }
 
     /** Every Discord option funnels through here, so one path keeps the live card in step with the settings. */
@@ -4847,7 +4875,7 @@ class AppState(
                 // then the next launch has forgotten every choice with no clue as to why.
                 SettingsLog.event("settings_save_failed", mapOf("error" to describeFailure(error)))
                 mutableSettings.update {
-                    it.copy(message = "Could not save your settings: " + describeFailure(error))
+                    it.copy(message = t("Could not save your settings: {0}", describeFailure(error)))
                 }
             }
         }
@@ -4882,12 +4910,12 @@ class AppState(
             !source.isConfigured -> AccountConnectionState()
             checkedAt != null -> AccountConnectionState(
                 AccountConnectionStatus.CONNECTED,
-                "Using ${source.describe()} — checked ${formatCheckTime(checkedAt)}",
+                t("Using {0} — checked {1}", source.describe(), formatCheckTime(checkedAt)),
             )
             else -> AccountConnectionState(
                 AccountConnectionStatus.WARNING,
-                "Using ${source.describe()} — never checked",
-                "Run Check connection so Noctorium can tell you whether this session really works.",
+                t("Using {0} — never checked", source.describe()),
+                t("Run Check connection so Noctorium can tell you whether this session really works."),
             )
         }
     }
@@ -4910,7 +4938,7 @@ class AppState(
 
     private suspend fun checkBackend(name: String, path: Path?, purpose: String): DiagnosticResult =
         kotlinx.coroutines.withContext(Dispatchers.IO) {
-            if (path == null) return@withContext DiagnosticResult(name, "$purpose — not found", DiagnosticLevel.FAIL)
+            if (path == null) return@withContext DiagnosticResult(name, t("{0} — not found", purpose), DiagnosticLevel.FAIL)
             val detail = runCatching {
                 val process = ProcessBuilder(path.toString(), "--version").redirectErrorStream(true).start()
                 if (!process.waitFor(8, TimeUnit.SECONDS)) {
@@ -4919,10 +4947,10 @@ class AppState(
                 }
                 process.inputStream.bufferedReader().useLines { lines -> lines.firstOrNull { it.isNotBlank() } }.orEmpty()
                     .take(90)
-            }.getOrElse { error -> "Found, but check failed: ${error.message}" }
+            }.getOrElse { error -> t("Found, but check failed: {0}", error.message) }
             DiagnosticResult(
                 name,
-                detail.ifBlank { "Available at $path" },
+                detail.ifBlank { t("Available at {0}", path) },
                 if (detail.startsWith("Found, but")) DiagnosticLevel.WARNING else DiagnosticLevel.PASS,
             )
         }
@@ -4931,9 +4959,9 @@ class AppState(
         runCatching {
             val directory = SettingsRepository.defaultSettingsPath()?.parent ?: error("No settings directory")
             Files.createDirectories(directory)
-            check(Files.isWritable(directory)) { "Directory is read-only" }
-            DiagnosticResult("Storage", "Writable: $directory", DiagnosticLevel.PASS)
-        }.getOrElse { DiagnosticResult("Storage", it.message ?: "Storage check failed", DiagnosticLevel.FAIL) }
+            check(Files.isWritable(directory)) { t("Directory is read-only") }
+            DiagnosticResult(t("Storage"), t("Writable: {0}", directory), DiagnosticLevel.PASS)
+        }.getOrElse { DiagnosticResult(t("Storage"), it.message ?: t("Storage check failed"), DiagnosticLevel.FAIL) }
     }
 
     fun loadLyrics(track: Track, forceRefresh: Boolean = false) {
@@ -4956,7 +4984,7 @@ class AppState(
                 loading = false,
                 outcomes = outcomes,
                 selectedProvider = opening?.provider,
-                errorMessage = if (opening == null) "No lyrics provider found a match for this track." else null,
+                errorMessage = if (opening == null) t("No lyrics provider found a match for this track.") else null,
             )
         }
     }
@@ -4977,6 +5005,38 @@ class AppState(
         }
     }
 
+    private val letters = app.noctorium.lyrics.Letters()
+
+    /** Whether lyrics in another script have a second line in Latin letters under each: see [app.noctorium.lyrics.Letters]. */
+    fun setLyricsInLatin(on: Boolean) = updatePreferences { copy(lyricsInLatin = on) }
+
+    /** Adds the Latin letters to the lyrics shown, or takes them off, so every player only has to draw what is there. */
+    private fun observeLyricsLetters() {
+        scope.launch {
+            combine(mutableLyrics, mutableSettings.map { it.preferences.lyricsInLatin }.distinctUntilChanged()) { lyrics, on -> lyrics to on }.collectLatest { (lyrics, on) ->
+                val lines = lyrics.outcomes.firstOrNull { it.provider == lyrics.selectedProvider }?.result?.lines.orEmpty()
+                if (!on) return@collectLatest mutableLyrics.update { it.withLetters(null) { null } }
+                if (lyrics.lettersProblem != null || !lyrics.foreign || lines.any { it.romanised != null }) return@collectLatest
+                val latin = letters.of(lines.map { it.text })
+                mutableLyrics.update { now ->
+                    if (now.trackKey != lyrics.trackKey) now
+                    else if (latin == null) now.copy(lettersProblem = t("Latin letters could not be had right now."))
+                    else now.withLetters(lyrics.selectedProvider, latin::getOrNull)
+                }
+            }
+        }
+    }
+
+    /** With [letter] for each line of [provider]'s lyrics, or of everybody's for null. */
+    private fun LyricsUiState.withLetters(provider: LyricsProviderId?, letter: (Int) -> String?) = copy(
+        lettersProblem = null,
+        outcomes = outcomes.map { outcome ->
+            val result = outcome.result
+            if (result == null || (provider != null && outcome.provider != provider)) outcome
+            else outcome.copy(result = result.copy(lines = result.lines.mapIndexed { index, line -> line.copy(romanised = letter(index)) }))
+        },
+    )
+
     /** Goes back to opening every song on whichever source has the best answer. */
     fun clearPreferredLyricsProvider() {
         if (mutableSettings.value.preferences.lyricsProvider != null) {
@@ -4991,8 +5051,8 @@ class AppState(
             }.onFailure { error ->
                 // Said where the lyrics are, which is where most of these opens come from, and as a notice,
                 // which is shown wherever a page was opened from -- a song's menu, a playlist, Settings.
-                mutableLyrics.update { it.copy(errorMessage = error.message ?: "Could not open the lyrics source") }
-                libraryNotice("Could not open that page: ${error.message ?: "no browser answered"}")
+                mutableLyrics.update { it.copy(errorMessage = error.message ?: t("Could not open the lyrics source")) }
+                libraryNotice(t("Could not open that page: {0}", error.message ?: t("no browser answered")))
             }
         }
     }
@@ -5000,7 +5060,9 @@ class AppState(
     private fun browseSecureUrl(url: String) = system.openUrl(url)
 
     fun refreshHome() {
-        scope.launch {
+        // An earlier fetch still running must not land on top of this one.
+        homeFetch?.cancel()
+        homeFetch = scope.launch {
             mutableUi.update { it.copy(homeLoading = true) }
             val homeProviders = providers.filter { it.type != ProviderType.YOUTUBE_VIDEO }
             // Personal rows first: what the account actually holds beats a canned search query.
@@ -5159,7 +5221,7 @@ class AppState(
         val likes = if (username.isBlank()) emptyList() else listOf(
             Playlist(
                 id = "likes",
-                title = "Liked tracks",
+                title = t("Liked tracks"),
                 provider = ProviderType.SOUNDCLOUD,
                 ownerName = username,
                 sourceUrl = "https://soundcloud.com/$username/likes",
@@ -5177,10 +5239,10 @@ class AppState(
         val taste = mutableSettings.value.preferences.taste
         if (taste.isEmpty || history.value.size >= TASTE_ROWS_UNTIL) return@supervisorScope emptyList()
         val artists = taste.artists.take(4).map { name ->
-            async { HomeSection("taste:artist:$name", "For you: $name", ProviderType.YOUTUBE_MUSIC, "Because you like them", youTubeSongSearch(name, 12)) }
+            async { HomeSection("taste:artist:$name", t("For you: {0}", name), ProviderType.YOUTUBE_MUSIC, t("Because you like them"), youTubeSongSearch(name, 12)) }
         }
         val moods = taste.moods.take(3).map { mood ->
-            async { HomeSection("taste:mood:${mood.name}", "${mood.label} mix", ProviderType.YOUTUBE_MUSIC, "A mood you chose", youTubeSongSearch(mood.search, 12)) }
+            async { HomeSection("taste:mood:${mood.name}", t("{0} mix", mood.label), ProviderType.YOUTUBE_MUSIC, t("A mood you chose"), youTubeSongSearch(mood.search, 12)) }
         }
         (artists + moods).mapNotNull { runCatching { it.await() }.getOrNull()?.takeIf { row -> row.tracks.isNotEmpty() } }
     }
@@ -5211,8 +5273,8 @@ class AppState(
                 add(
                     HomeSection(
                         id = "soundcloud:stream",
-                        title = "From the people you follow",
-                        subtitle = "Your SoundCloud stream",
+                        title = t("From the people you follow"),
+                        subtitle = t("Your SoundCloud stream"),
                         provider = ProviderType.SOUNDCLOUD,
                         tracks = tracks,
                     ),
@@ -5222,8 +5284,8 @@ class AppState(
                 add(
                     HomeSection(
                         id = "soundcloud:likes",
-                        title = "Your likes",
-                        subtitle = "Tracks you liked on SoundCloud",
+                        title = t("Your likes"),
+                        subtitle = t("Tracks you liked on SoundCloud"),
                         provider = ProviderType.SOUNDCLOUD,
                         tracks = tracks,
                     ),
@@ -5540,7 +5602,7 @@ class AppState(
      */
     fun openArtist(artist: Artist, from: Track? = null) {
         val page = artistPageOf(artist, from)
-            ?: return libraryNotice("${artist.provider.displayName} has no page for ${artist.name}.", problem = true)
+            ?: return libraryNotice(t("{0} has no page for {1}.", artist.provider.displayName, artist.name), problem = true)
         openPlaylist(page)
         navigate(Destination.LIBRARY)
     }
@@ -5607,8 +5669,8 @@ class AppState(
                 val collections = profile?.let { runCatching { soundCloudAccount.userCollections(it, clientId) }.getOrNull() }
                 top = collections?.popular.orEmpty().take(POPULAR_SONGS)
                 val sections = listOfNotNull(
-                    collections?.albums?.takeIf { it.isNotEmpty() }?.let { HomeSection("artist:albums", "Albums", ProviderType.SOUNDCLOUD, tracks = emptyList(), playlists = it) },
-                    collections?.playlists?.takeIf { it.isNotEmpty() }?.let { HomeSection("artist:playlists", "Playlists", ProviderType.SOUNDCLOUD, tracks = emptyList(), playlists = it) },
+                    collections?.albums?.takeIf { it.isNotEmpty() }?.let { HomeSection("artist:albums", t("Albums"), ProviderType.SOUNDCLOUD, tracks = emptyList(), playlists = it) },
+                    collections?.playlists?.takeIf { it.isNotEmpty() }?.let { HomeSection("artist:playlists", t("Playlists"), ProviderType.SOUNDCLOUD, tracks = emptyList(), playlists = it) },
                 )
                 val base = if (user == null) known.copy(pageUrl = profile ?: known.pageUrl)
                 else known.copy(picture = user.avatarUrl ?: known.picture, about = user.about, followers = user.followers, pageUrl = user.permalinkUrl)
@@ -5639,7 +5701,7 @@ class AppState(
                 val albums = provider?.let { found -> runCatching { found.search(page.title).playlists }.getOrDefault(emptyList()) }
                     .orEmpty()
                     .filter { it.isAlbumPage() && (it.ownerName == null || namesMatch(it.ownerName!!, page.title)) }
-                known.copy(sections = listOfNotNull(albums.takeIf { it.isNotEmpty() }?.let { HomeSection("artist:albums", "Albums", page.provider, tracks = emptyList(), playlists = it) }))
+                known.copy(sections = listOfNotNull(albums.takeIf { it.isNotEmpty() }?.let { HomeSection("artist:albums", t("Albums"), page.provider, tracks = emptyList(), playlists = it) }))
             }
         }
         return learned to top
@@ -5822,7 +5884,7 @@ class AppState(
                     searchLoading = false,
                     radioStations = found.getOrDefault(emptyList()),
                     errorMessage = found.exceptionOrNull()?.let { why ->
-                        why.message?.takeIf { why is app.noctorium.radio.RadioUnavailable } ?: "Radio Browser could not be reached."
+                        why.message?.takeIf { why is app.noctorium.radio.RadioUnavailable } ?: t("Radio Browser could not be reached.")
                     },
                 )
             }
@@ -5883,13 +5945,13 @@ class AppState(
     fun openTikTok(text: String) {
         val link = app.noctorium.social.TikTok.findLink(text) ?: return
         tikTokJob?.cancel()
-        mutableTikTok.value = app.noctorium.social.TikTokFinding.Working("Reading the TikTok…")
+        mutableTikTok.value = app.noctorium.social.TikTokFinding.Working(t("Reading the TikTok…"))
         tikTokJob = scope.launch {
             mutableTikTok.value = try {
                 val sound = app.noctorium.social.TikTok.open(link)
                 var found: Track? = null
                 if (!sound.original) {
-                    mutableTikTok.value = app.noctorium.social.TikTokFinding.Working("Looking for “${sound.title}”…")
+                    mutableTikTok.value = app.noctorium.social.TikTokFinding.Working(t("Looking for “{0}”…", sound.title))
                     found = playableFound(app.noctorium.songfind.FoundSong(title = sound.title, artist = sound.author))
                 }
                 val keptAs = soundTrack(sound, sound.title)
@@ -5900,7 +5962,7 @@ class AppState(
                 }
                 val decode = soundDecoder
                 if (found == null && file != null && decode != null) {
-                    mutableTikTok.value = app.noctorium.social.TikTokFinding.Working("Asking Shazam…")
+                    mutableTikTok.value = app.noctorium.social.TikTokFinding.Working(t("Asking Shazam…"))
                     val samples = runCatching { decode(file) }.getOrNull()
                     val heard = samples?.let { runCatching { app.noctorium.songfind.Shazam().identify(it) }.getOrNull() }
                     found = heard?.let { playableFound(it) }
@@ -5910,17 +5972,17 @@ class AppState(
                         file?.let { withContext(Dispatchers.IO) { Files.deleteIfExists(it) } }
                         keepFromTikTok(found)
                         if (canKeep(found)) downloadTrack(found)
-                        app.noctorium.social.TikTokFinding.Done("${found.title} by ${found.artistLine} is in “$FROM_TIKTOK”.", found)
+                        app.noctorium.social.TikTokFinding.Done(t("{0} by {1} is in “{2}”.", found.title, found.artistLine, FROM_TIKTOK), found)
                     }
                     file != null -> app.noctorium.social.TikTokFinding.Naming(sound, file)
-                    else -> app.noctorium.social.TikTokFinding.Failed("Nobody knows that TikTok's sound, and TikTok gives no audio for it to keep.")
+                    else -> app.noctorium.social.TikTokFinding.Failed(t("Nobody knows that TikTok's sound, and TikTok gives no audio for it to keep."))
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: app.noctorium.social.TikTokException) {
                 app.noctorium.social.TikTokFinding.Failed(error.message.orEmpty())
             } catch (error: Exception) {
-                app.noctorium.social.TikTokFinding.Failed(readableFailure(error, "Could not open that TikTok."))
+                app.noctorium.social.TikTokFinding.Failed(readableFailure(error, t("Could not open that TikTok.")))
             }
         }
     }
@@ -5933,9 +5995,9 @@ class AppState(
         scope.launch {
             mutableTikTok.value = if (downloads.keep(track, naming.file)) {
                 keepFromTikTok(track)
-                app.noctorium.social.TikTokFinding.Done("“$title” is in “$FROM_TIKTOK”.", track)
+                app.noctorium.social.TikTokFinding.Done(t("“{0}” is in “{1}”.", title, FROM_TIKTOK), track)
             } else {
-                app.noctorium.social.TikTokFinding.Failed("The sound could not be kept: there is no downloads folder here.")
+                app.noctorium.social.TikTokFinding.Failed(t("The sound could not be kept: there is no downloads folder here."))
             }
         }
     }
@@ -5988,17 +6050,17 @@ class AppState(
     val radio: StateFlow<RadioState> = mutableRadio.asStateFlow()
 
     /** A radio from [track]: it, then what its service (or YouTube Music) suggests after it. */
-    fun startRadio(track: Track) = startRadioWith("${track.title} radio", track) {
+    fun startRadio(track: Track) = startRadioWith(t("{0} radio", track.title), track) {
         suggestionsAfter(track, mutableSettings.value.preferences.autoplayFrom).first
     }
 
     /** A radio from an artist, by name: YouTube Music's radio from their best-known song. */
-    fun startArtistRadio(name: String) = startRadioWith("$name radio", null) {
+    fun startArtistRadio(name: String) = startRadioWith(t("{0} radio", name), null) {
         youTubeSongSearch(name, 1).firstOrNull()?.let { listOf(it) + youTubeRadio(it.id) }.orEmpty()
     }
 
     /** A radio for a [Mood]: YouTube Music's radio from one of the songs its search finds for it. */
-    fun startMoodRadio(mood: Mood) = startRadioWith("${mood.label} radio", null) {
+    fun startMoodRadio(mood: Mood) = startRadioWith(t("{0} radio", mood.label), null) {
         youTubeSongSearch(mood.search, 5).randomOrNull()?.let { listOf(it) + youTubeRadio(it.id) }.orEmpty()
     }
 
@@ -6016,7 +6078,7 @@ class AppState(
             val mixed = RadioMix.mix(found.filterNot { it.queueKey == seed?.queueKey }, familiarSongs(), mutableSettings.value.preferences.radioFamiliarPercent)
             val list = listOfNotNull(seed) + mixed
             if (list.isEmpty()) {
-                mutableRadio.value = RadioState(problem = "Nothing came back for $name. Is the internet there?")
+                mutableRadio.value = RadioState(problem = t("Nothing came back for {0}. Is the internet there?", name))
                 return@launch
             }
             play(list.first(), PlaybackOrigin.QUEUE, list)
@@ -6074,7 +6136,7 @@ class AppState(
         if (taste.isEmpty) return
         // Home was read before there was a taste to make rows from.
         refreshHome()
-        startRadioWith("Your first mix", null) {
+        startRadioWith(t("Your first mix"), null) {
             supervisorScope {
                 val fromArtists = taste.artists.take(4).map { name ->
                     async { runCatching { youTubeSongSearch(name, 1).firstOrNull()?.let { listOf(it) + youTubeRadio(it.id).take(6) } }.getOrNull().orEmpty() }
@@ -6239,7 +6301,7 @@ class AppState(
         val match = ReferenceMatch.choose(if (preview) track.copy(durationMs = null) else track, candidates) ?: return track
         val elsewhere = ReferenceMatch.resolved(track, match)
         queue.replace(track.queueKey, elsewhere)
-        likeMessage("$refusal Playing it from YouTube Music instead.")
+        likeMessage(t("{0} Playing it from YouTube Music instead.", refusal))
         return elsewhere
     }
 
@@ -6641,9 +6703,9 @@ class AppState(
                     youTubeRadio(seed.id) to YOUTUBE_RADIO
                 seed.provider == ProviderType.SOUNDCLOUD ->
                     soundCloudClientIds.clientId()?.let { soundCloudRelated.related(seed, it, AUTOPLAY_BATCH + 5) }.orEmpty() to
-                        "Related on SoundCloud"
+                        t("Related on SoundCloud")
                 seed.provider == ProviderType.BANDCAMP ->
-                    bandcamp.getRecommendations(context) to "More from ${seed.artistLine} on Bandcamp"
+                    bandcamp.getRecommendations(context) to t("More from {0} on Bandcamp", seed.artistLine)
 
                 else -> youTubeRadioFor(seed) to YOUTUBE_RADIO
             }
@@ -6678,7 +6740,7 @@ class AppState(
                 async { spotifyClient.albumTracks(album.id.removePrefix(SpotifyClient.ALBUM_PREFIX), token).valueOrNull().orEmpty() }
             }.awaitAll().flatten()
         }
-        return songs.filterNot { it.id == seed.id }.shuffled() to "More from ${artist.name} on Spotify"
+        return songs.filterNot { it.id == seed.id }.shuffled() to t("More from {0} on Spotify", artist.name)
     }
 
     /**
@@ -6690,7 +6752,7 @@ class AppState(
         val provider = providers.firstOrNull { it.type == seed.provider } ?: return emptyList<Track>() to null
         val context = PlaybackContext(seed.provider, PlaybackOrigin.QUEUE, seedTrackId = seed.id)
         return provider.getRecommendations(context).filterNot { it.id == seed.id } to
-            "Suggested by ${seed.provider.displayName}"
+            t("Suggested by {0}", seed.provider.displayName)
     }
 
     /**
@@ -6945,7 +7007,7 @@ class AppState(
      */
     fun useNoctoriumSession(token: String) = authenticateNoctorium {
         val user = accountClient.whoAmI(token.trim())
-        if (user == null) AccountResult.Refused("The service did not recognise that session.")
+        if (user == null) AccountResult.Refused(t("The service did not recognise that session."))
         else AccountResult.Success(user, token.trim())
     }
 
@@ -6976,7 +7038,7 @@ class AppState(
         val waiting = mutableAccount.value.verification ?: return
         scope.launch {
             val problem = accountClient.sendTelegramCode(waiting)
-            mutableAccount.update { it.copy(message = problem ?: "Sent. Check Telegram for the code.") }
+            mutableAccount.update { it.copy(message = problem ?: t("Sent. Check Telegram for the code.")) }
         }
     }
 
@@ -6988,14 +7050,14 @@ class AppState(
             // Everything the account does reads the token back from there, so without it this is not signed in.
             SettingsLog.event("session_not_kept", mapOf("error" to describeFailure(problem)))
             mutableAccount.update {
-                it.copy(busy = false, deviceSignIn = null, verification = null, message = "Your sign-in could not be saved: ${describeFailure(problem)}")
+                it.copy(busy = false, deviceSignIn = null, verification = null, message = t("Your sign-in could not be saved: {0}", describeFailure(problem)))
             }
             return
         }
         mutableAccount.update {
             it.copy(
                 user = result.user, busy = false, deviceSignIn = null, verification = null,
-                message = "Signed in as ${result.user.displayName}.",
+                message = t("Signed in as {0}.", result.user.displayName),
             )
         }
         prepareConnect()
@@ -7003,6 +7065,7 @@ class AppState(
         refreshListeningStats()
         scope.launch { syncScrobblersWithAccount(result.token) }
         scope.launch { pullRecent(result.token) }
+        mutableSettings.value.preferences.let { if (!it.settingsSync && !it.settingsSyncAsked) mutableSettingsSync.value = SettingsSyncState(offer = true) }
     }
 
     /**
@@ -7055,7 +7118,7 @@ class AppState(
             mutableAccount.update { it.copy(busy = true, message = null) }
             val start = accountClient.startDeviceSignIn()
             if (start == null) {
-                mutableAccount.update { it.copy(busy = false, message = "Could not reach the Noctorium service.") }
+                mutableAccount.update { it.copy(busy = false, message = t("Could not reach the Noctorium service.")) }
                 return@launch
             }
             val expires = System.currentTimeMillis() + start.expiresInSeconds * 1000
@@ -7072,7 +7135,7 @@ class AppState(
                     DeviceSignInPoll.Waiting, DeviceSignInPoll.Unreachable -> Unit
                 }
             }
-            mutableAccount.update { it.copy(deviceSignIn = null, message = "The code expired. Start again for a new one.") }
+            mutableAccount.update { it.copy(deviceSignIn = null, message = t("The code expired. Start again for a new one.")) }
         }
     }
 
@@ -7097,10 +7160,15 @@ class AppState(
         // from an account it is no longer signed in to.
         connectManager.forgetKey()
         leaveRoom()
+        // The next account is asked about its own settings.
+        settingsSync.forget()
+        mutableSettingsSync.value = SettingsSyncState()
+        updatePreferences { copy(settingsSync = false, settingsSyncAsked = false) }
+        mutableFriendsPlaying.value = emptyList()
         peopleJob?.cancel()
         mutablePeople.value = PeopleState()
         unreportedPlays.clear()
-        mutableAccount.value = NoctoriumAccountState(message = "Signed out of your Noctorium account.")
+        mutableAccount.value = NoctoriumAccountState(message = t("Signed out of your Noctorium account."))
     }
 
     fun clearNoctoriumMessage() = mutableAccount.update { it.copy(message = null) }
@@ -7119,10 +7187,151 @@ class AppState(
 
     /** Asks the login bot for a code to prove a change with, when the account's two-step verification uses Telegram. */
     fun sendNoctoriumProfileTelegramCode() = profileChange { token ->
-        accountClient.sendProfileTelegramCode(token)?.let { ProfileChange(error = it) } ?: ProfileChange(error = "Sent. Check Telegram for the code.")
+        accountClient.sendProfileTelegramCode(token)?.let { ProfileChange(error = it) } ?: ProfileChange(error = t("Sent. Check Telegram for the code."))
     }
 
     fun clearNoctoriumProfileError() = mutableAccount.update { it.copy(profileError = null) }
+
+    // --- Settings: a backup file, and the same on every device ---
+
+    private val settingsSync = SettingsSync()
+    private val mutableSettingsSync = MutableStateFlow(SettingsSyncState())
+    val settingsSyncState: StateFlow<SettingsSyncState> = mutableSettingsSync.asStateFlow()
+
+    /** The offer after signing in, answered with no: not asked again until somebody signs in anew. */
+    fun declineSettingsSync() {
+        mutableSettingsSync.value = SettingsSyncState()
+        updatePreferences { copy(settingsSyncAsked = true) }
+    }
+
+    /**
+     * Keeps settings with the account, or stops. Switched on with settings on the account already, it first asks whose to
+     * keep ([SettingsSyncState.choose]), answered by [chooseSettings]. Switched off, the account's stay for the others.
+     */
+    fun setSettingsSync(on: Boolean) {
+        if (!on) {
+            settingsSync.forget()
+            mutableSettingsSync.value = SettingsSyncState()
+            updatePreferences { copy(settingsSync = false, settingsSyncAsked = true) }
+            return
+        }
+        settingsSyncStep { account, token ->
+            val kept = accountClient.settingsStore(token).kept() ?: return@settingsSyncStep t("Could not reach your account.")
+            if (kept.settings != null) mutableSettingsSync.update { it.copy(choose = true) }
+            else if (!settingsSync.sendAll(account, accountClient.settingsStore(token), mutableSettings.value.preferences)) return@settingsSyncStep t("Your settings could not be saved to your account.")
+            else updatePreferences { copy(settingsSync = true, settingsSyncAsked = true) }
+            null
+        }
+    }
+
+    /** Whose settings to keep, when both the account and this device have some. The others are gone, so a backup is kept: [undoRestore]. */
+    fun chooseSettings(theAccounts: Boolean) = settingsSyncStep { account, token ->
+        val store = accountClient.settingsStore(token)
+        settingsSync.forget()
+        if (theAccounts) keepForUndo()
+        val done = if (theAccounts) settingsSync.sync(account, store, ::changeSettings) else settingsSync.sendAll(account, store, mutableSettings.value.preferences)
+        if (!done) return@settingsSyncStep t("Could not reach your account.")
+        updatePreferences { copy(settingsSync = true, settingsSyncAsked = true) }
+        mutableSettingsSync.value = SettingsSyncState()
+        null
+    }
+
+    /** Takes the kept settings off the account; every device keeps its own, and this one stops syncing. */
+    fun deleteSyncedSettings() = settingsSyncStep { _, token ->
+        if (!accountClient.forgetSettings(token)) return@settingsSyncStep t("Could not reach your account.")
+        setSettingsSync(false)
+        mutableSettings.update { it.copy(message = t("Your account keeps no settings any more.")) }
+        null
+    }
+
+    private fun settingsSyncStep(step: suspend (account: Long, token: String) -> String?) {
+        val account = mutableAccount.value.user?.id ?: return
+        if (mutableSettingsSync.value.busy) return
+        mutableSettingsSync.update { it.copy(offer = false, busy = true, problem = null) }
+        scope.launch {
+            val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
+            val problem = if (token.isNullOrBlank()) t("Sign in again first.") else step(account, token)
+            mutableSettingsSync.update { it.copy(busy = false, problem = problem) }
+        }
+    }
+
+    /** Settings from elsewhere, put in place in one step and told to whatever does not watch them. */
+    private fun changeSettings(change: (NoctoriumPreferences) -> NoctoriumPreferences): NoctoriumPreferences {
+        var changed = mutableSettings.value.preferences
+        updatePreferences { change(this).also { changed = it } }
+        discordPresence.apply(changed.discord, playback.value, scope)
+        return changed
+    }
+
+    /** While it is on: a few seconds after a setting changed here, and now and then for what changed elsewhere. */
+    private fun observeSettingsForSync() {
+        scope.launch {
+            combine(mutableSettings.map { it.preferences }.distinctUntilChanged(), mutableAccount.map { it.user?.id }.distinctUntilChanged()) { preferences, account ->
+                if (preferences.settingsSync && account != null) account to TravellingSettings.of(preferences) else null
+            }.distinctUntilChanged().collectLatest { now ->
+                val account = now?.first ?: return@collectLatest
+                while (true) {
+                    delay(SETTINGS_SETTLE_MS)
+                    // Once begun it is finished: stopped between changing the settings here and saying so, it would begin again for nothing.
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
+                        if (!token.isNullOrBlank()) runCatching { settingsSync.sync(account, accountClient.settingsStore(token), ::changeSettings) }
+                    }
+                    delay(SETTINGS_RENEW_MS)
+                }
+            }
+        }
+    }
+
+    /** This device's settings as a backup file's text: see [TravellingSettings]. */
+    fun settingsBackup(): String = TravellingSettings.backup(mutableSettings.value.preferences)
+
+    /** What restoring [backup] would change, by name; null for a file that is not a backup. */
+    fun settingsBackupChanges(backup: String): List<String>? = TravellingSettings.read(backup)?.let { TravellingSettings.changes(mutableSettings.value.preferences, it) }
+
+    fun restoreSettings(backup: String) {
+        val values = TravellingSettings.read(backup) ?: return
+        keepForUndo()
+        changeSettings { TravellingSettings.onto(it, values) }
+        mutableSettings.update { it.copy(message = t("Settings restored.")) }
+    }
+
+    private val beforeRestore: Path? get() = AppDirectories.resolve("settings-before-restore.json")
+    private val mutableCanUndoRestore = MutableStateFlow(beforeRestore?.let { java.nio.file.Files.exists(it) } == true)
+    val canUndoRestore: StateFlow<Boolean> = mutableCanUndoRestore.asStateFlow()
+
+    private fun keepForUndo() {
+        beforeRestore?.let { path -> mutableCanUndoRestore.value = runCatching { app.noctorium.platform.TextFiles.write(path, settingsBackup()) }.isSuccess }
+    }
+
+    /** The settings from before the last restore, or before the account's were taken. */
+    fun undoRestore() {
+        val path = beforeRestore ?: return
+        val values = app.noctorium.platform.TextFiles.read(path)?.let(TravellingSettings::read)
+        runCatching { java.nio.file.Files.deleteIfExists(path) }
+        mutableCanUndoRestore.value = false
+        if (values != null) changeSettings { TravellingSettings.onto(it, values) }
+    }
+
+    // --- Friends: what they are playing ---
+
+    private val mutableFriendsPlaying = MutableStateFlow<List<Person>>(emptyList())
+
+    /** Home's Friends row: the friends who show what they play and are playing now, each with their song and perhaps their room. */
+    val friendsPlaying: StateFlow<List<Person>> = mutableFriendsPlaying.asStateFlow()
+
+    /** Asks who is playing what, again every minute, for as long as it is waited for: while Home is on the screen. */
+    suspend fun followFriends() {
+        mutableAccount.map { it.user?.id }.distinctUntilChanged().collectLatest { account ->
+            if (account == null) return@collectLatest mutableFriendsPlaying.update { emptyList() }
+            while (true) {
+                val reply = withPeopleToken(accountClient::friendsActivity)
+                // Out of reach for a moment: the row stays as it was.
+                if (reply.error == null) mutableFriendsPlaying.value = reply.people.filter { it.nowPlaying != null }
+                delay(FRIENDS_EVERY_MS)
+            }
+        }
+    }
 
     // --- People: finding and following others ---
 
@@ -7156,7 +7365,7 @@ class AppState(
 
     private suspend fun withPeopleToken(ask: suspend (String) -> PeopleReply): PeopleReply {
         val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
-        return if (token.isNullOrBlank()) PeopleReply(error = "Sign in again first.") else ask(token)
+        return if (token.isNullOrBlank()) PeopleReply(error = t("Sign in again first.")) else ask(token)
     }
 
     private var personJob: Job? = null
@@ -7186,7 +7395,7 @@ class AppState(
     fun playWhatTheyPlay(track: app.noctorium.account.PersonTrack) {
         scope.launch {
             val found = playableFound(app.noctorium.songfind.FoundSong(title = track.title, artist = track.artist))
-            if (found == null) mutableUi.update { it.copy(errorMessage = "\"${track.title}\" was not found to play here.") }
+            if (found == null) mutableUi.update { it.copy(errorMessage = t("\"{0}\" was not found to play here.", track.title)) }
             else playFromSearch(found)
         }
     }
@@ -7219,10 +7428,10 @@ class AppState(
         scope.launch {
             mutableAccount.update { it.copy(profileBusy = true, profileError = null) }
             val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
-            val change = if (token.isNullOrBlank()) ProfileChange(error = "Sign in again first.") else send(token)
+            val change = if (token.isNullOrBlank()) ProfileChange(error = t("Sign in again first.")) else send(token)
             if (change.deleted) {
                 signOutOfNoctorium()
-                mutableAccount.update { it.copy(message = "Your Noctorium account is deleted.") }
+                mutableAccount.update { it.copy(message = t("Your Noctorium account is deleted.")) }
                 return@launch
             }
             val kept = change.token?.also { fresh -> withContext(Dispatchers.IO) { runCatching { credentials.put(NOCTORIUM_TOKEN, fresh) } } } ?: token
@@ -7262,7 +7471,7 @@ class AppState(
                     it.copy(
                         checking = false,
                         available = null,
-                        message = if (quietly) null else "This is the newest Noctorium.",
+                        message = if (quietly) null else t("This is the newest Noctorium."),
                     )
                 }
                 is UpdateCheck.Failed -> mutableUpdates.update {
@@ -7291,7 +7500,7 @@ class AppState(
         val update = mutableUpdates.value.available ?: return
         val file = update.file
         if (file == null || !updateInstaller.channel.canInstallItself) {
-            mutableUpdates.update { it.copy(message = "Open the release page to get this one.") }
+            mutableUpdates.update { it.copy(message = t("Open the release page to get this one.")) }
             return
         }
         if (mutableUpdates.value.busy) return
@@ -7307,6 +7516,19 @@ class AppState(
         }
     }
 
+    /** Opens Noctorium's page for a new issue with [report] filled in, for the listener to read there and send. */
+    fun reportCrash(report: app.noctorium.diagnostics.CrashReport) {
+        app.noctorium.diagnostics.CrashLog.dismiss()
+        runCatching { system.openUrl(app.noctorium.diagnostics.CrashLog.issueUrl(report)) }
+            .onFailure { mutableSettings.update { it.copy(message = t("Could not open the browser. Copy the report instead.")) } }
+    }
+
+    fun copyCrash(report: app.noctorium.diagnostics.CrashReport) {
+        runCatching { system.copyToClipboard(report.text) }
+            .onSuccess { mutableSettings.update { it.copy(message = t("Report copied.")) } }
+            .onFailure { mutableSettings.update { it.copy(message = t("Could not reach the clipboard.")) } }
+    }
+
     /**
      * Opens the release in a browser.
      *
@@ -7317,7 +7539,7 @@ class AppState(
     fun openReleasePage() {
         val url = mutableUpdates.value.available?.pageUrl?.takeIf(String::isNotBlank) ?: RELEASES_PAGE
         runCatching { system.openUrl(url) }
-            .onFailure { mutableUpdates.update { state -> state.copy(message = "Could not open $url") } }
+            .onFailure { mutableUpdates.update { state -> state.copy(message = t("Could not open {0}", url)) } }
     }
 
     /**
@@ -7414,7 +7636,7 @@ class AppState(
     fun copyRoomLink() {
         val link = together.value.link ?: return
         runCatching { system.copyToClipboard(link) }
-        likeMessage("Link copied. Send it to your friends.")
+        likeMessage(t("Link copied. Send it to your friends."))
     }
 
     /** Whether everyone in the room has the controls, or the host alone; the host's to say. */
@@ -7429,14 +7651,14 @@ class AppState(
 
     /** False, said so, for what a room does not have: shuffle, repeat and clearing belong to a listener's own queue. */
     private fun notInRoom(): Boolean {
-        if (inRoom()) togetherManager.say("That is for your own queue. Leave the room to use it.")
+        if (inRoom()) togetherManager.say(t("That is for your own queue. Leave the room to use it."))
         return !inRoom()
     }
 
     /** True, said so, when the host has kept the controls. */
     private fun notTheirs(): Boolean {
         if (together.value.mayControl) return false
-        togetherManager.say("Only the host has the controls in this room. You can still add songs.")
+        togetherManager.say(t("Only the host has the controls in this room. You can still add songs."))
         return true
     }
 
@@ -7451,7 +7673,7 @@ class AppState(
     private fun roomPlayPause() {
         val room = together.value.view?.room ?: return
         when {
-            room.song == null -> togetherManager.say("Add a song to start.")
+            room.song == null -> togetherManager.say(t("Add a song to start."))
             !room.playing -> roomDo(RoomAction.simple("play"))
             // Paused here and not in the room: this listener's own pause, undone.
             playback.value.status == PlaybackStatus.PAUSED -> togetherManager.catchUp()
@@ -7467,7 +7689,7 @@ class AppState(
         scope.launch {
             val playable = if (track.provider.isReference) resolveReference(track) ?: return@launch else track
             val song = playable.toRoomSong()
-            if (song == null) togetherManager.say("A room plays songs from YouTube Music, YouTube and SoundCloud. ${playable.title} is from ${playable.provider.displayName}.")
+            if (song == null) togetherManager.say(t("A room plays songs from YouTube Music, YouTube and SoundCloud. {0} is from {1}.", playable.title, playable.provider.displayName))
             else {
                 togetherManager.send(RoomAction.add(song, next, now))
                 if (at > 0) togetherManager.send(RoomAction.seek(at))
@@ -7662,14 +7884,14 @@ class AppState(
     suspend fun yearInReview(): app.noctorium.account.YearInReview? {
         if (withContext(Dispatchers.IO) { storedNoctoriumToken() } == null) return null
         val year = accountStats(app.noctorium.account.StatsRange.YEAR) ?: return null
-        return app.noctorium.account.YearInReview.from(year, "Your year")
-            ?: accountStats(app.noctorium.account.StatsRange.MONTH)?.let { app.noctorium.account.YearInReview.from(it, "Your month") }
+        return app.noctorium.account.YearInReview.from(year, t("Your year"))
+            ?: accountStats(app.noctorium.account.StatsRange.MONTH)?.let { app.noctorium.account.YearInReview.from(it, t("Your month")) }
     }
 
     /** Why there is no year in review to show. */
     suspend fun yearInReviewProblem(): String =
-        if (withContext(Dispatchers.IO) { storedNoctoriumToken() } == null) "Sign in to your Noctorium account to see your year: it is made from your stats."
-        else "Not enough plays yet, or your stats could not be reached. Play some more and look again."
+        if (withContext(Dispatchers.IO) { storedNoctoriumToken() } == null) t("Sign in to your Noctorium account to see your year: it is made from your stats.")
+        else t("Not enough plays yet, or your stats could not be reached. Play some more and look again.")
 
     fun refreshListeningStats() {
         scope.launch {
@@ -7694,7 +7916,7 @@ class AppState(
             provider = track.provider.name,
             trackId = track.id,
             title = track.title,
-            artist = track.artistLine.ifBlank { "Unknown artist" },
+            artist = track.artistLine.ifBlank { t("Unknown artist") },
             msPlayed = positionMs.coerceAtLeast(0),
             playedAt = Instant.now(),
         )
@@ -7728,15 +7950,19 @@ class AppState(
      */
     private fun observeRemotePresence() {
         scope.launch {
-            playback
-                .map { state -> state.track.takeIf { state.status == PlaybackStatus.PLAYING || state.status == PlaybackStatus.RESOLVING } }
-                .distinctUntilChanged { a, b -> a?.queueKey == b?.queueKey }
-                .collectLatest { track ->
+            combine(
+                playback
+                    .map { state -> state.track.takeIf { state.status == PlaybackStatus.PLAYING || state.status == PlaybackStatus.RESOLVING } }
+                    .distinctUntilChanged { a, b -> a?.queueKey == b?.queueKey },
+                // The room, for friends to join in, said only by somebody who shows them what they play.
+                combine(together, mutableAccount) { room, account -> room.code.takeIf { account.user?.friendsActivity == true } }.distinctUntilChanged(),
+            ) { track, room -> track to room }
+                .collectLatest { (track, room) ->
                     kotlinx.coroutines.delay(NOW_PLAYING_SETTLE_MS)
                     while (true) {
                         if (mutableAccount.value.user != null) {
                             val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
-                            if (!token.isNullOrBlank()) runCatching { accountClient.nowPlaying(token, track?.let(::nowPlayingReport)) }
+                            if (!token.isNullOrBlank()) runCatching { accountClient.nowPlaying(token, track?.let(::nowPlayingReport), room) }
                         }
                         if (track == null) break
                         kotlinx.coroutines.delay(NOW_PLAYING_RENEW_MS)
@@ -7923,25 +8149,25 @@ class AppState(
         linkJob = scope.launch {
             try {
                 val link = shortLinks.expand(found)
-                    ?: throw BackendException("That share link does not lead to a song or a playlist.")
+                    ?: throw BackendException(t("That share link does not lead to a song or a playlist."))
                 // Where a Spotify playlist's songs were read from its public page, that page's copy: what it is
                 // called, and whether it was cut short.
                 var publicPage: app.noctorium.spotify.SpotifyPublicList? = null
                 val tracks = when {
                     // Read by its own client, which finds the song, the album or the artist behind the address.
                     link.provider == ProviderType.BANDCAMP -> bandcamp.tracksAt(link.url)
-                        .ifEmpty { throw BackendException("That Bandcamp page has nothing on it that can be played.") }
+                        .ifEmpty { throw BackendException(t("That Bandcamp page has nothing on it that can be played.")) }
                     // Spotify is read by its own client: a playlist or album from its public
                     // page when there is no sign-in to read it through.
                     link.provider == ProviderType.SPOTIFY -> spotifyLinkTracks(link)
                         .also { publicPage = it.publicPage }.tracks
-                        .ifEmpty { throw BackendException("That Spotify link has nothing in it that can be played.") }
+                        .ifEmpty { throw BackendException(t("That Spotify link has nothing in it that can be played.")) }
 
                     // Read by their own clients, and matched on YouTube Music as they are played.
                     link.provider.isReference -> referenceLinkTracks(link)
-                        .ifEmpty { throw BackendException("That ${link.provider.displayName} link has nothing in it that can be played.") }
+                        .ifEmpty { throw BackendException(t("That {0} link has nothing in it that can be played.", link.provider.displayName)) }
                     link.kind == LinkKind.PLAYLIST -> ytDlp.listTracks(link.provider, link.url)
-                        .ifEmpty { throw BackendException("That playlist has nothing in it that can be played, or it is private.") }
+                        .ifEmpty { throw BackendException(t("That playlist has nothing in it that can be played, or it is private.")) }
                     else -> link.placeholderTrack().let { placeholder ->
                         if (action == LinkAction.PLAY) placeholder else ytDlp.enrichMetadata(placeholder)
                     }.let(::listOf)
@@ -7963,7 +8189,7 @@ class AppState(
                     // The setup's "Bring your music": a playlist of Noctorium's own, under the name the page gives.
                     LinkAction.KEEP -> persistPlaylists(
                         mutableLibrary.value.localPlaylists +
-                            LocalPlaylist.create(publicPage?.title?.takeIf(String::isNotBlank) ?: "From ${link.provider.displayName}").copy(tracks = tracks),
+                            LocalPlaylist.create(publicPage?.title?.takeIf(String::isNotBlank) ?: t("From {0}", link.provider.displayName)).copy(tracks = tracks),
                     )
                 }
                 val cutShort = publicPage?.mayBeLonger == true
@@ -7974,7 +8200,7 @@ class AppState(
                     tracks,
                     listOfNotNull(
                         linkDoneMessage(action, link, tracks.size),
-                        "Spotify's public page shows only a playlist's first 100 songs.".takeIf { cutShort },
+                        t("Spotify's public page shows only a playlist's first 100 songs.").takeIf { cutShort },
                     ).joinToString(" ").ifBlank { null },
                     canKeepInLibrary = publicPage?.let { !it.isAlbum && !spotifyPublic.isFollowed(it.id) } == true,
                 )
@@ -7993,7 +8219,7 @@ class AppState(
                 throw cancellation
             } catch (error: Exception) {
                 mutableLink.update {
-                    it.copy(status = LinkStatus.FAILED, message = readableFailure(error, "Could not open that link."))
+                    it.copy(status = LinkStatus.FAILED, message = readableFailure(error, t("Could not open that link.")))
                 }
             }
         }
@@ -8012,12 +8238,11 @@ class AppState(
             return try {
                 spotify.open(Playlist(link.id, "", ProviderType.SPOTIFY, sourceUrl = link.url))
             } catch (refused: SpotifyUnavailable) {
-                throw BackendException(spotifyRefusal(refused.message ?: "Spotify would not open that link."))
+                throw BackendException(spotifyRefusal(refused.message ?: t("Spotify would not open that link.")))
             }
         }
         val token = spotifyAccessToken() ?: throw BackendException(
-            "Connect Spotify in Settings to open Spotify ${if (link.kind == LinkKind.TRACK) "songs" else "artists"} " +
-                "from their links. Playlists and albums open without it.",
+            t("Connect Spotify in Settings to open Spotify {0} from their links. Playlists and albums open without it.", if (link.kind == LinkKind.TRACK) "songs" else "artists"),
         )
         return when (link.kind) {
             LinkKind.TRACK -> when (val song = spotifyClient.track(link.id, token)) {
@@ -8039,7 +8264,7 @@ class AppState(
      */
     private suspend fun referenceLinkTracks(link: MusicLink): List<Track> {
         val provider = providers.firstOrNull { it.type == link.provider }
-            ?: throw BackendException("${link.provider.displayName} is not set up here.")
+            ?: throw BackendException(t("{0} is not set up here.", link.provider.displayName))
         return when (link.kind) {
             LinkKind.TRACK -> listOfNotNull(provider.getTrack(link.id))
             else -> provider.getPlaylistTracks(Playlist(link.id, "", link.provider, sourceUrl = link.url))
@@ -8290,14 +8515,14 @@ private fun accountStatusFor(outcome: AccountProbeOutcome): AccountConnectionSta
  * reads as "The playlist does not exist", so the raw text is kept but prefixed with what to actually do.
  */
 internal fun libraryFailureMessage(provider: ProviderType, error: Throwable): String {
-    val raw = (error.message ?: "the request failed").trim().take(220)
+    val raw = (error.message ?: t("the request failed")).trim().take(220)
     // Spotify's are written for a reader already, and some say "private" for a playlist that is, which is not a
     // session that was refused.
     if (error is SpotifyUnavailable) return raw
     val label = providerLabel(provider.accountSlot() ?: provider)
     val signedOut = SIGNED_OUT_MARKERS.any { raw.contains(it, ignoreCase = true) }
     return if (signedOut) {
-        "$label did not accept the saved session. Reconnect it in Settings, then reload. ($raw)"
+        t("{0} did not accept the saved session. Reconnect it in Settings, then reload. ({1})", label, raw)
     } else raw
 }
 
@@ -8312,7 +8537,7 @@ private val SIGNED_OUT_MARKERS = listOf(
     "private",
 )
 
-private val checkTimeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm")
+private val checkTimeFormat: DateTimeFormatter get() = app.noctorium.language.dateFormat("d MMM HH:mm")
 
 private fun formatCheckTime(epochSeconds: Long): String = runCatching {
     checkTimeFormat.format(Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()))
@@ -8366,22 +8591,21 @@ const val TASTE_ROWS_UNTIL = 20
 /** The playlist TikTok links' songs go into. */
 const val FROM_TIKTOK = "From TikTok"
 
-internal const val NOT_A_MUSIC_LINK =
-    "That isn't a link to a song or a playlist. Paste one from YouTube Music, YouTube, SoundCloud, Bandcamp, " +
-        "Spotify, Apple Music, Deezer or Tidal."
+internal val NOT_A_MUSIC_LINK: String get() =
+    t("That isn't a link to a song or a playlist. Paste one from YouTube Music, YouTube, SoundCloud, Bandcamp, Spotify, Apple Music, Deezer or Tidal.")
 
 /**
  * What to say once a link has been dealt with, or null where the screen already shows it: a song that is
  * playing is on the screen, and needs no sentence as well.
  */
 internal fun linkDoneMessage(action: LinkAction, link: MusicLink, count: Int): String? {
-    val what = if (link.kind == LinkKind.PLAYLIST) "$count ${if (count == 1) "track" else "tracks"}" else "the song"
+    val what = if (link.kind == LinkKind.PLAYLIST) app.noctorium.domain.pluralTracks(count) else t("the song")
     return when (action) {
-        LinkAction.PLAY -> if (link.kind == LinkKind.PLAYLIST) "Playing $what from ${link.provider.displayName}." else null
-        LinkAction.QUEUE -> "Added $what to the queue."
-        LinkAction.DOWNLOAD -> "Downloading $what. It will play with no connection once it is done."
-        LinkAction.SAVE -> "Saving $what as a file."
-        LinkAction.KEEP -> "Brought in $what as a playlist in your library."
+        LinkAction.PLAY -> if (link.kind == LinkKind.PLAYLIST) t("Playing {0} from {1}.", what, link.provider.displayName) else null
+        LinkAction.QUEUE -> t("Added {0} to the queue.", what)
+        LinkAction.DOWNLOAD -> t("Downloading {0}. It will play with no connection once it is done.", what)
+        LinkAction.SAVE -> t("Saving {0} as a file.", what)
+        LinkAction.KEEP -> t("Brought in {0} as a playlist in your library.", what)
     }
 }
 
@@ -8459,6 +8683,12 @@ private const val RECENT_SETTLE_MS = 20_000L
 /** How often the account hears the same song again while it plays: well inside Discord's 20-minute session. */
 private const val NOW_PLAYING_RENEW_MS = 5 * 60_000L
 
+/** A change to a setting is sent once no other follows it for this long; the account is asked for others' every so often. */
+private const val SETTINGS_SETTLE_MS = 4_000L
+private const val SETTINGS_RENEW_MS = 10 * 60_000L
+
+private const val FRIENDS_EVERY_MS = 60_000L
+
 /** Where Noctorium opens, chosen in Customization. */
 private fun StartPage.destination(): Destination = when (this) {
     StartPage.HOME -> Destination.HOME
@@ -8513,8 +8743,8 @@ private const val SPOTIFY_HEARTS = 2_000
 /** How many songs autoplay adds to the queue at a time, when it runs out. */
 private const val AUTOPLAY_BATCH = 20
 
-private const val YOUTUBE_RADIO = "YouTube Music radio"
-private const val SPOTIFY_CHOOSES = "Spotify chooses what comes next"
+private val YOUTUBE_RADIO: String get() = t("YouTube Music radio")
+private val SPOTIFY_CHOOSES: String get() = t("Spotify chooses what comes next")
 
 /** How many of an artist's newest releases autoplay after a Spotify song draws from. */
 private const val SPOTIFY_AUTOPLAY_ALBUMS = 3
@@ -8568,8 +8798,8 @@ internal fun deviceCountry(): String? =
 private const val VK_COOKIES = "vk.session_cookies"
 
 /** Why a Bandcamp song is not downloaded or saved. See [AppState.canKeep]. */
-private const val KEEPING_BANDCAMP =
-    "Bandcamp streams are for listening. To keep a song, buy it on its Bandcamp page and the file is yours."
+private val KEEPING_BANDCAMP: String get() =
+    t("Bandcamp streams are for listening. To keep a song, buy it on its Bandcamp page and the file is yours.")
 
 /** When a like SoundCloud never answered is looked for in the account's likes: about three minutes in all. */
 private val LIKE_CHECK_DELAYS_MS = listOf(4_000L, 10_000L, 30_000L, 60_000L, 90_000L)

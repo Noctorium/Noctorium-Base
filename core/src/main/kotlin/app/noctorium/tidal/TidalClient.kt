@@ -1,5 +1,6 @@
 package app.noctorium.tidal
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
@@ -76,7 +77,7 @@ class TidalClient internal constructor(
     /** Who is signed in: the account's id, a name to show, and its country, which the catalogue is read in. */
     suspend fun me(accessToken: String): TidalUser {
         val user = document("$API/users/me", accessToken)?.data?.firstOrNull()
-            ?: throw TidalUnavailable("Tidal would not say whose account this is.")
+            ?: throw TidalUnavailable(t("Tidal would not say whose account this is."))
         val attributes = user.attributes()
         val name = attributes.string("username")?.takeIf(String::isNotBlank)
             ?: listOfNotNull(attributes.string("firstName"), attributes.string("lastName")).joinToString(" ").takeIf(String::isNotBlank)
@@ -272,7 +273,7 @@ class TidalClient internal constructor(
             }
         }
         val root = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
-            ?: throw TidalUnavailable("Tidal sent a reply this could not read.", status = reply.status)
+            ?: throw TidalUnavailable(t("Tidal sent a reply this could not read."), status = reply.status)
         return Document(root)
     }
 
@@ -284,14 +285,14 @@ class TidalClient internal constructor(
         }.getOrNull()?.takeIf(String::isNotBlank)
         return when (reply.status) {
             // Never a refusal: the request got no answer, which says nothing about the sign-in.
-            Http.UNREACHABLE -> TidalUnavailable("Could not reach Tidal: ${reply.body}")
-            401 -> TidalUnavailable("Tidal no longer accepts this sign-in. Connect Tidal again in Settings.", signedOut = true, status = 401)
+            Http.UNREACHABLE -> TidalUnavailable(t("Could not reach Tidal: {0}", reply.body))
+            401 -> TidalUnavailable(t("Tidal no longer accepts this sign-in. Connect Tidal again in Settings."), signedOut = true, status = 401)
             403 -> TidalUnavailable(
-                "Tidal refused the request (403)${said?.let { ": $it" }.orEmpty()}. Your Tidal app may not be allowed to read this; connect Tidal again to approve what it asks.",
+                t("Tidal refused the request (403){0}. Your Tidal app may not be allowed to read this; connect Tidal again to approve what it asks.", said?.let { ": $it" }.orEmpty()),
                 status = 403,
             )
-            429 -> TidalUnavailable("Tidal is being asked too much at once. Try again in a moment.", status = 429)
-            else -> TidalUnavailable(said?.let { "Tidal: $it" } ?: "Tidal answered HTTP ${reply.status}.", status = reply.status)
+            429 -> TidalUnavailable(t("Tidal is being asked too much at once. Try again in a moment."), status = 429)
+            else -> TidalUnavailable(said?.let { "Tidal: $it" } ?: t("Tidal answered HTTP {0}.", reply.status), status = reply.status)
         }
     }
 
@@ -356,10 +357,10 @@ class TidalClient internal constructor(
         const val MAX_PAGES = 100
 
         /** The kinds of mix Tidal makes for an account, and what Home calls each row of them. */
-        private val MIX_ROWS = listOf(
-            "myMixes" to "Your mixes on Tidal",
-            "discoveryMixes" to "Discoveries from Tidal",
-            "newArrivalMixes" to "New arrivals on Tidal",
+        private val MIX_ROWS get() = listOf(
+            "myMixes" to t("Your mixes on Tidal"),
+            "discoveryMixes" to t("Discoveries from Tidal"),
+            "newArrivalMixes" to t("New arrivals on Tidal"),
         )
 
         /**

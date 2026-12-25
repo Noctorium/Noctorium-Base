@@ -1,5 +1,6 @@
 package app.noctorium.playlists
 
+import app.noctorium.language.t
 import app.noctorium.auth.LoopbackReceiver
 import app.noctorium.auth.Pkce
 import app.noctorium.auth.RedirectReceiver
@@ -64,19 +65,19 @@ class GoogleDriveAuth internal constructor(
         val verifier = Pkce.verifier()
         val state = Pkce.state()
         val receiver = runCatching { listen() }.getOrElse { error ->
-            return Result.Failure("Could not listen on port $REDIRECT_PORT for Google's reply: ${error.message}")
+            return Result.Failure(t("Could not listen on port {0} for Google's reply: {1}", REDIRECT_PORT, error.message))
         }
         val fields = receiver.use { open ->
             openBrowser(authorizeUrl(app.clientId, Pkce.challenge(verifier), state))
             open.awaitReply()
         }
-        if (fields == null || fields["state"] != state) return Result.Failure("Google did not send an authorisation back.")
+        if (fields == null || fields["state"] != state) return Result.Failure(t("Google did not send an authorisation back."))
         fields["error"]?.let { refusal ->
             return Result.Failure(
-                if (refusal == "access_denied") "You did not give Noctorium permission to keep playlists in your Google Drive." else refusal,
+                if (refusal == "access_denied") t("You did not give Noctorium permission to keep playlists in your Google Drive.") else refusal,
             )
         }
-        val code = fields["code"] ?: return Result.Failure("Google's reply carried no authorisation.")
+        val code = fields["code"] ?: return Result.Failure(t("Google's reply carried no authorisation."))
         return token(
             form(
                 "grant_type" to "authorization_code",
@@ -98,14 +99,14 @@ class GoogleDriveAuth internal constructor(
 
     private suspend fun token(body: String, existingRefresh: String?): Result {
         val reply = http.send(tokenEndpoint, method = "POST", body = body, contentType = "application/x-www-form-urlencoded")
-        if (reply.status == Http.UNREACHABLE) return Result.Failure("Could not reach Google: ${reply.body}")
+        if (reply.status == Http.UNREACHABLE) return Result.Failure(t("Could not reach Google: {0}", reply.body))
         val parsed = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
         if (!reply.ok) {
             val code = parsed?.string("error").orEmpty()
             val refused = code == "invalid_grant" || code == "invalid_client" || code == "unauthorized_client"
             return Result.Failure(explain(code, parsed?.string("error_description") ?: "HTTP ${reply.status}"), refused)
         }
-        val access = parsed?.string("access_token") ?: return Result.Failure("Google replied without an access token.")
+        val access = parsed?.string("access_token") ?: return Result.Failure(t("Google replied without an access token."))
         val seconds = (parsed["expires_in"] as? JsonPrimitive)?.intOrNull ?: 3_600
         return Result.Success(
             GoogleDriveTokens(
@@ -142,12 +143,12 @@ class GoogleDriveAuth internal constructor(
 
         fun redirectUri(): String = "http://127.0.0.1:$REDIRECT_PORT$REDIRECT_PATH"
 
-        const val NO_APP =
-            "Google Drive needs an OAuth client of your own: make a \"Desktop app\" client in Google Cloud Console, then paste its client id and secret here."
+        val NO_APP: String get() =
+            t("Google Drive needs an OAuth client of your own: make a \"Desktop app\" client in Google Cloud Console, then paste its client id and secret here.")
 
         fun explain(code: String, description: String): String = when (code) {
-            "invalid_client", "unauthorized_client" -> "Google does not recognise that client. Check its id and secret in Google Cloud Console."
-            "invalid_grant" -> "Google no longer accepts that sign-in. Sign in to Google Drive again."
+            "invalid_client", "unauthorized_client" -> t("Google does not recognise that client. Check its id and secret in Google Cloud Console.")
+            "invalid_grant" -> t("Google no longer accepts that sign-in. Sign in to Google Drive again.")
             else -> description
         }
 
@@ -260,10 +261,10 @@ class GoogleDrivePlaylistCloud(
     private fun parse(body: String): JsonObject = json.parseToJsonElement(body).jsonObject
 
     private fun problem(status: Int, body: String): String = when (status) {
-        Http.UNREACHABLE -> "Could not reach Google Drive."
-        401 -> "Google Drive no longer accepts the sign-in. Sign in again."
-        403 -> "Google Drive refused: ${runCatching { parse(body)["error"]?.jsonObject?.string("message") }.getOrNull() ?: "HTTP 403"}"
-        else -> "Google Drive answered HTTP $status."
+        Http.UNREACHABLE -> t("Could not reach Google Drive.")
+        401 -> t("Google Drive no longer accepts the sign-in. Sign in again.")
+        403 -> t("Google Drive refused: {0}", runCatching { parse(body)["error"]?.jsonObject?.string("message") }.getOrNull() ?: "HTTP 403")
+        else -> t("Google Drive answered HTTP {0}.", status)
     }
 
     private companion object {

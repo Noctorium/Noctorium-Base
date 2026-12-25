@@ -32,6 +32,8 @@ data class LyricLine(
     val startTimeMs: Long? = null,
     /** When each of [text]'s words is sung, from lyrics timed word by word; empty when only the line is timed. */
     val wordStartsMs: List<Long> = emptyList(),
+    /** [text] in Latin letters, to be shown under it: only while that is switched on, and only for another script. */
+    val romanised: String? = null,
 )
 
 data class LyricsResult(
@@ -65,4 +67,9 @@ data class LyricsUiState(
     val outcomes: List<LyricsProviderOutcome> = emptyList(),
     val selectedProvider: LyricsProviderId? = null,
     val errorMessage: String? = null,
-)
+    /** Said when Latin letters were asked for and could not be had. */
+    val lettersProblem: String? = null,
+) {
+    /** Whether the lyrics shown are in another script, so there is something to write in Latin letters. */
+    val foreign: Boolean by lazy { outcomes.firstOrNull { it.provider == selectedProvider }?.result?.lines?.let(Letters::needed) == true }
+}

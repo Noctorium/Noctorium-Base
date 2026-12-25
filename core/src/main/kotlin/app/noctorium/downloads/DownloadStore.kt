@@ -1,5 +1,6 @@
 package app.noctorium.downloads
 
+import app.noctorium.language.t
 import app.noctorium.platform.TextFiles
 
 import app.noctorium.domain.Artist
@@ -114,7 +115,7 @@ class DownloadStore(
             provider = track.provider,
             trackId = track.id,
             title = track.title,
-            artistName = track.artistLine.ifBlank { "Unknown artist" },
+            artistName = track.artistLine.ifBlank { t("Unknown artist") },
             fileName = root.relativize(file).toString(),
             sourceUrl = track.sourceUrl,
             durationMs = track.durationMs,

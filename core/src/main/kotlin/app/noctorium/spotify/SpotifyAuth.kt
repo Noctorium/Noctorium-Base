@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.auth.LoopbackReceiver
 import app.noctorium.auth.RedirectReceiver
 import app.noctorium.net.Http
@@ -66,7 +67,7 @@ class SpotifyAuth internal constructor(
      * and being told to do it twice. The browser and this receiver are on the same device either way.
      */
     suspend fun authorize(clientId: String, level: SpotifyAccessLevel = SpotifyAccessLevel.LIBRARY): Result {
-        if (clientId.isBlank()) return Result.Failure("Add your Spotify client id first.")
+        if (clientId.isBlank()) return Result.Failure(t("Add your Spotify client id first."))
 
         val verifier = randomUrlSafe(64)
         val challenge = Base64.getUrlEncoder().withoutPadding()
@@ -75,7 +76,7 @@ class SpotifyAuth internal constructor(
 
         val receiver = runCatching { listen() }.getOrElse { error ->
             return Result.Failure(
-                "Could not listen on port $REDIRECT_PORT for Spotify's reply: ${error.message}",
+                t("Could not listen on port {0} for Spotify's reply: {1}", REDIRECT_PORT, error.message),
             )
         }
 
@@ -88,20 +89,20 @@ class SpotifyAuth internal constructor(
         // happened to arrive on this port while it was open.
         if (fields == null || fields["state"] != state) {
             SpotifyLog.note("the sign-in", if (fields == null) "no reply reached the app" else "a reply for another attempt")
-            return Result.Failure("Spotify did not send an authorisation back.")
+            return Result.Failure(t("Spotify did not send an authorisation back."))
         }
         fields["error"]?.let { refusal ->
             SpotifyLog.note("the sign-in", "Spotify answered error=$refusal")
             return Result.Failure(
                 if (refusal == "access_denied") {
-                    "You did not give Noctorium permission to use your Spotify library."
+                    t("You did not give Noctorium permission to use your Spotify library.")
                 } else {
                     explain(refusal)
                 },
                 refused = isRefusal(refusal),
             )
         }
-        val code = fields["code"] ?: return Result.Failure("Spotify's reply carried no authorisation.")
+        val code = fields["code"] ?: return Result.Failure(t("Spotify's reply carried no authorisation."))
 
         return exchange(clientId, code, verifier)
     }
@@ -146,7 +147,7 @@ class SpotifyAuth internal constructor(
             // Never a refusal: nothing was rejected because nothing arrived. Marking it as one here would
             // sign a listener out of Spotify for having no connection.
             SpotifyLog.failure("the token request", reply.status, reply.body)
-            return Result.Failure("Could not reach Spotify: ${reply.body}")
+            return Result.Failure(t("Could not reach Spotify: {0}", reply.body))
         }
 
         val parsed = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
@@ -160,7 +161,7 @@ class SpotifyAuth internal constructor(
             return Result.Failure(explain(code, described), refused = isRefusal(code))
         }
         val access = parsed?.get("access_token")?.jsonPrimitive?.contentOrNull
-            ?: return Result.Failure("Spotify replied without an access token.")
+            ?: return Result.Failure(t("Spotify replied without an access token."))
         val seconds = parsed["expires_in"]?.jsonPrimitive?.intOrNull ?: 3_600
         return Result.Success(
             SpotifyTokens(
@@ -198,9 +199,8 @@ class SpotifyAuth internal constructor(
          * against the client id before it will ever be accepted. A port chosen at random could not have
          * been registered in advance, which is why this is not one.
          */
-        const val NO_APP =
-            "Spotify needs an app to sign in through. Register one at developer.spotify.com, then add its client id under " +
-                "Use your own Spotify app, or start Noctorium with NOCTORIUM_SPOTIFY_CLIENT_ID set to it."
+        val NO_APP: String get() =
+            t("Spotify needs an app to sign in through. Register one at developer.spotify.com, then add its client id under Use your own Spotify app, or start Noctorium with NOCTORIUM_SPOTIFY_CLIENT_ID set to it.")
 
         const val REDIRECT_PORT = 8888
         const val REDIRECT_PATH = "/noctorium/spotify"
@@ -222,12 +222,11 @@ class SpotifyAuth internal constructor(
                 // The one failure this setup actually runs into, and it is silent about which address is
                 // wrong -- so the message carries the address that should have been registered.
                 both.contains("redirect", ignoreCase = true) ->
-                    "Spotify rejected the redirect address. Add exactly ${redirectUri()} to your app's " +
-                        "Redirect URIs and try again."
+                    t("Spotify rejected the redirect address. Add exactly {0} to your app's Redirect URIs and try again.", redirectUri())
                 both.contains("invalid_client", ignoreCase = true) ->
-                    "Spotify does not recognise that client id. Check it against your app in the dashboard."
+                    t("Spotify does not recognise that client id. Check it against your app in the dashboard.")
                 both.contains("invalid_grant", ignoreCase = true) ->
-                    "Spotify would not accept that sign-in. Connecting Spotify again should settle it."
+                    t("Spotify would not accept that sign-in. Connecting Spotify again should settle it.")
                 else -> description
             }
         }

@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.log10
@@ -54,10 +55,10 @@ object VolumeBoost {
     const val STEP_PERCENT = 10
 
     /** What the booster says once it is past [LOUD_PERCENT]. Short, because it sits under a slider. */
-    const val LOUD_WARNING = "Loud: mind your ears and your speakers"
+    val LOUD_WARNING: String get() = t("Loud: mind your ears and your speakers")
 
     /** What a player that cannot boost says in the booster's place. */
-    const val UNAVAILABLE = "The volume can only be boosted where Noctorium makes the sound itself."
+    val UNAVAILABLE: String get() = t("The volume can only be boosted where Noctorium makes the sound itself.")
 
     /**
      * Nothing the booster makes goes past this: half a decibel under full scale, which leaves room for whatever

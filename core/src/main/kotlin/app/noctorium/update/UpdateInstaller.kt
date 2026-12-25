@@ -1,5 +1,6 @@
 package app.noctorium.update
 
+import app.noctorium.language.t
 import java.nio.file.Path
 
 /**
@@ -51,7 +52,7 @@ interface UpdateInstaller {
      * default says so. The terminal player is neither: it leaves the new copy waiting beside itself and goes
      * on playing, and says when the new one takes over instead.
      */
-    fun installedMessage(version: Version): String = "Installing. Noctorium will close."
+    fun installedMessage(version: Version): String = t("Installing. Noctorium will close.")
 
     /** The default for anything that cannot install for itself: know nothing, do nothing. */
     companion object {
@@ -60,7 +61,7 @@ interface UpdateInstaller {
             override val currentVersion = version
             override fun downloadDirectory(): Path = Path.of(System.getProperty("java.io.tmpdir"), "noctorium-update")
             override suspend fun install(file: Path): String =
-                "This copy of Noctorium was not installed by an installer, so it cannot update itself."
+                t("This copy of Noctorium was not installed by an installer, so it cannot update itself.")
         }
     }
 }
@@ -89,8 +90,8 @@ suspend fun UpdateInstaller.fetchAndInstall(
     downloader: UpdateDownloader = UpdateDownloader(),
     onProgress: (fraction: Float) -> Unit = {},
 ): InstallOutcome {
-    val file = update.file ?: return InstallOutcome.Failed("This release has nothing for this computer.")
-    if (!channel.canInstallItself) return InstallOutcome.Failed("Open the release page to get this one.")
+    val file = update.file ?: return InstallOutcome.Failed(t("This release has nothing for this computer."))
+    if (!channel.canInstallItself) return InstallOutcome.Failed(t("Open the release page to get this one."))
     val target = downloadDirectory().resolve(file.name)
     return when (val fetched = downloader.fetch(file, update.sha256, target, onProgress)) {
         is UpdateDownloader.Outcome.Failed -> InstallOutcome.Failed(fetched.message)

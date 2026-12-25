@@ -1,5 +1,7 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
+
 /*
  * What the editor pages let be changed about each part and about the whole, said once here so the phone's and the
  * desktop's inspectors offer the same things under the same names: each app only draws these four kinds of control.
@@ -67,48 +69,48 @@ val EDITOR_SWATCHES: List<Long> = listOf(
 )
 
 private fun sizeLabels(element: BarElement): (PartSize) -> String = when (element) {
-    BarElement.SPACER, BarElement.SEEK -> { s -> if (s == PartSize.HUGE) "Fill the gap" else s.displayName }
+    BarElement.SPACER, BarElement.SEEK -> { s -> if (s == PartSize.HUGE) t("Fill the gap") else s.displayName }
     else -> { s -> s.displayName }
 }
 
 /** What the inspector offers for the bar part [element]. */
 fun barPartOptions(element: BarElement): List<EditorOption<BarItem>> = buildList {
-    if (element != BarElement.DIVIDER) add(choice("Size", "size", PartSize.entries, sizeLabels(element), { it.size }, { t, v -> t.copy(size = v) }))
+    if (element != BarElement.DIVIDER) add(choice(t("Size"), "size", PartSize.entries, sizeLabels(element), { it.size }, { t, v -> t.copy(size = v) }))
     if (element != BarElement.COVER && element != BarElement.SPACER) {
-        add(choice("Colour", "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
-        add(ColourOption("My colour", "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
+        add(choice(t("Colour"), "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
+        add(ColourOption(t("My colour"), "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
     }
     when (element) {
         BarElement.COVER -> {
-            add(choice("Shape", "cover", CoverShape.entries, { it.displayName }, { it.cover }, { t, v -> t.copy(cover = v) }))
-            add(ToggleOption("Spin while playing", "spin", "Turns slowly, like a record.", { it.spin }, { t, v -> t.copy(spin = v) }))
+            add(choice(t("Shape"), "cover", CoverShape.entries, { it.displayName }, { it.cover }, { t, v -> t.copy(cover = v) }))
+            add(ToggleOption(t("Spin while playing"), "spin", t("Turns slowly, like a record."), { it.spin }, { t, v -> t.copy(spin = v) }))
         }
-        BarElement.TITLE -> add(choice("Shows", "title", TitleLines.entries, { it.displayName }, { it.title }, { t, v -> t.copy(title = v) }))
-        BarElement.TIME -> add(choice("Shows", "time", TimeShown.entries, { it.displayName }, { it.time }, { t, v -> t.copy(time = v) }))
-        BarElement.PLAY -> add(choice("Button", "play", PlayStyle.entries, { it.displayName }, { it.play }, { t, v -> t.copy(play = v) }))
-        BarElement.SEEK -> add(ToggleOption("Times after it", "timesAfter", "Both times together after the bar, as a toolbar has them; off, one at each end.", { it.timesAfter }, { t, v -> t.copy(timesAfter = v) }))
+        BarElement.TITLE -> add(choice(t("Shows"), "title", TitleLines.entries, { it.displayName }, { it.title }, { t, v -> t.copy(title = v) }))
+        BarElement.TIME -> add(choice(t("Shows"), "time", TimeShown.entries, { it.displayName }, { it.time }, { t, v -> t.copy(time = v) }))
+        BarElement.PLAY -> add(choice(t("Button"), "play", PlayStyle.entries, { it.displayName }, { it.play }, { t, v -> t.copy(play = v) }))
+        BarElement.SEEK -> add(ToggleOption(t("Times after it"), "timesAfter", t("Both times together after the bar, as a toolbar has them; off, one at each end."), { it.timesAfter }, { t, v -> t.copy(timesAfter = v) }))
         else -> Unit
     }
-    add(ChoiceOption("Row", "line", listOf("Top", "Second", "Third"), { it.line.coerceIn(0, CustomPlayerBar.LINES - 1) }, { t, i -> t.copy(line = i) }))
-    add(ToggleOption("On a panel", "panel", "A panel behind it, shared with the parts beside it that are on one.", { it.panel }, { t, v -> t.copy(panel = v) }))
+    add(ChoiceOption(t("Row"), "line", listOf(t("Top"), t("Second"), t("Third")), { it.line.coerceIn(0, CustomPlayerBar.LINES - 1) }, { t, i -> t.copy(line = i) }))
+    add(ToggleOption(t("On a panel"), "panel", t("A panel behind it, shared with the parts beside it that are on one."), { it.panel }, { t, v -> t.copy(panel = v) }))
 }
 
 /** What the inspector offers for the bar as a whole. */
 fun playerBarOptions(): List<EditorOption<CustomPlayerBar>> = listOf(
-    NumberOption("Height", "height", CustomPlayerBar.LOWEST..CustomPlayerBar.HIGHEST, { it.height }, { t, v -> t.copy(height = v ?: 64) }),
-    choice("Progress", "progress", BarProgress.entries, { it.displayName }, { it.progress }, { t, v -> t.copy(progress = v) }),
+    NumberOption(t("Height"), "height", CustomPlayerBar.LOWEST..CustomPlayerBar.HIGHEST, { it.height }, { t, v -> t.copy(height = v ?: 64) }),
+    choice(t("Progress"), "progress", BarProgress.entries, { it.displayName }, { it.progress }, { t, v -> t.copy(progress = v) }),
     NumberOption(
-        "Line thickness", "thickness", 1..10, { it.thickness }, { t, v -> t.copy(thickness = v) }, auto = "The seek bar style's own", fallback = 3,
+        t("Line thickness"), "thickness", 1..10, { it.thickness }, { t, v -> t.copy(thickness = v) }, auto = t("The seek bar style's own"), fallback = 3,
         shownFor = { it.progress == BarProgress.TOP || it.progress == BarProgress.BOTTOM },
     ),
-    choice("Background", "background", BarBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }),
-    ColourOption("Background colour", "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == BarBackground.CUSTOM }),
-    NumberOption("Corners", "corner", 0..32, { it.corner }, { t, v -> t.copy(corner = v ?: 0) }),
-    ToggleOption("Floating", "floating", "Off the edges of the screen, as a card.", { it.floating }, { t, v -> t.copy(floating = v) }),
-    NumberOption("Room around it", "margin", 0..32, { it.margin }, { t, v -> t.copy(margin = v ?: 0) }, shownFor = { it.floating }),
-    NumberOption("Room between parts", "spacing", 0..24, { it.spacing }, { t, v -> t.copy(spacing = v ?: 0) }),
-    NumberOption("Room at the ends", "padding", 0..40, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 12),
-    NumberOption("Width", "width", 320..1600, { it.width }, { t, v -> t.copy(width = v) }, auto = "The whole window", fallback = 560),
+    choice(t("Background"), "background", BarBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }),
+    ColourOption(t("Background colour"), "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == BarBackground.CUSTOM }),
+    NumberOption(t("Corners"), "corner", 0..32, { it.corner }, { t, v -> t.copy(corner = v ?: 0) }),
+    ToggleOption(t("Floating"), "floating", t("Off the edges of the screen, as a card."), { it.floating }, { t, v -> t.copy(floating = v) }),
+    NumberOption(t("Room around it"), "margin", 0..32, { it.margin }, { t, v -> t.copy(margin = v ?: 0) }, shownFor = { it.floating }),
+    NumberOption(t("Room between parts"), "spacing", 0..24, { it.spacing }, { t, v -> t.copy(spacing = v ?: 0) }),
+    NumberOption(t("Room at the ends"), "padding", 0..40, { it.padding }, { t, v -> t.copy(padding = v) }, auto = t("The app's own"), fallback = 12),
+    NumberOption(t("Width"), "width", 320..1600, { it.width }, { t, v -> t.copy(width = v) }, auto = t("The whole window"), fallback = 560),
 )
 
 private val ALIGNED = NowPlayingBlock.entries.toSet() - NowPlayingBlock.SPACER
@@ -135,49 +137,49 @@ private val SIZED = setOf(
 fun nowPlayingBlockOptions(block: NowPlayingBlock, desktop: Boolean = false): List<EditorOption<BlockItem>> = buildList {
     if (block in SIZED) {
         val label: (PartSize) -> String = when (block) {
-            NowPlayingBlock.SPACER -> { s -> if (s == PartSize.HUGE) "Fill the room" else s.displayName }
-            NowPlayingBlock.QUEUE -> { s -> "${queueLength(s)} songs" }
+            NowPlayingBlock.SPACER -> { s -> if (s == PartSize.HUGE) t("Fill the room") else s.displayName }
+            NowPlayingBlock.QUEUE -> { s -> t("{0} songs", queueLength(s)) }
             else -> { s -> s.displayName }
         }
-        add(choice("Size", "size", PartSize.entries, label, { it.size }, { t, v -> t.copy(size = v) }))
+        add(choice(t("Size"), "size", PartSize.entries, label, { it.size }, { t, v -> t.copy(size = v) }))
     }
-    if (block in ALIGNED) add(alignChoice("Lined up", "As the whole is", { it.align }, { t, v -> t.copy(align = v) }))
-    if (block in WIDENED) add(NumberOption("Width", "width", 30..100, { it.width }, { t, v -> t.copy(width = v) }, auto = "The app's own", fallback = 80, unit = "%"))
+    if (block in ALIGNED) add(alignChoice(t("Lined up"), t("As the whole is"), { it.align }, { t, v -> t.copy(align = v) }))
+    if (block in WIDENED) add(NumberOption(t("Width"), "width", 30..100, { it.width }, { t, v -> t.copy(width = v) }, auto = t("The app's own"), fallback = 80, unit = "%"))
     if (block != NowPlayingBlock.SPACER) {
-        add(NumberOption("Room above", "gap", 0..120, { it.gapAbove }, { t, v -> t.copy(gapAbove = v ?: 0) }))
-        add(ToggleOption("Next to the one above", "beside", "In one row with the block above it, rather than under it.", { it.beside }, { t, v -> t.copy(beside = v) }))
+        add(NumberOption(t("Room above"), "gap", 0..120, { it.gapAbove }, { t, v -> t.copy(gapAbove = v ?: 0) }))
+        add(ToggleOption(t("Next to the one above"), "beside", t("In one row with the block above it, rather than under it."), { it.beside }, { t, v -> t.copy(beside = v) }))
     }
     if (block in COLOURED) {
-        add(choice("Colour", "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
-        add(ColourOption("My colour", "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
+        add(choice(t("Colour"), "colour", PartColour.entries, { it.displayName }, { it.colour }, { t, v -> t.copy(colour = v) }))
+        add(ColourOption(t("My colour"), "argb", { it.argb }, { t, v -> t.copy(argb = v) }, shownFor = { it.colour == PartColour.CUSTOM }))
     }
     when (block) {
         NowPlayingBlock.COVER -> {
-            add(choice("Shape", "cover", CoverShape.entries, { it.displayName }, { it.cover }, { t, v -> t.copy(cover = v) }))
-            add(ToggleOption("Shadow", "shadow", "Lifted off the page.", { it.shadow }, { t, v -> t.copy(shadow = v) }))
-            add(ToggleOption("Spin while playing", "spin", "Turns slowly, like a record.", { it.spin }, { t, v -> t.copy(spin = v) }))
+            add(choice(t("Shape"), "cover", CoverShape.entries, { it.displayName }, { it.cover }, { t, v -> t.copy(cover = v) }))
+            add(ToggleOption(t("Shadow"), "shadow", t("Lifted off the page."), { it.shadow }, { t, v -> t.copy(shadow = v) }))
+            add(ToggleOption(t("Spin while playing"), "spin", t("Turns slowly, like a record."), { it.spin }, { t, v -> t.copy(spin = v) }))
         }
-        NowPlayingBlock.TITLE -> add(NumberOption("Title lines", "maxLines", 1..4, { it.maxLines }, { t, v -> t.copy(maxLines = v ?: 2) }, unit = ""))
-        NowPlayingBlock.CONTROLS -> add(ToggleOption("Shuffle and repeat", "sideButtons", "Either side of the controls.", { it.sideButtons ?: !desktop }, { t, v -> t.copy(sideButtons = v) }))
+        NowPlayingBlock.TITLE -> add(NumberOption(t("Title lines"), "maxLines", 1..4, { it.maxLines }, { t, v -> t.copy(maxLines = v ?: 2) }, unit = ""))
+        NowPlayingBlock.CONTROLS -> add(ToggleOption(t("Shuffle and repeat"), "sideButtons", t("Either side of the controls."), { it.sideButtons ?: !desktop }, { t, v -> t.copy(sideButtons = v) }))
         else -> Unit
     }
 }
 
 /** What the inspector offers for Now playing as a whole; [desktop] adds how wide it may grow. */
 fun nowPlayingOptions(desktop: Boolean): List<EditorOption<CustomNowPlaying>> = buildList {
-    add(choice("Background", "background", NowPlayingBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }))
-    add(ColourOption("Background colour", "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == NowPlayingBackground.CUSTOM }))
-    add(NumberOption("Room at the sides", "padding", 0..64, { it.padding }, { t, v -> t.copy(padding = v) }, auto = "The app's own", fallback = 24))
-    add(alignChoice("Line everything up", "The app's own", { it.align }, { t, v -> t.copy(align = v) }))
+    add(choice(t("Background"), "background", NowPlayingBackground.entries, { it.displayName }, { it.background }, { t, v -> t.copy(background = v) }))
+    add(ColourOption(t("Background colour"), "backgroundArgb", { it.backgroundArgb }, { t, v -> t.copy(backgroundArgb = v) }, shownFor = { it.background == NowPlayingBackground.CUSTOM }))
+    add(NumberOption(t("Room at the sides"), "padding", 0..64, { it.padding }, { t, v -> t.copy(padding = v) }, auto = t("The app's own"), fallback = 24))
+    add(alignChoice(t("Line everything up"), t("The app's own"), { it.align }, { t, v -> t.copy(align = v) }))
     add(
         ChoiceOption(
-            "Up and down", "vertical", listOf("The app's own") + VerticalPlace.entries.map { it.displayName },
+            t("Up and down"), "vertical", listOf(t("The app's own")) + VerticalPlace.entries.map { it.displayName },
             { (it.vertical?.ordinal ?: -1) + 1 }, { t, i -> t.copy(vertical = if (i == 0) null else VerticalPlace.entries[i - 1]) },
         ),
     )
-    if (desktop) add(NumberOption("Widest", "maxWidth", 360..1600, { it.maxWidth }, { t, v -> t.copy(maxWidth = v ?: 720) }))
-    add(NumberOption("Left column", "leftWidth", 20..60, { it.leftWidth }, { t, v -> t.copy(leftWidth = v) }, auto = "Shares evenly", fallback = 35, unit = "%", shownFor = { it.placed(NowPlayingZone.LEFT).isNotEmpty() }))
-    add(NumberOption("Right column", "rightWidth", 20..60, { it.rightWidth }, { t, v -> t.copy(rightWidth = v) }, auto = "Shares evenly", fallback = 35, unit = "%", shownFor = { it.placed(NowPlayingZone.RIGHT).isNotEmpty() }))
+    if (desktop) add(NumberOption(t("Widest"), "maxWidth", 360..1600, { it.maxWidth }, { t, v -> t.copy(maxWidth = v ?: 720) }))
+    add(NumberOption(t("Left column"), "leftWidth", 20..60, { it.leftWidth }, { t, v -> t.copy(leftWidth = v) }, auto = t("Shares evenly"), fallback = 35, unit = "%", shownFor = { it.placed(NowPlayingZone.LEFT).isNotEmpty() }))
+    add(NumberOption(t("Right column"), "rightWidth", 20..60, { it.rightWidth }, { t, v -> t.copy(rightWidth = v) }, auto = t("Shares evenly"), fallback = 35, unit = "%", shownFor = { it.placed(NowPlayingZone.RIGHT).isNotEmpty() }))
 }
 
 /** How many songs the Next songs block lists at [size]. */

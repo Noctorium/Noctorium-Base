@@ -1,5 +1,6 @@
 package app.noctorium.scrobble
 
+import app.noctorium.language.t
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.PlaybackStatus
 import app.noctorium.settings.*
@@ -111,7 +112,7 @@ class ScrobbleManager internal constructor(
             val pending = account.pendingToken
             return when {
                 account.sessionKey != null -> ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username.ifBlank { null })
-                pending != null -> awaiting(account, pending, "Allow Noctorium on ${account.site.displayName}'s page, then finish sign-in.")
+                pending != null -> awaiting(account, pending, t("Allow Noctorium on {0}'s page, then finish sign-in.", account.site.displayName))
                 else -> ScrobbleServiceState()
             }
         }
@@ -132,27 +133,27 @@ class ScrobbleManager internal constructor(
     suspend fun configureLastFmApplication(apiKey: String, sharedSecret: String) = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         val cleanSecret = sharedSecret.trim()
-        require(cleanKey.length == 32) { "Last.fm API key must be 32 characters" }
-        require(cleanSecret.length == 32) { "Last.fm shared secret must be 32 characters" }
+        require(cleanKey.length == 32) { t("Last.fm API key must be 32 characters") }
+        require(cleanSecret.length == 32) { t("Last.fm shared secret must be 32 characters") }
         credentials.put(LASTFM_API_KEY, cleanKey)
         credentials.put(LASTFM_SHARED_SECRET, cleanSecret)
         lastFm.updateCredentials(cleanKey, cleanSecret)
         mutableState.update { it.copy(
             lastFmConfigured = true,
-            lastFm = ScrobbleServiceState(message = "Application credentials saved securely"),
+            lastFm = ScrobbleServiceState(message = t("Application credentials saved securely")),
         ) }
     }
 
     suspend fun connectListenBrainz(token: String): String {
         mutableState.update { it.copy(
-            listenBrainz = ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTING, message = "Checking token…"),
+            listenBrainz = ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTING, message = t("Checking token…")),
         ) }
         return runCatching {
             val username = listenBrainz.validateToken(token.trim())
             withContext(Dispatchers.IO) { credentials.put(LISTENBRAINZ_TOKEN, token.trim()) }
             listenBrainzToken = token.trim()
             mutableState.update { it.copy(
-                listenBrainz = ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username, "Ready to scrobble"),
+                listenBrainz = ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username, t("Ready to scrobble")),
             ) }
             ScrobbleLog.event("listenbrainz_connected", mapOf("username" to username))
             username
@@ -177,7 +178,7 @@ class ScrobbleManager internal constructor(
         credentials.remove(LASTFM_PENDING)
         lastFmAccount.sessionKey = sessionKey
         lastFmAccount.pendingToken = null
-        show(lastFmAccount, ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username, "Connected from your Noctorium account"))
+        show(lastFmAccount, ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username, t("Connected from your Noctorium account")))
         ScrobbleLog.event("lastfm_adopted", mapOf("username" to username))
         true
     }
@@ -187,7 +188,7 @@ class ScrobbleManager internal constructor(
         credentials.put(LISTENBRAINZ_TOKEN, token)
         listenBrainzToken = token
         mutableState.update { it.copy(
-            listenBrainz = ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username, "Connected from your Noctorium account"),
+            listenBrainz = ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, username, t("Connected from your Noctorium account")),
         ) }
         ScrobbleLog.event("listenbrainz_adopted", mapOf("username" to username))
     }
@@ -225,13 +226,13 @@ class ScrobbleManager internal constructor(
      */
     suspend fun beginAuthorization(site: AudioscrobblerSite): LastFmAuthorization {
         val account = account(site)
-        check(account.client.configured) { "${site.displayName} application credentials are missing from this build" }
-        show(account, ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTING, message = "Starting ${site.displayName} sign-in…"))
+        check(account.client.configured) { t("{0} application credentials are missing from this build", site.displayName) }
+        show(account, ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTING, message = t("Starting {0} sign-in…", site.displayName)))
         return runCatching {
             val token = account.client.beginAuthorization()
             withContext(Dispatchers.IO) { credentials.put(account.pendingName, token) }
             account.pendingToken = token
-            show(account, awaiting(account, token, "Allow Noctorium on ${site.displayName}'s page, and it connects by itself."))
+            show(account, awaiting(account, token, t("Allow Noctorium on {0}'s page, and it connects by itself.", site.displayName)))
             LastFmAuthorization(token, account.client.authorizationUrl(token))
         }.getOrElse { error ->
             show(account, ScrobbleServiceState(ScrobbleConnectionStatus.ERROR, message = safeMessage(error)))
@@ -273,7 +274,7 @@ class ScrobbleManager internal constructor(
             if (username != null) return username
         }
         if (account.pendingToken == token) {
-            show(account, awaiting(account, token, "Still waiting — finish sign-in once you have allowed Noctorium on ${site.displayName}."))
+            show(account, awaiting(account, token, t("Still waiting — finish sign-in once you have allowed Noctorium on {0}.", site.displayName)))
         }
         return null
     }
@@ -289,7 +290,7 @@ class ScrobbleManager internal constructor(
         }
         account.sessionKey = session.key
         account.pendingToken = null
-        show(account, ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, session.username, "Ready to scrobble"))
+        show(account, ScrobbleServiceState(ScrobbleConnectionStatus.CONNECTED, session.username, t("Ready to scrobble")))
         ScrobbleLog.event("${account.target.logName}_connected", mapOf("username" to session.username))
         return session.username
     }
@@ -386,7 +387,7 @@ class ScrobbleManager internal constructor(
         }.map { (account, deferred) -> account to deferred.await() }
         val successful = results.mapNotNull { (_, result) -> result.getOrNull() }
         if (successful.isNotEmpty()) {
-            mutableState.update { it.copy(lastEvent = "Now playing sent to ${successful.joinToString()}") }
+            mutableState.update { it.copy(lastEvent = t("Now playing sent to {0}", successful.joinToString())) }
             ScrobbleLog.event("now_playing_sent", mapOf("track" to track.queueKey, "services" to successful.joinToString()))
         }
         results.forEach { (account, result) ->
@@ -408,14 +409,14 @@ class ScrobbleManager internal constructor(
         val successful = results.mapNotNull { (target, result) -> result.getOrNull()?.let { target.displayName } }
         if (successful.isNotEmpty()) {
             mutableState.update { it.copy(
-                lastEvent = "Scrobbled ${track.title} to ${successful.joinToString()}",
+                lastEvent = t("Scrobbled {0} to {1}", track.title, successful.joinToString()),
                 scrobblesThisSession = mutableState.value.scrobblesThisSession + 1,
             ) }
             ScrobbleLog.event("scrobble_sent", mapOf("track" to track.queueKey, "services" to successful.joinToString()))
         }
         results.mapNotNull { (target, result) -> result.exceptionOrNull()?.let { target to it } }.forEach { (target, error) ->
             pendingRepository.enqueue(PendingScrobble(target, track, startedAt))
-            mutableState.update { it.copy(lastEvent = "Scrobble failed: ${safeMessage(error)}") }
+            mutableState.update { it.copy(lastEvent = t("Scrobble failed: {0}", safeMessage(error))) }
             ScrobbleLog.event("scrobble_queued", mapOf("track" to track.queueKey, "service" to target.name, "message" to safeMessage(error)))
             accountFor(target)?.let { dropRefusedSession(it, error) }
         }
@@ -459,16 +460,14 @@ class ScrobbleManager internal constructor(
         const val LASTFM_SESSION_APPLICATION = "lastfm.session_application"
         const val LIBREFM_SESSION = "librefm.session"
         const val LIBREFM_PENDING = "librefm.pending"
-        const val RECONNECT_LASTFM = "Last.fm needs connecting again: it no longer accepts the old sign-in. " +
-            "Anything played meanwhile is kept and sent once you do."
+        val RECONNECT_LASTFM: String get() = t("Last.fm needs connecting again: it no longer accepts the old sign-in. Anything played meanwhile is kept and sent once you do.")
         const val APPROVAL_POLL_ATTEMPTS = 60
         const val APPROVAL_POLL_DELAY_MS = 2_000L
 
         /** What a service says when it no longer takes the sign-in it gave. */
         private fun reconnect(account: Audioscrobbler): String =
             if (account.site == AudioscrobblerSite.LAST_FM) RECONNECT_LASTFM
-            else "${account.site.displayName} needs connecting again: it no longer accepts the old sign-in. " +
-                "Anything played meanwhile is kept and sent once you do."
+            else t("{0} needs connecting again: it no longer accepts the old sign-in. Anything played meanwhile is kept and sent once you do.", account.site.displayName)
 
         fun scrobbleThresholdMs(durationMs: Long): Long? {
             if (durationMs <= 30_000) return null
@@ -492,4 +491,4 @@ private val ScrobbleTarget.logName: String
         ScrobbleTarget.LIBREFM -> "librefm"
     }
 
-private fun safeMessage(error: Throwable): String = (error.message ?: "Scrobbling failed").take(180)
+private fun safeMessage(error: Throwable): String = (error.message ?: t("Scrobbling failed")).take(180)

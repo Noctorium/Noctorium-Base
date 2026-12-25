@@ -1,5 +1,6 @@
 package app.noctorium.downloads
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.playback.MusicBackend
 import kotlinx.coroutines.CancellationException
@@ -89,9 +90,9 @@ class DownloadManager(
     fun canMakeMp3(): Boolean = converter.canMakeMp3()
 
     fun download(track: Track) {
-        if (track.sourceUrl.isBlank()) return note("That track has nothing to download.")
-        if (mutableState.value.isDownloaded(track)) return note("\"${track.title}\" is already downloaded.")
-        if (running.containsKey(track.queueKey)) return note("\"${track.title}\" is already on its way.")
+        if (track.sourceUrl.isBlank()) return note(t("That track has nothing to download."))
+        if (mutableState.value.isDownloaded(track)) return note(t("\"{0}\" is already downloaded.", track.title))
+        if (running.containsKey(track.queueKey)) return note(t("\"{0}\" is already on its way.", track.title))
 
         mutableState.update { it.copy(active = it.active + DownloadJob(track, DownloadStage.QUEUED), message = null) }
         val job = scope.launch {
@@ -106,7 +107,7 @@ class DownloadManager(
                         it.copy(
                             entries = (it.entries.filterNot { existing -> existing.queueKey == recorded.queueKey } + recorded)
                                 .sortedByDescending { entry -> entry.downloadedAtEpochSeconds },
-                            message = "\"${track.title}\" is available offline.",
+                            message = t("\"{0}\" is available offline.", track.title),
                         )
                     }
                 }
@@ -127,7 +128,7 @@ class DownloadManager(
                                 job
                             }
                         },
-                        message = "Could not download \"${track.title}\".",
+                        message = t("Could not download \"{0}\".", track.title),
                     )
                 }
             } finally {
@@ -169,7 +170,7 @@ class DownloadManager(
             mutableState.update {
                 it.copy(
                     entries = entries,
-                    message = if (removed) "Removed from your downloads." else it.message,
+                    message = if (removed) t("Removed from your downloads.") else it.message,
                 )
             }
         }
@@ -184,14 +185,14 @@ class DownloadManager(
      */
     fun export(track: Track, folder: Path?, onSaved: (Path) -> Unit = {}) {
         val destination = folder ?: MusicExport.defaultFolder()
-            ?: return note("There is nowhere to save to. Choose a folder in Settings.")
-        if (track.sourceUrl.isBlank()) return note("That track has nothing to save.")
+            ?: return note(t("There is nowhere to save to. Choose a folder in Settings."))
+        if (track.sourceUrl.isBlank()) return note(t("That track has nothing to save."))
         val key = "export:${track.queueKey}"
-        if (running.containsKey(key)) return note("\"${track.title}\" is already being saved.")
+        if (running.containsKey(key)) return note(t("\"{0}\" is already being saved.", track.title))
 
         val format = if (converter.canMakeMp3()) ExportFormat.MP3 else ExportFormat.ORIGINAL
         mutableState.update {
-            it.copy(active = it.active + DownloadJob(track, DownloadStage.QUEUED, detail = "Saving as ${format.displayName}"), message = null)
+            it.copy(active = it.active + DownloadJob(track, DownloadStage.QUEUED, detail = t("Saving as {0}", format.displayName)), message = null)
         }
         val job = scope.launch {
             try {
@@ -201,7 +202,7 @@ class DownloadManager(
                     clear(track)
                     onSaved(saved)
                     mutableState.update {
-                        it.copy(message = "Saved \"${saved.fileName}\" to ${destination.fileName}.")
+                        it.copy(message = t("Saved \"{0}\" to {1}.", saved.fileName, destination.fileName))
                     }
                 }
             } catch (cancellation: CancellationException) {
@@ -217,7 +218,7 @@ class DownloadManager(
                                 job
                             }
                         },
-                        message = "Could not save \"${track.title}\".",
+                        message = t("Could not save \"{0}\".", track.title),
                     )
                 }
             } finally {
@@ -298,7 +299,7 @@ class DownloadManager(
         scope.launch(Dispatchers.IO) {
             store.all().forEach { store.remove(it.queueKey) }
             store.sweepOrphans()
-            mutableState.value = DownloadsState(entries = store.all(), message = "Your downloads have been cleared.")
+            mutableState.value = DownloadsState(entries = store.all(), message = t("Your downloads have been cleared."))
         }
     }
 

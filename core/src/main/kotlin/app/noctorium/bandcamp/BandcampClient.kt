@@ -1,5 +1,6 @@
 package app.noctorium.bandcamp
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import app.noctorium.net.HttpReply
 import kotlinx.coroutines.CancellationException
@@ -468,23 +469,23 @@ class BandcampClient internal constructor(private val http: BandcampHttp) {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            throw BandcampUnavailable("Bandcamp answered with something other than what it usually sends.")
+            throw BandcampUnavailable(t("Bandcamp answered with something other than what it usually sends."))
         }
         // Bandcamp reports a refusal inside a successful reply, the way its phone app expects.
         if (page.bool("error") == true) {
             throw BandcampUnavailable(
-                page.string("error_message")?.let { "Bandcamp said: $it" } ?: "Bandcamp refused the request.",
+                page.string("error_message")?.let { t("Bandcamp said: {0}", it) } ?: t("Bandcamp refused the request."),
             )
         }
         return page
     }
 
     private fun describe(reply: HttpReply, service: String): String = when (reply.status) {
-        Http.UNREACHABLE -> "Could not reach $service. Check the connection."
-        404 -> "$service has nothing at that address any more."
+        Http.UNREACHABLE -> t("Could not reach {0}. Check the connection.", service)
+        404 -> t("{0} has nothing at that address any more.", service)
         429 -> "$service asked Noctorium to slow down. Try again in a minute."
-        in 500..599 -> "$service is having trouble right now (${reply.status})."
-        else -> "$service refused the request (${reply.status})."
+        in 500..599 -> t("{0} is having trouble right now ({1}).", service, reply.status)
+        else -> t("{0} refused the request ({1}).", service, reply.status)
     }
 
     companion object {

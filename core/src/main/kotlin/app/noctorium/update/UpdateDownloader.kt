@@ -1,5 +1,6 @@
 package app.noctorium.update
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -90,12 +91,12 @@ class UpdateDownloader(
     ): Outcome = withContext(Dispatchers.IO) {
         if (expectedSha256.isNullOrBlank()) {
             return@withContext Outcome.Failed(
-                "This release did not publish a checksum, so it cannot be verified. Download it yourself.",
+                t("This release did not publish a checksum, so it cannot be verified. Download it yourself."),
             )
         }
         val published = expectedSha256.trim().lowercase()
         val address = file.url.toHttpUrlOrNull()
-            ?: return@withContext Outcome.Failed("The release names its file at an address that is not one.")
+            ?: return@withContext Outcome.Failed(t("The release names its file at an address that is not one."))
         val partial = partialOf(into)
         val note = noteOf(into)
         val progress = Progress(onProgress)
@@ -126,7 +127,7 @@ class UpdateDownloader(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (refused: Refused) {
-            Outcome.Failed("The download was refused.")
+            Outcome.Failed(t("The download was refused."))
         } catch (stopped: Stopped) {
             Outcome.Failed(stopped.sentence)
         } catch (error: IOException) {
@@ -183,7 +184,7 @@ class UpdateDownloader(
             if (fetched.sha256 == published) {
                 clear(note)
                 runCatching { Files.move(partial, into, StandardCopyOption.REPLACE_EXISTING) }
-                    .getOrElse { return Outcome.Failed("Could not put the download where it belongs.") }
+                    .getOrElse { return Outcome.Failed(t("Could not put the download where it belongs.")) }
                 return Outcome.Ready(into)
             }
             // Deleted rather than kept. A file that failed its checksum is either a broken download or
@@ -191,7 +192,7 @@ class UpdateDownloader(
             // carrying on from next time.
             clear(partial, note)
             if (fetched.resumedFrom == 0L) {
-                return Outcome.Failed("The download did not match its checksum, so it was discarded.")
+                return Outcome.Failed(t("The download did not match its checksum, so it was discarded."))
             }
             left = Left.Prefix(0)
         }
@@ -462,7 +463,7 @@ class UpdateDownloader(
                 when {
                     response.isSuccessful || response.code == 416 -> Unit
                     // Asked again, a server in trouble may answer otherwise. One that said no will say it again.
-                    response.code >= 500 -> throw IOException("GitHub answered ${response.code}")
+                    response.code >= 500 -> throw IOException(t("GitHub answered {0}", response.code))
                     else -> throw Refused(response.code)
                 }
                 val at = response.request.url
@@ -820,8 +821,8 @@ private inline fun <T> local(what: String, block: () -> T): T = try {
 
 /** What to tell the listener about a connection that failed: whether GitHub could be reached at all, and that trying again carries on. */
 private fun networkSentence(error: IOException?): String = when (error) {
-    is UnknownHostException, is ConnectException -> "Could not reach GitHub to download the update."
-    else -> "The download stopped before it was finished. Trying again carries on from where it got to."
+    is UnknownHostException, is ConnectException -> t("Could not reach GitHub to download the update.")
+    else -> t("The download stopped before it was finished. Trying again carries on from where it got to.")
 }
 
 /** Whether what an attempt left holds nothing at all that the next could carry on from. */

@@ -1,5 +1,6 @@
 package app.noctorium.history
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.platform.TextFiles
 import app.noctorium.playback.PlaybackState
@@ -350,11 +351,11 @@ fun historyByDay(
  * Noctorium is.
  */
 fun historyDayLabel(date: LocalDate, today: LocalDate): String {
-    val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-    val month = date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, app.noctorium.language.Languages.locale)
+    val month = date.month.getDisplayName(TextStyle.FULL, app.noctorium.language.Languages.locale)
     return when {
-        date == today -> "Today"
-        date == today.minusDays(1) -> "Yesterday"
+        date == today -> t("Today")
+        date == today.minusDays(1) -> t("Yesterday")
         date.isBefore(today) && date.isAfter(today.minusDays(7)) -> weekday
         date.year == today.year -> "$weekday ${date.dayOfMonth} $month"
         else -> "${date.dayOfMonth} $month ${date.year}"

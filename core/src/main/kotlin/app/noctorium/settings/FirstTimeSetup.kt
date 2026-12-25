@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import app.noctorium.core.SearchMode
 import app.noctorium.radio.Mood
 import kotlinx.serialization.Serializable
@@ -12,7 +13,7 @@ import kotlinx.serialization.Serializable
  *
  * Two ways through: the quick one ([QUICK]: a look, your taste, and listening) and the whole one, which is every step.
  */
-enum class SetupStep(val title: String, val about: String) {
+enum class SetupStep(title: String, about: String) {
     WELCOME(
         "Welcome to Noctorium",
         "YouTube Music, SoundCloud, Spotify, Bandcamp and more, in one player. Tell it what you like and it starts " +
@@ -38,6 +39,11 @@ enum class SetupStep(val title: String, val about: String) {
     ),
     DONE("You're all set", "Your first mix is ready. Search for anything, or paste a link from YouTube, SoundCloud, Spotify or TikTok."),
     ;
+
+    private val titleInEnglish = title
+    val title: String get() = t(titleInEnglish)
+    private val aboutInEnglish = about
+    val about: String get() = t(aboutInEnglish)
 
     /** The step after this one on the whole way; null after the last. */
     val next: SetupStep? get() = next(quick = false)
@@ -75,7 +81,7 @@ enum class SetupStep(val title: String, val about: String) {
         /** "Step 2 of 4". A step off the [quick] way (one resumed after switching) counts as on the whole way. */
         fun progress(step: SetupStep, quick: Boolean = false): String {
             val steps = path(quick).takeIf { step in it } ?: entries
-            return "Step ${steps.indexOf(step) + 1} of ${steps.size}"
+            return t("Step {0} of {1}", steps.indexOf(step) + 1, steps.size)
         }
 
         /** Artists enough for the first mix and Home to have something to go on; fewer is fine, none is fine. */
@@ -114,11 +120,16 @@ data class Taste(
  * The setup's three plain answers to "how good, against how much data": each sets the data saver, the song cache
  * and crossfade together. What is set by hand in Settings afterwards is kept as set; [of] then answers null.
  */
-enum class SoundPreset(val title: String, val about: String, val dataSaver: DataSaver, val songCache: Boolean, val crossfadeSeconds: Int) {
+enum class SoundPreset(title: String, about: String, val dataSaver: DataSaver, val songCache: Boolean, val crossfadeSeconds: Int) {
     BEST("Best sound", "The best audio every service offers, everywhere.", DataSaver.OFF, true, 0),
     BALANCED("Balanced", "The best on Wi-Fi, smaller on mobile data, and songs that blend into each other.", DataSaver.ON_MOBILE_DATA, true, 4),
     SAVE_DATA("Save data", "Smaller audio everywhere. Songs you play again come from this device, not the internet.", DataSaver.ALWAYS, true, 0),
     ;
+
+    private val titleInEnglish = title
+    val title: String get() = t(titleInEnglish)
+    private val aboutInEnglish = about
+    val about: String get() = t(aboutInEnglish)
 
     fun applied(preferences: NoctoriumPreferences): NoctoriumPreferences = preferences.copy(
         songCache = songCache,

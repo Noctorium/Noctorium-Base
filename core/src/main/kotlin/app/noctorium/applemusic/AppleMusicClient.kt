@@ -1,5 +1,6 @@
 package app.noctorium.applemusic
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
@@ -133,7 +134,7 @@ class AppleMusicClient internal constructor(
      */
     suspend fun storefront(userToken: String): String =
         read("$API/me/storefront", userToken)?.data()?.firstOrNull()?.string("id")?.takeIf(String::isNotBlank)
-            ?: throw AppleMusicUnavailable("Apple Music would not say which country this account is in.")
+            ?: throw AppleMusicUnavailable(t("Apple Music would not say which country this account is in."))
 
     /** The playlists in the listener's library: their own, and those they added. */
     suspend fun libraryPlaylists(userToken: String, storefront: String): List<Playlist> =
@@ -235,7 +236,7 @@ class AppleMusicClient internal constructor(
             }
         }
         return runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
-            ?: throw AppleMusicUnavailable("Apple Music sent a reply this could not read.")
+            ?: throw AppleMusicUnavailable(t("Apple Music sent a reply this could not read."))
     }
 
     private fun refusal(reply: HttpReply, asTheListener: Boolean): AppleMusicUnavailable {
@@ -244,19 +245,19 @@ class AppleMusicClient internal constructor(
                 ?.let { it.string("detail") ?: it.string("title") }
         }.getOrNull()?.takeIf(String::isNotBlank)
         return when {
-            reply.status == Http.UNREACHABLE -> AppleMusicUnavailable("Could not reach Apple Music: ${reply.body}")
+            reply.status == Http.UNREACHABLE -> AppleMusicUnavailable(t("Could not reach Apple Music: {0}", reply.body))
             reply.status == 401 -> AppleMusicUnavailable(
-                if (developerToken.isOwn()) "Apple Music refused your developer token. Check it, or remove it to use the web player's."
-                else "Apple Music refused what its web player reads it with. Try again in a while.",
+                if (developerToken.isOwn()) t("Apple Music refused your developer token. Check it, or remove it to use the web player's.")
+                else t("Apple Music refused what its web player reads it with. Try again in a while."),
             )
             // Apple's word for an account it will not read a library for: one without a subscription.
             reply.status == 403 && asTheListener && said?.contains("subscription", ignoreCase = true) == true ->
-                AppleMusicUnavailable("Apple Music will not read this account's library without an Apple Music subscription. Apple said: \"$said\"")
+                AppleMusicUnavailable(t("Apple Music will not read this account's library without an Apple Music subscription. Apple said: \"{0}\"", said))
             // On a request made as the listener, any other refusal is a sign-in Apple no longer takes, or never took.
             reply.status == 403 && asTheListener ->
-                AppleMusicUnavailable("Apple Music no longer accepts this sign-in. Sign in to Apple Music again in Settings.", signedOut = true)
-            reply.status == 429 -> AppleMusicUnavailable("Apple Music is being asked too much at once. Try again in a moment.")
-            else -> AppleMusicUnavailable(said?.let { "Apple Music: $it" } ?: "Apple Music answered HTTP ${reply.status}.")
+                AppleMusicUnavailable(t("Apple Music no longer accepts this sign-in. Sign in to Apple Music again in Settings."), signedOut = true)
+            reply.status == 429 -> AppleMusicUnavailable(t("Apple Music is being asked too much at once. Try again in a moment."))
+            else -> AppleMusicUnavailable(said?.let { "Apple Music: $it" } ?: t("Apple Music answered HTTP {0}.", reply.status))
         }
     }
 
@@ -415,7 +416,7 @@ class AppleMusicClient internal constructor(
  */
 internal object AppleMusicLog {
     fun failure(what: String, status: Int, detail: String) =
-        say("$what -> ${if (status == Http.UNREACHABLE) "no answer" else "HTTP $status"} $detail")
+        say("$what -> ${if (status == Http.UNREACHABLE) t("no answer") else "HTTP $status"} $detail")
 
     private fun say(line: String) {
         System.err.println("Noctorium Apple Music: " + line.replace(Regex("\\s+"), " ").take(400))

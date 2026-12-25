@@ -1,5 +1,6 @@
 package app.noctorium.social
 
+import app.noctorium.language.t
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import kotlinx.coroutines.Dispatchers
@@ -136,21 +137,21 @@ class SoundCloudLikeClient internal constructor(
         cookies: String? = null,
     ): LikeResult {
         if (token.isBlank()) {
-            return LikeResult(LikeOutcome.NEEDS_TOKEN, "Sign in to SoundCloud in Settings first.")
+            return LikeResult(LikeOutcome.NEEDS_TOKEN, t("Sign in to SoundCloud in Settings first."))
         }
         if (trackId.isBlank() || !trackId.all(Char::isDigit)) {
-            return LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "This track has no SoundCloud id to like.")
+            return LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("This track has no SoundCloud id to like."))
         }
         if (userId.isBlank() || !userId.all(Char::isDigit)) {
             return LikeResult(
                 LikeOutcome.NEEDS_TOKEN,
-                "Noctorium could not read your account id from the session. Sign in to SoundCloud again.",
+                t("Noctorium could not read your account id from the session. Sign in to SoundCloud again."),
             )
         }
         if (clientId.isNullOrBlank()) {
             return LikeResult(
                 LikeOutcome.FAILED,
-                "Could not read SoundCloud's public client id, which its API requires. Check your connection and try again.",
+                t("Could not read SoundCloud's public client id, which its API requires. Check your connection and try again."),
             )
         }
 
@@ -161,34 +162,32 @@ class SoundCloudLikeClient internal constructor(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            return LikeResult(LikeOutcome.FAILED, "Could not reach SoundCloud: ${error.message?.take(120)}")
+            return LikeResult(LikeOutcome.FAILED, t("Could not reach SoundCloud: {0}", error.message?.take(120)))
         }
         return when {
             response.status in 200..299 -> LikeResult(
                 if (liked) LikeOutcome.LIKED else LikeOutcome.UNLIKED,
-                if (liked) "Liked on SoundCloud." else "Removed from your SoundCloud likes.",
+                if (liked) t("Liked on SoundCloud.") else t("Removed from your SoundCloud likes."),
             )
             response.status == BrowserReply.UNANSWERED -> LikeResult(
                 LikeOutcome.UNCONFIRMED,
-                "SoundCloud was slow to answer, so Noctorium is checking your likes to see whether it took it.",
+                t("SoundCloud was slow to answer, so Noctorium is checking your likes to see whether it took it."),
             )
             // 401 and 403 mean very different things and used to be reported identically, which hid the cause.
             response.status == 401 -> LikeResult(
                 LikeOutcome.TOKEN_REJECTED,
-                "SoundCloud rejected the session token (401). It has most likely expired — sign in again under " +
-                    "Settings › SoundCloud.${response.hint()}",
+                t("SoundCloud rejected the session token (401). It has most likely expired — sign in again under Settings › SoundCloud.{0}", response.hint()),
             )
             response.status == 403 -> LikeResult(
                 LikeOutcome.FAILED,
-                "SoundCloud refused the request (403), which usually means its bot protection stepped in rather " +
-                    "than the sign-in being wrong.${response.hint()}",
+                t("SoundCloud refused the request (403), which usually means its bot protection stepped in rather than the sign-in being wrong.{0}", response.hint()),
             )
             // A 404 here usually means the client id has rotated rather than that the track is missing.
             response.status == 404 -> LikeResult(
                 LikeOutcome.FAILED,
-                "SoundCloud answered 404. Its public client id may have changed — try once more.${response.hint()}",
+                t("SoundCloud answered 404. Its public client id may have changed — try once more.{0}", response.hint()),
             )
-            else -> LikeResult(LikeOutcome.FAILED, "SoundCloud answered HTTP ${response.status}.${response.hint()}")
+            else -> LikeResult(LikeOutcome.FAILED, t("SoundCloud answered HTTP {0}.{1}", response.status, response.hint()))
         }
     }
 
@@ -345,7 +344,7 @@ internal suspend fun BrowserRequester?.write(
 internal fun LikeHttpResponse.hint(): String {
     val trimmed = body.replace(Regex("""\s+"""), " ").trim()
     if (trimmed.isBlank()) return ""
-    return " SoundCloud said: " + trimmed.take(140)
+    return t(" SoundCloud said: {0}", trimmed.take(140))
 }
 
 /**

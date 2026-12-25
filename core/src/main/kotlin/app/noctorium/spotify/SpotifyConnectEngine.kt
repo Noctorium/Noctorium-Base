@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.playback.PlaybackEngine
 import app.noctorium.playback.PlaybackState
@@ -280,7 +281,7 @@ class SpotifyConnectEngine(
                 mutableState.update {
                     it.copy(
                         status = PlaybackStatus.PAUSED,
-                        errorMessage = if (player == null) "Spotify stopped playing." else "Spotify is playing something else now.",
+                        errorMessage = if (player == null) t("Spotify stopped playing.") else t("Spotify is playing something else now."),
                     )
                 }
             }
@@ -319,9 +320,9 @@ class SpotifyConnectEngine(
     private fun explain(failure: SpotifyRead.Failed): String = when {
         failure.status == 404 -> NO_DEVICE
         failure.status == 403 && failure.detail.contains("premium", ignoreCase = true) ->
-            "Playing on Spotify needs Spotify Premium on the account you connected."
+            t("Playing on Spotify needs Spotify Premium on the account you connected.")
         failure.status == 403 && failure.detail.contains("scope", ignoreCase = true) ->
-            "Connect Spotify Premium again in Settings: the sign-in does not yet allow Noctorium to play."
+            t("Connect Spotify Premium again in Settings: the sign-in does not yet allow Noctorium to play.")
         else -> failure.detail
     }
 
@@ -335,9 +336,9 @@ class SpotifyConnectEngine(
         const val START_SLACK_MS = 1_500L
         const val BACK_OFF_MS = 30_000L
 
-        const val NOT_CONNECTED =
-            "Connect Spotify Premium in Settings to play Spotify songs on Spotify."
-        const val NO_DEVICE =
-            "Spotify is not open anywhere. Open the Spotify app on this phone or computer, then press play again."
+        val NOT_CONNECTED: String get() =
+            t("Connect Spotify Premium in Settings to play Spotify songs on Spotify.")
+        val NO_DEVICE: String get() =
+            t("Spotify is not open anywhere. Open the Spotify app on this phone or computer, then press play again.")
     }
 }

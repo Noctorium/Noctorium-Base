@@ -1,5 +1,6 @@
 package app.noctorium.lyrics
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -56,7 +57,7 @@ class LyricsRepository internal constructor(
                         LyricsProviderOutcome(
                             provider.providerId(),
                             LyricsProviderStatus.ERROR,
-                            detail = error.message?.take(120) ?: "Provider failed",
+                            detail = error.message?.take(120) ?: t("Provider failed"),
                         )
                     }
                     LyricsLog.event(

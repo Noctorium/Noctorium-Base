@@ -1,5 +1,6 @@
 package app.noctorium.connect
 
+import app.noctorium.language.t
 import java.security.SecureRandom
 
 /**
@@ -69,23 +70,22 @@ class ConnectClient internal constructor(
                 // A computer that can be seen and not reached is nearly always its firewall: the
                 // announcements go out from it, and the answers have to come in.
                 message = if (peer.kind == DeviceKind.DESKTOP) {
-                    "${peer.name} did not answer. Its firewall may be keeping Noctorium out on this network."
+                    t("{0} did not answer. Its firewall may be keeping Noctorium out on this network.", peer.name)
                 } else {
-                    "${peer.name} did not answer."
+                    t("{0} did not answer.", peer.name)
                 },
             )
             // Not the other device's own words, which are deliberately the same for every refusal.
             401 -> CommandReply(
                 ok = false,
-                message = "${peer.name} did not accept this device. Both have to be signed in to the same " +
-                    "Noctorium account, with their clocks right.",
+                message = t("{0} did not accept this device. Both have to be signed in to the same Noctorium account, with their clocks right.", peer.name),
             )
             else -> runCatching {
                 ConnectProtocol.json.decodeFromString(CommandReply.serializer(), reply.body)
             }.getOrElse {
                 CommandReply(
                     ok = false,
-                    message = if (reply.ok) "${peer.name} said something unexpected." else reply.body.take(200),
+                    message = if (reply.ok) t("{0} said something unexpected.", peer.name) else reply.body.take(200),
                 )
             }
         }

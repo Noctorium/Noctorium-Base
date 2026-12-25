@@ -1,5 +1,6 @@
 package app.noctorium.connect
 
+import app.noctorium.language.t
 import app.noctorium.account.NoctoriumAccountClient
 import app.noctorium.domain.Track
 import app.noctorium.settings.SecretStore
@@ -278,7 +279,7 @@ class ConnectManager(
                 val target = before.target ?: return@collect
                 val heard = peers.firstOrNull { it.id == target.id }
                 if (heard == null) {
-                    release("${target.name} left the network.")
+                    release(t("{0} left the network.", target.name))
                     return@collect
                 }
                 // It said something changed -- its own buttons, or another remote's -- before the next poll
@@ -319,7 +320,7 @@ class ConnectManager(
             log("Starting as \"${this.deviceName}\" (${this.deviceId})")
             val port = server.start()
             if (port == 0) {
-                mutableState.update { it.copy(available = false, message = "Could not open a port for Connect.") }
+                mutableState.update { it.copy(available = false, message = t("Could not open a port for Connect.")) }
                 return
             }
             discovery.start({ announcement() }, ::key)
@@ -433,23 +434,23 @@ class ConnectManager(
      */
     fun transferTo(peer: ConnectPeer, tracks: List<Track>, index: Int, positionMs: Long) {
         if (tracks.isEmpty()) {
-            say("Nothing is playing here to send to ${peer.name}.")
+            say(t("Nothing is playing here to send to {0}.", peer.name))
             return
         }
-        val secret = key() ?: return say("Sign in to your Noctorium account to use Connect.")
+        val secret = key() ?: return say(t("Sign in to your Noctorium account to use Connect."))
         scope.launch {
             // Before the device list is disabled, not after: a handover that could not even be started
             // used to leave it greyed out for good.
-            val from = identity() ?: return@launch say("Connect is not running on this device.")
+            val from = identity() ?: return@launch say(t("Connect is not running on this device."))
             mutableState.update { it.copy(busy = true, message = null) }
             val reply = client.command(peer, secret, from, takeOver(tracks.map { it.toWire() }, index, positionMs))
             if (reply.ok) {
                 log("Handed ${tracks.size} track(s) to ${peer.name} at ${positionMs}ms")
                 host.standDown()
-                drive(peer, reply.state, "Playing on ${peer.name}.")
+                drive(peer, reply.state, t("Playing on {0}.", peer.name))
             } else {
                 log("${peer.name} did not take the handover: ${reply.message}")
-                mutableState.update { it.copy(busy = false, message = reply.message ?: "${peer.name} refused.") }
+                mutableState.update { it.copy(busy = false, message = reply.message ?: t("{0} refused.", peer.name)) }
             }
         }
     }
@@ -472,20 +473,20 @@ class ConnectManager(
             transferTo(to ?: return, queue.tracks, queue.index, host.snapshot().positionMs)
             return
         }
-        val secret = key() ?: return say("Sign in to your Noctorium account to use Connect.")
+        val secret = key() ?: return say(t("Sign in to your Noctorium account to use Connect."))
         scope.launch {
-            val identity = identity() ?: return@launch say("Connect is not running on this device.")
+            val identity = identity() ?: return@launch say(t("Connect is not running on this device."))
             mutableState.update { it.copy(busy = true, message = null) }
             val lastSeen = mutableState.value.remote?.takeIf { mutableState.value.target?.id == from.id }
             if (mutableState.value.target?.id == from.id) release()
             val back = client.command(from, secret, identity, Command(type = CommandType.HAND_BACK))
             val music = musicIn(back, lastSeen)
             if (music == null) {
-                return@launch say(if (back.ok) "Nothing is playing on ${from.name}." else back.message ?: "${from.name} did not answer.")
+                return@launch say(if (back.ok) t("Nothing is playing on {0}.", from.name) else back.message ?: t("{0} did not answer.", from.name))
             }
             if (to == null) {
                 log("Brought ${music.tracks.size} track(s) here from ${from.name}")
-                say(if (back.ok) "Brought here from ${from.name}." else "Playing here. ${from.name} did not answer, so it may still be playing.")
+                say(if (back.ok) t("Brought here from {0}.", from.name) else t("Playing here. {0} did not answer, so it may still be playing.", from.name))
                 here(music)
                 return@launch
             }
@@ -493,13 +494,13 @@ class ConnectManager(
             val reply = client.command(to, secret, identity, takeOver(wire, music.index, music.positionMs))
             if (reply.ok) {
                 log("Moved ${music.tracks.size} track(s) from ${from.name} to ${to.name}")
-                drive(to, reply.state, "Playing on ${to.name}.")
+                drive(to, reply.state, t("Playing on {0}.", to.name))
             } else {
                 // Back where it was, rather than nowhere.
                 val restored = back.ok && client.command(from, secret, identity, takeOver(wire, music.index, music.positionMs)).ok
                 say(
-                    (reply.message ?: "${to.name} did not take it.") +
-                        if (restored) " It is still playing on ${from.name}." else "",
+                    (reply.message ?: t("{0} did not take it.", to.name)) +
+                        if (restored) t(" It is still playing on {0}.", from.name) else "",
                 )
             }
         }
@@ -657,9 +658,9 @@ class ConnectManager(
         }
         say(
             if (reply?.ok == true) {
-                "Brought back from ${peer.name}."
+                t("Brought back from {0}.", peer.name)
             } else {
-                "Brought back here. ${peer.name} did not answer, so it may still be playing."
+                t("Brought back here. {0} did not answer, so it may still be playing.", peer.name)
             },
         )
         return musicIn(reply ?: CommandReply(ok = false), lastSeen)
@@ -672,12 +673,12 @@ class ConnectManager(
      */
     fun playingHereInstead() {
         val peer = mutableState.value.target ?: return
-        release("Stopped on ${peer.name}, to play here.")
+        release(t("Stopped on {0}, to play here.", peer.name))
         val secret = key() ?: return
         scope.launch {
             val from = identity() ?: return@launch
             val reply = client.command(peer, secret, from, Command(type = CommandType.HAND_BACK))
-            if (!reply.ok) say("${peer.name} did not answer, so it may still be playing.")
+            if (!reply.ok) say(t("{0} did not answer, so it may still be playing.", peer.name))
         }
     }
 
@@ -771,7 +772,7 @@ class ConnectManager(
      */
     override suspend fun handle(command: Command): CommandReply {
         if (command.type == CommandType.TAKE_OVER && command.tracks.isEmpty()) {
-            return CommandReply(ok = false, message = "There was nothing playing to send.")
+            return CommandReply(ok = false, message = t("There was nothing playing to send."))
         }
 
         val handover = if (command.type == CommandType.HAND_BACK) queueFromHere() else null
@@ -810,7 +811,7 @@ class ConnectManager(
         // Starting a song can take seconds, and must not keep the one chosen after it, or a stop, waiting.
         if (command.type in STARTS_OR_STOPS) scope.launch { work() } else inOrder.trySend(work)
 
-        log("${command.type} from ${command.fromDeviceName ?: "another device"}")
+        log("${command.type} from ${command.fromDeviceName ?: t("another device")}")
         mutableState.update { it.copy(controlledBy = currentDriver(), controlledById = driver?.id) }
         return CommandReply(ok = true, state = expected(command), handover = handover)
     }
@@ -923,9 +924,9 @@ class ConnectManager(
         val seen = reply.state
         val where = hostAndPort(address, port)
         val outcome = when {
-            seen == null -> "Nothing answered at $where: ${reply.failure}"
-            seen.deviceId == deviceId -> "$where answered, and is this device (${seen.deviceName})"
-            else -> "$where answered as ${seen.deviceName} (${seen.deviceKind})"
+            seen == null -> t("Nothing answered at {0}: {1}", where, reply.failure)
+            seen.deviceId == deviceId -> t("{0} answered, and is this device ({1})", where, seen.deviceName)
+            else -> t("{0} answered as {1} ({2})", where, seen.deviceName, seen.deviceKind)
         }
         // Said when it changes, not every few seconds.
         if (addresses.containsKey(entry) && addresses.put(entry, outcome) != outcome) log(outcome)

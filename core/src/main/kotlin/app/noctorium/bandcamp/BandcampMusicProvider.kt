@@ -1,5 +1,6 @@
 package app.noctorium.bandcamp
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.HomeSection
@@ -39,11 +40,11 @@ class BandcampMusicProvider(
 
     override suspend fun getHome(): List<HomeSection> = coroutineScope {
         val rows = buildList {
-            add(async { songRow("bandcamp:top", "Best-selling on Bandcamp", "Bandcamp", DiscoverSlice.BEST_SELLING, null) })
-            add(async { releaseRow("bandcamp:new", "New on Bandcamp", "Just released", DiscoverSlice.NEW_ARRIVALS, null) })
+            add(async { songRow("bandcamp:top", t("Best-selling on Bandcamp"), "Bandcamp", DiscoverSlice.BEST_SELLING, null) })
+            add(async { releaseRow("bandcamp:new", t("New on Bandcamp"), t("Just released"), DiscoverSlice.NEW_ARRIVALS, null) })
             homeGenres().forEach { genre ->
                 add(async {
-                    releaseRow("bandcamp:${genre.tag}", genre.displayName, "Best-selling on Bandcamp", DiscoverSlice.BEST_SELLING, genre.tag)
+                    releaseRow("bandcamp:${genre.tag}", genre.displayName, t("Best-selling on Bandcamp"), DiscoverSlice.BEST_SELLING, genre.tag)
                 })
             }
             add(async { collectionRow() })
@@ -104,7 +105,7 @@ class BandcampMusicProvider(
             val wanted = if (wishlist.await().isEmpty()) emptyList() else listOf(
                 Playlist(
                     id = "$WISHLIST:${fan.id}",
-                    title = "Wishlist",
+                    title = t("Wishlist"),
                     provider = type,
                     ownerName = fan.name,
                     sourceUrl = "https://bandcamp.com/${fan.username}/wishlist",
@@ -145,15 +146,15 @@ class BandcampMusicProvider(
             else -> {
                 // A track's own page, pasted or kept from before its address carried the ids.
                 val page = client.page(source.page)
-                    ?: throw BandcampUnavailable("Bandcamp has nothing at that address any more.")
+                    ?: throw BandcampUnavailable(t("Bandcamp has nothing at that address any more."))
                 val id = page.itemId?.takeIf { page.kind == BandcampKind.TRACK }
-                    ?: throw BandcampUnavailable("That Bandcamp page is not a single song.")
+                    ?: throw BandcampUnavailable(t("That Bandcamp page is not a single song."))
                 id to page.bandId
             }
         }
         return client.stream(trackId, bandId)
             ?: throw BandcampUnavailable(
-                "The artist keeps this song for people who buy it, so Bandcamp will not stream it. It can be bought on its Bandcamp page.",
+                t("The artist keeps this song for people who buy it, so Bandcamp will not stream it. It can be bought on its Bandcamp page."),
             )
     }
 
@@ -165,7 +166,7 @@ class BandcampMusicProvider(
      */
     suspend fun tracksAt(url: String): List<Track> {
         val page = client.page(url.substringBefore('#'))
-            ?: throw BandcampUnavailable("Bandcamp has nothing at that address.")
+            ?: throw BandcampUnavailable(t("Bandcamp has nothing at that address."))
         val itemId = page.itemId
         val kind = page.kind
         return if (kind == null || itemId == null) bandTracks(page.bandId) else releaseTracks(kind, itemId, page.bandId)
@@ -220,8 +221,8 @@ class BandcampMusicProvider(
         if (items.isEmpty()) return null
         return HomeSection(
             id = "bandcamp:collection",
-            title = "Your Bandcamp collection",
-            subtitle = "Bought on Bandcamp",
+            title = t("Your Bandcamp collection"),
+            subtitle = t("Bought on Bandcamp"),
             provider = type,
             tracks = emptyList(),
             playlists = items.map(::releasePlaylist),
@@ -250,7 +251,7 @@ class BandcampMusicProvider(
         if (name.isEmpty()) return null
         knownFan?.let { (known, fan) -> if (known == name) return fan }
         val fan = client.fan(name)
-            ?: throw BandcampUnavailable("Bandcamp has no fan called \"$name\". Check the name in your Bandcamp address.")
+            ?: throw BandcampUnavailable(t("Bandcamp has no fan called \"{0}\". Check the name in your Bandcamp address.", name))
         knownFan = name to fan
         return fan
     }
@@ -319,7 +320,7 @@ class BandcampMusicProvider(
 
 /** Bandcamp's genres, by the names its addresses use, for the rows Home can have. */
 @kotlinx.serialization.Serializable
-enum class BandcampGenre(val tag: String, val displayName: String) {
+enum class BandcampGenre(val tag: String, displayName: String) {
     ELECTRONIC("electronic", "Electronic"),
     HIP_HOP("hip-hop-rap", "Hip-hop and rap"),
     ROCK("rock", "Rock"),
@@ -336,6 +337,9 @@ enum class BandcampGenre(val tag: String, val displayName: String) {
     LOFI("lo-fi", "Lo-fi"),
     CLASSICAL("classical", "Classical"),
     WORLD("world", "World");
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 
     companion object {
         val DEFAULT_HOME = listOf(ELECTRONIC, HIP_HOP, AMBIENT)

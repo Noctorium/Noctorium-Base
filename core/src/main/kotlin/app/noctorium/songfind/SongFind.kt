@@ -1,5 +1,6 @@
 package app.noctorium.songfind
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -68,10 +69,10 @@ class Shazam(private val http: Http = Http(), private val base: String = "https:
             headers = mapOf("User-Agent" to USER_AGENTS.random(), "Content-Language" to "en_US"),
             body = body.toString(),
         )
-        if (reply.status == Http.UNREACHABLE) throw SongFindException("Shazam could not be reached")
-        if (!reply.ok) throw SongFindException("Shazam answered ${reply.status}")
+        if (reply.status == Http.UNREACHABLE) throw SongFindException(t("Shazam could not be reached"))
+        if (!reply.ok) throw SongFindException(t("Shazam answered {0}", reply.status))
         val json = runCatching { Json.parseToJsonElement(reply.body).jsonObject }
-            .getOrElse { throw SongFindException("Shazam's answer could not be read") }
+            .getOrElse { throw SongFindException(t("Shazam's answer could not be read")) }
         return read(json)
     }
 

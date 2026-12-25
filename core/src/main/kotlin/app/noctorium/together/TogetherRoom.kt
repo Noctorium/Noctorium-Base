@@ -1,5 +1,6 @@
 package app.noctorium.together
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
@@ -87,21 +88,21 @@ data class TogetherState(
 
     /** The line under Listen Together's name, in every player's words. */
     val says: String get() {
-        val room = view ?: return if (busy) "Joining…" else "Hear the same song at the same moment as your friends."
+        val room = view ?: return if (busy) t("Joining…") else t("Hear the same song at the same moment as your friends.")
         val others = room.members.size - 1
         val who = when {
-            others <= 0 -> "Just you so far. Send the code to your friends."
-            others == 1 -> "You and 1 other."
-            else -> "You and $others others."
+            others <= 0 -> t("Just you so far. Send the code to your friends.")
+            others == 1 -> t("You and 1 other.")
+            else -> t("You and {0} others.", others)
         }
         val controls = when {
-            isHost && room.room.everyone -> "Everyone has the controls."
-            isHost -> "You have the controls. Anyone can add songs."
-            mayControl -> "Everyone has the controls."
-            else -> "The host has the controls. You can add songs."
+            isHost && room.room.everyone -> t("Everyone has the controls.")
+            isHost -> t("You have the controls. Anyone can add songs.")
+            mayControl -> t("Everyone has the controls.")
+            else -> t("The host has the controls. You can add songs.")
         }
-        val party = if (room.room.party) " Party: friends add songs from the code." else ""
-        return if (live) "$who $controls$party" else "Reconnecting to the room…"
+        val party = if (room.room.party) t(" Party: friends add songs from the code.") else ""
+        return if (live) "$who $controls$party" else t("Reconnecting to the room…")
     }
 
     /** The room's address, for sending to somebody. */
@@ -111,7 +112,7 @@ data class TogetherState(
     val partyLink: String? get() = code?.takeIf { view?.room?.party == true }?.let { "${defaultListenUrl()}/party/$it" }
 
     /** Who added the room's song at [index] of the queue, which is the room's in the same order: "Added by Cy", or null. */
-    fun addedBy(index: Int): String? = view?.room?.queue?.getOrNull(index)?.by?.takeIf(String::isNotBlank)?.let { "Added by $it" }
+    fun addedBy(index: Int): String? = view?.room?.queue?.getOrNull(index)?.by?.takeIf(String::isNotBlank)?.let { t("Added by {0}", it) }
 }
 
 /** The actions a room takes, as the server reads them. */

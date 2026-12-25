@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.settings.AppDirectories
 import app.noctorium.settings.EqualizerSettings
 import app.noctorium.domain.ProviderType
@@ -574,7 +575,7 @@ class MpvPlaybackEngine(
         PlaybackLog.event("playback_requested", mapOf("track" to track.queueKey, "startMs" to startMs))
         try {
             val mpv = executable() ?: throw BackendException(
-                "mpv is missing, so there is nothing to play through. Settings, then Playback tools, installs it.",
+                t("mpv is missing, so there is nothing to play through. Settings, then Playback tools, installs it."),
             )
             val supported = withContext(Dispatchers.IO) { optionsOf(mpv) }
             filterSupport = withContext(Dispatchers.IO) { mpvFilterSupport(mpv) }
@@ -598,7 +599,7 @@ class MpvPlaybackEngine(
                 delay(400)
             }
             if (process?.isAlive != true) {
-                throw BackendException("mpv stopped before any audio started. " + (mpvComplaint() ?: "It gave no reason."))
+                throw BackendException(t("mpv stopped before any audio started. {0}", (mpvComplaint() ?: t("It gave no reason."))))
             }
             waitForIpc()
             controllable = true
@@ -628,7 +629,7 @@ class MpvPlaybackEngine(
             stopProcess()
             mutableState.update { it.copy(
                 status = PlaybackStatus.ERROR,
-                errorMessage = error.message ?: "Playback failed",
+                errorMessage = error.message ?: t("Playback failed"),
             ) }
             PlaybackLog.event(
                 "playback_failed",
@@ -648,7 +649,7 @@ class MpvPlaybackEngine(
                 // that cannot be pressed out of.
                 mutableState.update { it.copy(
                     status = PlaybackStatus.ERROR,
-                    errorMessage = "Playback stopped before it started. Try again.",
+                    errorMessage = t("Playback stopped before it started. Try again."),
                 ) }
                 PlaybackLog.event("playback_stranded", mapOf("track" to track.queueKey))
             }
@@ -776,7 +777,7 @@ class MpvPlaybackEngine(
                 PlaybackLog.event("volume_staged", mapOf("requestedPercent" to requested * 100))
             }
         } catch (error: Exception) {
-            mutableState.update { it.copy(errorMessage = error.message ?: "Volume control failed") }
+            mutableState.update { it.copy(errorMessage = error.message ?: t("Volume control failed")) }
             PlaybackLog.event("volume_failed", mapOf("message" to (error.message ?: "unknown")))
         }
     }
@@ -808,7 +809,7 @@ class MpvPlaybackEngine(
             applyFilters()
             PlaybackLog.event("volume_boost_changed", mapOf("percent" to wanted))
         } catch (error: Exception) {
-            mutableState.update { it.copy(errorMessage = error.message ?: "Volume boost failed") }
+            mutableState.update { it.copy(errorMessage = error.message ?: t("Volume boost failed")) }
             PlaybackLog.event("volume_boost_failed", mapOf("percent" to wanted, "message" to (error.message ?: "unknown")))
         }
     }
@@ -950,7 +951,7 @@ class MpvPlaybackEngine(
                 PlaybackLog.event("mute_staged", mapOf("requested" to muted))
             }
         } catch (error: Exception) {
-            mutableState.update { it.copy(errorMessage = error.message ?: "Mute control failed") }
+            mutableState.update { it.copy(errorMessage = error.message ?: t("Mute control failed")) }
             PlaybackLog.event("mute_failed", mapOf("requested" to muted, "message" to (error.message ?: "unknown")))
         }
     }
@@ -1231,8 +1232,7 @@ class MpvPlaybackEngine(
                             mutableState.update {
                                 it.copy(
                                     status = PlaybackStatus.ERROR,
-                                    errorMessage = "Playback stopped. " +
-                                        (complaint ?: if (gaveUp) "The song stopped loading." else "mpv exited with code $code."),
+                                    errorMessage = t("Playback stopped. {0}", (complaint ?: if (gaveUp) t("The song stopped loading.") else t("mpv exited with code {0}.", code))),
                                 )
                             }
                             PlaybackLog.event(

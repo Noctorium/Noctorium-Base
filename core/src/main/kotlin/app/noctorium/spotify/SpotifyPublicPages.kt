@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.ForgivingTrackList
@@ -82,10 +83,10 @@ sealed interface SpotifyPublicRead {
     }
 
     companion object {
-        const val MISSING_PLAYLIST =
-            "This playlist is private or does not exist. Only public playlists can be read without signing in."
-        const val MISSING_ALBUM = "Spotify has no album at that address."
-        const val PAGE_CHANGED = "Spotify's public page has changed and Noctorium cannot read it yet."
+        val MISSING_PLAYLIST: String get() =
+            t("This playlist is private or does not exist. Only public playlists can be read without signing in.")
+        val MISSING_ALBUM: String get() = t("Spotify has no album at that address.")
+        val PAGE_CHANGED: String get() = t("Spotify's public page has changed and Noctorium cannot read it yet.")
     }
 }
 
@@ -168,7 +169,7 @@ class SpotifyPublicPages internal constructor(
         // The status alone, never the reply: the page holds a token, and a failed reply is no more use in a log.
         return when {
             reply.status == Http.UNREACHABLE -> {
-                SpotifyLog.note(what, "no answer")
+                SpotifyLog.note(what, t("no answer"))
                 SpotifyPublicRead.Unreachable(UNREACHABLE)
             }
             reply.status == 404 || reply.status == 410 -> SpotifyPublicRead.Missing(album = kind == ALBUM)
@@ -178,7 +179,7 @@ class SpotifyPublicPages internal constructor(
             }
             reply.status !in 200..299 -> {
                 SpotifyLog.note(what, "HTTP ${reply.status}")
-                SpotifyPublicRead.Unreachable("Spotify's public page did not answer (HTTP ${reply.status}). Try again in a while.")
+                SpotifyPublicRead.Unreachable(t("Spotify's public page did not answer (HTTP {0}). Try again in a while.", reply.status))
             }
             else -> parse(reply.body, kind, id, clock() / 1000).also {
                 if (it is SpotifyPublicRead.Changed) SpotifyLog.note(what, "the page's data is not where it was")
@@ -197,8 +198,8 @@ class SpotifyPublicPages internal constructor(
         /** A page at a time, and no more than one a second: the library reading ten followed playlists takes ten. */
         const val MIN_GAP_MS = 1_000L
 
-        private const val UNREACHABLE = "Could not reach Spotify's public page. Check the connection and try again."
-        private const val SLOW_DOWN = "Spotify asked Noctorium to slow down. Try again in a few minutes."
+        private val UNREACHABLE: String get() = t("Could not reach Spotify's public page. Check the connection and try again.")
+        private val SLOW_DOWN: String get() = t("Spotify asked Noctorium to slow down. Try again in a few minutes.")
 
         private val SPOTIFY_ID = Regex("""[A-Za-z0-9]{22}""")
         private val TRACK_URI = Regex("""spotify:track:([A-Za-z0-9]{22})""")

@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -114,7 +115,7 @@ fun sleepTimerLabel(state: SleepTimerState?, remainingMs: Long?): String? = when
         val seconds = ((remainingMs ?: 0L) + 999) / 1_000
         // Minutes round up too: a timer set for thirty and read a second later says 30m, not 29m. The
         // first thing it showed on the phone was 29m, which reads as a minute stolen.
-        if (seconds >= 60) "${(seconds + 59) / 60}m" else "${seconds}s"
+        if (seconds >= 60) t("{0}m", (seconds + 59) / 60) else t("{0}s", seconds)
     }
 }
 

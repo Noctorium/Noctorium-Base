@@ -1,5 +1,6 @@
 package app.noctorium.widgets
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -126,7 +127,7 @@ class StreamWidgetServer(
         server = socket
         workers = pool
         acceptor = Thread({ accept(socket, pool) }, "noctorium-stream-widgets-accept").apply { isDaemon = true }.also(Thread::start)
-        log("Stream widgets listening on ${socket.localPort}${if (allowNetwork) " for the network" else ""}")
+        log("Stream widgets listening on ${socket.localPort}${if (allowNetwork) t(" for the network") else ""}")
         return StreamWidgetStatus.Running(
             port = socket.localPort,
             address = "http://$LOOPBACK:${socket.localPort}",
@@ -371,12 +372,12 @@ class StreamWidgetServer(
             val said = failure.message.orEmpty()
             return when {
                 failure is BindException && (said.contains("in use", ignoreCase = true) || said.contains("EADDRINUSE")) ->
-                    "Port $port is in use by another program. Choose another port."
+                    t("Port {0} is in use by another program. Choose another port.", port)
                 // Windows keeps whole ranges of ports for itself -- Hyper-V and WSL take some -- and says only that
                 // access was forbidden; Linux and macOS say the same for the ports below 1024.
                 failure is BindException || said.contains("permission", ignoreCase = true) || said.contains("access", ignoreCase = true) ->
-                    "Port $port is not available on this computer: the system keeps it, or does not allow it. Choose another port."
-                else -> "The stream widgets could not start on port $port: ${said.ifBlank { failure::class.java.simpleName }}"
+                    t("Port {0} is not available on this computer: the system keeps it, or does not allow it. Choose another port.", port)
+                else -> t("The stream widgets could not start on port {0}: {1}", port, said.ifBlank { failure::class.java.simpleName })
             }
         }
 

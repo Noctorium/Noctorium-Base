@@ -1,5 +1,6 @@
 package app.noctorium.auth
 
+import app.noctorium.language.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -150,11 +151,11 @@ object SessionTransfer {
             }.getOrNull()
             when (answer) {
                 "OK" -> return@withContext null
-                "NO" -> return@withContext "The computer did not accept it. Show a new code there and scan again."
+                "NO" -> return@withContext t("The computer did not accept it. Show a new code there and scan again.")
             }
         }
-        if (reached) "The computer stopped answering. Try again." else
-            "Could not reach the computer. Check that both are on the same Wi-Fi, then scan again."
+        if (reached) t("The computer stopped answering. Try again.") else
+            t("Could not reach the computer. Check that both are on the same Wi-Fi, then scan again.")
     }
 
     private fun readLine(socket: Socket): String? {

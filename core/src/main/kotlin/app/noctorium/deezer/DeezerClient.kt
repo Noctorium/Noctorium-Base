@@ -1,5 +1,6 @@
 package app.noctorium.deezer
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
@@ -199,7 +200,7 @@ class DeezerClient internal constructor(
         val number = found["id"]?.primitive?.longOrNull ?: return null
         return DeezerUser(
             id = number,
-            name = found.string("name")?.takeIf(String::isNotBlank) ?: "Deezer listener",
+            name = found.string("name")?.takeIf(String::isNotBlank) ?: t("Deezer listener"),
             pictureUrl = found.string("picture_xl") ?: found.string("picture_big"),
             link = found.string("link") ?: "https://www.deezer.com/profile/$number",
         )
@@ -282,14 +283,14 @@ class DeezerClient internal constructor(
         }
         if (reply.status == Http.UNREACHABLE) {
             DeezerLog.failure(url, reply.status, reply.body)
-            throw DeezerUnavailable("Could not reach Deezer: ${reply.body}")
+            throw DeezerUnavailable(t("Could not reach Deezer: {0}", reply.body))
         }
         if (!reply.ok) {
             DeezerLog.failure(url, reply.status, reply.body)
-            throw DeezerUnavailable(if (reply.status == 404) "Deezer has nothing at that address." else "Deezer answered HTTP ${reply.status}.")
+            throw DeezerUnavailable(if (reply.status == 404) t("Deezer has nothing at that address.") else t("Deezer answered HTTP {0}.", reply.status))
         }
         val body = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
-            ?: throw DeezerUnavailable("Deezer sent a reply this could not read.")
+            ?: throw DeezerUnavailable(t("Deezer sent a reply this could not read."))
         val error = body["error"] as? JsonObject ?: return body
         val code = error["code"]?.primitive?.intOrNull
         val message = error.string("message").orEmpty()
@@ -297,13 +298,13 @@ class DeezerClient internal constructor(
             NO_DATA -> null
             QUOTA -> {
                 DeezerLog.failure(url, reply.status, reply.body)
-                if (retried) throw DeezerUnavailable("Deezer is being asked too much at once. Try again in a moment.")
+                if (retried) throw DeezerUnavailable(t("Deezer is being asked too much at once. Try again in a moment."))
                 pause(WINDOW_MS)
                 read(url, retried = true)
             }
             else -> {
                 DeezerLog.failure(url, reply.status, reply.body)
-                throw DeezerUnavailable(message.takeIf(String::isNotBlank)?.let { "Deezer: $it" } ?: "Deezer refused the request.")
+                throw DeezerUnavailable(message.takeIf(String::isNotBlank)?.let { "Deezer: $it" } ?: t("Deezer refused the request."))
             }
         }
     }
@@ -485,7 +486,7 @@ class DeezerClient internal constructor(
  */
 internal object DeezerLog {
     fun failure(what: String, status: Int, detail: String) = say(
-        "${what.removePrefix(DeezerClient.API)} -> ${if (status == Http.UNREACHABLE) "no answer" else "HTTP $status"} $detail",
+        "${what.removePrefix(DeezerClient.API)} -> ${if (status == Http.UNREACHABLE) t("no answer") else "HTTP $status"} $detail",
     )
 
     private fun say(line: String) {

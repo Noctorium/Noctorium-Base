@@ -1,5 +1,6 @@
 package app.noctorium.account
 
+import app.noctorium.language.t
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,6 +45,8 @@ data class NoctoriumUser(
     val private: Boolean = false,
     /** Whether the profile shows what is playing and was played, to whoever may see it. On unless turned off. */
     val shareListening: Boolean = true,
+    /** Whether friends see what is playing in their Friends row, and may join the room it is played in. Off until switched on. */
+    val friendsActivity: Boolean = false,
     val friends: Int = 0,
     val followers: Int = 0,
     val following: Int = 0,
@@ -267,8 +270,9 @@ class NoctoriumAccountClient(
      * bio, which the account service passes to the servers that show them. Fire and forget: a missed one is
      * corrected by the next.
      */
-    suspend fun nowPlaying(token: String, track: NowPlayingReport?) {
+    suspend fun nowPlaying(token: String, track: NowPlayingReport?, room: String? = null) {
         val body = buildJsonObject {
+            room?.let { put("room", it) }
             if (track == null) {
                 put("track", kotlinx.serialization.json.JsonNull)
             } else {
@@ -353,6 +357,25 @@ class NoctoriumAccountClient(
         }
     }
 
+    /** The settings the account keeps for its devices: see [app.noctorium.settings.SettingsSync]. */
+    fun settingsStore(token: String) = object : app.noctorium.settings.SettingsStore {
+        override suspend fun kept(): app.noctorium.settings.KeptSettings? {
+            val reply = send("GET", "/api/account/settings", token) ?: return null
+            if (reply.first !in 200..299) return null
+            return app.noctorium.settings.KeptSettings((parse(reply.second) ?: return null)["settings"] as? JsonObject)
+        }
+
+        override suspend fun change(settings: app.noctorium.settings.NamedSettings, replace: Boolean): Boolean {
+            val body = buildJsonObject { put("settings", JsonObject(settings)); if (replace) put("replace", true) }
+            return send("PUT", "/api/account/settings", token, body.toString())?.first in 200..299
+        }
+    }
+
+    suspend fun forgetSettings(token: String): Boolean = send("DELETE", "/api/account/settings", token)?.first in 200..299
+
+    /** The friends who show what they play and are playing now, the latest first. */
+    suspend fun friendsActivity(token: String): PeopleReply = people(send("GET", "/api/people?activity=now", token))
+
     /** One action of the account screen (see `/api/account/profile`): [fields] are sent as they are. */
     suspend fun changeProfile(token: String, action: String, fields: Map<String, String>): ProfileChange {
         val body = buildJsonObject { put("action", action); fields.forEach { (name, value) -> put(name, value) } }
@@ -393,7 +416,7 @@ class NoctoriumAccountClient(
                 if (one != null) listOf(json.decodeFromJsonElement(Person.serializer(), one))
                 else json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Person.serializer()), parsed!!.getValue("people")),
             )
-        }.getOrElse { PeopleReply(error = "The service replied with something unexpected.") }
+        }.getOrElse { PeopleReply(error = t("The service replied with something unexpected.")) }
     }
 
     /** Sends a Telegram code to prove a change with: null once sent, or the service's words for why not. */
@@ -404,7 +427,7 @@ class NoctoriumAccountClient(
     }
 
     private fun refusal(reply: Pair<Int, String>, parsed: JsonObject?): String =
-        parsed?.get("error")?.jsonPrimitive?.contentOrNull ?: "The service refused that (HTTP ${reply.first})."
+        parsed?.get("error")?.jsonPrimitive?.contentOrNull ?: t("The service refused that (HTTP {0}).", reply.first)
 
     /** Starts signing in from a browser: null when the service could not be reached or said no. */
     suspend fun startDeviceSignIn(): DeviceSignInStart? {
@@ -429,12 +452,12 @@ class NoctoriumAccountClient(
             in 200..299 -> {
                 val token = parsed?.get("token")?.jsonPrimitive?.contentOrNull
                 val user = parsed?.get("user")?.jsonObject?.let(::userFrom)
-                if (token.isNullOrBlank() || user == null) DeviceSignInPoll.Over("The service replied with something unexpected.")
+                if (token.isNullOrBlank() || user == null) DeviceSignInPoll.Over(t("The service replied with something unexpected."))
                 else DeviceSignInPoll.SignedIn(AccountResult.Success(user, token))
             }
             in 500..599 -> DeviceSignInPoll.Unreachable
             else -> DeviceSignInPoll.Over(
-                parsed?.get("error")?.jsonPrimitive?.contentOrNull ?: "That sign-in did not go through. Start again.",
+                parsed?.get("error")?.jsonPrimitive?.contentOrNull ?: t("That sign-in did not go through. Start again."),
             )
         }
     }
@@ -442,9 +465,9 @@ class NoctoriumAccountClient(
     /** Sends the Telegram code for [challenge]'s sign-in: null once sent, or the service's words for why not. */
     suspend fun sendTelegramCode(challenge: VerificationChallenge): String? {
         val reply = send("POST", "/api/auth/challenge/telegram", body = buildJsonObject { put("challenge", challenge.ticket) }.toString())
-            ?: return "Could not reach the Noctorium service."
+            ?: return t("Could not reach the Noctorium service.")
         if (reply.first in 200..299) return null
-        return parse(reply.second)?.get("error")?.jsonPrimitive?.contentOrNull ?: "The code could not be sent (HTTP ${reply.first})."
+        return parse(reply.second)?.get("error")?.jsonPrimitive?.contentOrNull ?: t("The code could not be sent (HTTP {0}).", reply.first)
     }
 
     /**
@@ -476,7 +499,7 @@ class NoctoriumAccountClient(
 
     private suspend fun authenticate(path: String, body: JsonObject): AccountResult {
         val reply = send("POST", path, body = body.toString())
-            ?: return AccountResult.Unreachable("Could not reach the Noctorium service.")
+            ?: return AccountResult.Unreachable(t("Could not reach the Noctorium service."))
         val parsed = parse(reply.second)
         // Two-step verification: the password was right, and a code comes next. The first answer's `error` is worded for
         // apps too old to ask for one; a later one's says what was wrong with the code, and is worth showing.
@@ -486,13 +509,13 @@ class NoctoriumAccountClient(
             // The service words its own refusals, and they are written to be shown as they are.
             return AccountResult.Refused(
                 parsed?.get("error")?.jsonPrimitive?.contentOrNull
-                    ?: "The service refused that (HTTP ${reply.first}).",
+                    ?: t("The service refused that (HTTP {0}).", reply.first),
             )
         }
         val token = parsed?.get("token")?.jsonPrimitive?.contentOrNull
         val user = parsed?.get("user")?.jsonObject?.let(::userFrom)
         if (token.isNullOrBlank() || user == null) {
-            return AccountResult.Unreachable("The service replied with something unexpected.")
+            return AccountResult.Unreachable(t("The service replied with something unexpected."))
         }
         return AccountResult.Success(user, token)
     }
@@ -513,6 +536,7 @@ class NoctoriumAccountClient(
             username = node["username"]?.jsonPrimitive?.contentOrNull,
             private = node["private"]?.jsonPrimitive?.contentOrNull == "true",
             shareListening = node["shareListening"]?.jsonPrimitive?.contentOrNull != "false",
+            friendsActivity = node["friendsActivity"]?.jsonPrimitive?.contentOrNull == "true",
             friends = count("friends"),
             followers = count("followers"),
             following = count("following"),
@@ -520,7 +544,7 @@ class NoctoriumAccountClient(
     }
 
     private companion object {
-        const val UNREACHABLE = "Could not reach the Noctorium service."
+        val UNREACHABLE: String get() = t("Could not reach the Noctorium service.")
     }
 
     private fun parse(body: String): JsonObject? =

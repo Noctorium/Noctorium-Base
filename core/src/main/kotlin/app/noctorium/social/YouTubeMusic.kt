@@ -1,5 +1,6 @@
 package app.noctorium.social
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
@@ -97,26 +98,26 @@ class YouTubeMusicClient internal constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun setLiked(videoId: String, liked: Boolean, session: YouTubeSession): LikeResult {
-        if (videoId.isBlank()) return LikeResult(LikeOutcome.UNSUPPORTED_TRACK, "This track has no YouTube id.")
+        if (videoId.isBlank()) return LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("This track has no YouTube id."))
         val sapisid = session.sapisid
-            ?: return LikeResult(LikeOutcome.NEEDS_TOKEN, "Sign in to YouTube Music in Settings first.")
+            ?: return LikeResult(LikeOutcome.NEEDS_TOKEN, t("Sign in to YouTube Music in Settings first."))
         val body = buildJsonObject {
             put("context", context(session))
             putJsonObject("target") { put("videoId", videoId) }
         }
         val endpoint = if (liked) "like/like" else "like/removelike"
         val response = post(endpoint, body.toString(), session)
-            ?: return LikeResult(LikeOutcome.FAILED, "Could not reach YouTube Music.")
+            ?: return LikeResult(LikeOutcome.FAILED, t("Could not reach YouTube Music."))
         return when {
             response.status in 200..299 -> LikeResult(
                 if (liked) LikeOutcome.LIKED else LikeOutcome.UNLIKED,
-                if (liked) "Liked on YouTube Music." else "Removed from your YouTube Music likes.",
+                if (liked) t("Liked on YouTube Music.") else t("Removed from your YouTube Music likes."),
             )
             response.status == 401 || response.status == 403 -> LikeResult(
                 LikeOutcome.TOKEN_REJECTED,
-                "YouTube rejected the session (${response.status}). Sign in again under Settings › YouTube Music.",
+                t("YouTube rejected the session ({0}). Sign in again under Settings › YouTube Music.", response.status),
             )
-            else -> LikeResult(LikeOutcome.FAILED, "YouTube answered HTTP ${response.status}.")
+            else -> LikeResult(LikeOutcome.FAILED, t("YouTube answered HTTP {0}.", response.status))
         }
     }
 
@@ -221,9 +222,9 @@ class YouTubeMusicClient internal constructor(
         session: YouTubeSession,
     ): PlaylistWriteResult {
         val cleanTitle = title.trim()
-        if (cleanTitle.isBlank()) return PlaylistWriteResult(false, "Give the playlist a name first.")
+        if (cleanTitle.isBlank()) return PlaylistWriteResult(false, t("Give the playlist a name first."))
         val sapisid = session.sapisid
-            ?: return PlaylistWriteResult(false, "Sign in to YouTube Music in Settings first.")
+            ?: return PlaylistWriteResult(false, t("Sign in to YouTube Music in Settings first."))
         val body = buildJsonObject {
             put("context", context(session))
             put("title", cleanTitle.take(MAX_TITLE))
@@ -233,14 +234,14 @@ class YouTubeMusicClient internal constructor(
             }
         }
         val response = post("playlist/create", body.toString(), session)
-            ?: return PlaylistWriteResult(false, "Could not reach YouTube Music.")
+            ?: return PlaylistWriteResult(false, t("Could not reach YouTube Music."))
         if (response.status !in 200..299) {
-            return PlaylistWriteResult(false, "YouTube answered HTTP ${response.status}.")
+            return PlaylistWriteResult(false, t("YouTube answered HTTP {0}.", response.status))
         }
         val id = runCatching {
             json.parseToJsonElement(response.body).jsonObject["playlistId"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()
-        return PlaylistWriteResult(true, "Created \"$cleanTitle\" on YouTube Music.", id)
+        return PlaylistWriteResult(true, t("Created \"{0}\" on YouTube Music.", cleanTitle), id)
     }
 
     /**
@@ -407,7 +408,7 @@ class YouTubeMusicClient internal constructor(
                 if (token == null) put("browseId", browseId) else put("continuation", token)
             }
             val response = post("browse", body.toString(), session)
-                ?: return LikedIds(status, found, "no response from YouTube", browseId)
+                ?: return LikedIds(status, found, t("no response from YouTube"), browseId)
             status = response.status
             if (status !in 200..299) return LikedIds(status, found, response.body.take(SAMPLE_LENGTH), browseId)
             val page = parseVideoIds(response.body)
@@ -1102,9 +1103,9 @@ class YouTubeMusicClient internal constructor(
      */
     suspend fun editPlaylist(playlistId: String, edit: PlaylistEdit, session: YouTubeSession): PlaylistWriteResult {
         val title = edit.title?.trim()
-        if (title != null && title.isBlank()) return PlaylistWriteResult(false, "Give the playlist a name first.")
+        if (title != null && title.isBlank()) return PlaylistWriteResult(false, t("Give the playlist a name first."))
         val description = edit.description?.trim()
-        if (edit.isEmpty) return PlaylistWriteResult(true, "Nothing to change.", playlistId)
+        if (edit.isEmpty) return PlaylistWriteResult(true, t("Nothing to change."), playlistId)
         val actions = buildList {
             title?.let { name ->
                 add(buildJsonObject { put("action", "ACTION_SET_PLAYLIST_NAME"); put("playlistName", name.take(MAX_TITLE)) })
@@ -1126,15 +1127,14 @@ class YouTubeMusicClient internal constructor(
 
     /** What the listener is told once an edit has gone through, worded as the single changes always were. */
     private fun editedMessage(title: String?, description: String?, visibility: PlaylistVisibility?): String {
-        val privacy = visibility?.let { "now ${it.displayName.lowercase()}" }
-        val described = description?.let { if (it.isEmpty()) "description removed" else "description saved" }
+        val privacy = visibility?.let { t("now {0}", it.displayName.lowercase()) }
+        val described = description?.let { if (it.isEmpty()) t("description removed") else t("description saved") }
         return when {
-            title != null && described == null && privacy == null -> "Renamed to \"$title\" on YouTube Music."
-            title == null && described == null && privacy != null -> "Playlist is $privacy on YouTube Music."
+            title != null && described == null && privacy == null -> t("Renamed to \"{0}\" on YouTube Music.", title)
+            title == null && described == null && privacy != null -> t("Playlist is {0} on YouTube Music.", privacy)
             title == null && described != null && privacy == null ->
-                "${described.replaceFirstChar(Char::uppercase)} on YouTube Music."
-            else -> "Saved on YouTube Music: " +
-                listOfNotNull(title?.let { "renamed to \"$it\"" }, described, privacy).joinToString(", ") + "."
+                t("{0} on YouTube Music.", described.replaceFirstChar(Char::uppercase))
+            else -> t("Saved on YouTube Music: {0}.", listOfNotNull(title?.let { t("renamed to \"{0}\"", it) }, described, privacy).joinToString(", "))
         }
     }
 
@@ -1151,22 +1151,22 @@ class YouTubeMusicClient internal constructor(
                 put("removedVideoId", videoId)
             },
         ),
-        "Removed from your YouTube Music playlist.",
+        t("Removed from your YouTube Music playlist."),
     )
 
     suspend fun deletePlaylist(playlistId: String, session: YouTubeSession): PlaylistWriteResult {
         val sapisid = session.sapisid
-            ?: return PlaylistWriteResult(false, "Sign in to YouTube Music in Settings first.")
+            ?: return PlaylistWriteResult(false, t("Sign in to YouTube Music in Settings first."))
         val body = buildJsonObject {
             put("context", context(session))
             put("playlistId", playlistId)
         }
         val response = post("playlist/delete", body.toString(), session)
-            ?: return PlaylistWriteResult(false, "Could not reach YouTube Music.")
+            ?: return PlaylistWriteResult(false, t("Could not reach YouTube Music."))
         return if (response.status in 200..299) {
-            PlaylistWriteResult(true, "Playlist deleted from YouTube Music.")
+            PlaylistWriteResult(true, t("Playlist deleted from YouTube Music."))
         } else {
-            PlaylistWriteResult(false, refusal(response) ?: "YouTube answered HTTP ${response.status}.")
+            PlaylistWriteResult(false, refusal(response) ?: t("YouTube answered HTTP {0}.", response.status))
         }
     }
 
@@ -1181,14 +1181,14 @@ class YouTubeMusicClient internal constructor(
         success: String,
     ): PlaylistWriteResult {
         val sapisid = session.sapisid
-            ?: return PlaylistWriteResult(false, "Sign in to YouTube Music in Settings first.")
+            ?: return PlaylistWriteResult(false, t("Sign in to YouTube Music in Settings first."))
         val body = buildJsonObject {
             put("context", context(session))
             put("playlistId", playlistId.removePrefix("VL"))
             put("actions", JsonArray(actions))
         }
         val response = post("browse/edit_playlist", body.toString(), session)
-            ?: return PlaylistWriteResult(false, "Could not reach YouTube Music.")
+            ?: return PlaylistWriteResult(false, t("Could not reach YouTube Music."))
         return refusal(response)?.let { PlaylistWriteResult(false, it) } ?: PlaylistWriteResult(true, success, playlistId)
     }
 
@@ -1204,16 +1204,15 @@ class YouTubeMusicClient internal constructor(
         val reply = runCatching { json.parseToJsonElement(response.body) as? JsonObject }.getOrNull()
         val said = ((reply?.get("error") as? JsonObject)?.get("message") as? JsonPrimitive)?.contentOrNull
             ?.trim()?.takeIf(String::isNotBlank)
-        fun withWhatItSaid(reason: String) = if (said == null) reason else "$reason YouTube said: $said"
+        fun withWhatItSaid(reason: String) = if (said == null) reason else t("{0} YouTube said: {1}", reason, said)
         if (response.status in 200..299) {
             val status = (reply?.get("status") as? JsonPrimitive)?.contentOrNull ?: return null
-            return if ("SUCCEEDED" in status) null else withWhatItSaid("YouTube Music did not make the change ($status).")
+            return if ("SUCCEEDED" in status) null else withWhatItSaid(t("YouTube Music did not make the change ({0}).", status))
         }
         return withWhatItSaid(
             when (response.status) {
-                401, 403 -> "YouTube Music turned the change down (HTTP ${response.status}): the playlist may not be " +
-                    "yours, or the sign-in has run out. Sign in again under Settings › YouTube Music if it keeps happening."
-                else -> "YouTube answered HTTP ${response.status}."
+                401, 403 -> t("YouTube Music turned the change down (HTTP {0}): the playlist may not be yours, or the sign-in has run out. Sign in again under Settings › YouTube Music if it keeps happening.", response.status)
+                else -> t("YouTube answered HTTP {0}.", response.status)
             },
         )
     }
@@ -1221,7 +1220,7 @@ class YouTubeMusicClient internal constructor(
     /** Adds one track. Unlike SoundCloud, YouTube takes an action rather than a replacement list. */
     suspend fun addToPlaylist(playlistId: String, videoId: String, session: YouTubeSession): PlaylistWriteResult {
         val sapisid = session.sapisid
-            ?: return PlaylistWriteResult(false, "Sign in to YouTube Music in Settings first.")
+            ?: return PlaylistWriteResult(false, t("Sign in to YouTube Music in Settings first."))
         val body = buildJsonObject {
             put("context", context(session))
             put("playlistId", playlistId)
@@ -1238,11 +1237,11 @@ class YouTubeMusicClient internal constructor(
             )
         }
         val response = post("browse/edit_playlist", body.toString(), session)
-            ?: return PlaylistWriteResult(false, "Could not reach YouTube Music.")
+            ?: return PlaylistWriteResult(false, t("Could not reach YouTube Music."))
         return if (response.status in 200..299) {
-            PlaylistWriteResult(true, "Added to your YouTube Music playlist.", playlistId)
+            PlaylistWriteResult(true, t("Added to your YouTube Music playlist."), playlistId)
         } else {
-            PlaylistWriteResult(false, "YouTube answered HTTP ${response.status}.")
+            PlaylistWriteResult(false, t("YouTube answered HTTP {0}.", response.status))
         }
     }
 
@@ -1376,17 +1375,17 @@ class YouTubeMusicClient internal constructor(
 
     /** Follows or stops following an artist, which YouTube calls subscribing to their channel. */
     suspend fun setFollowing(channelId: String, follow: Boolean, session: YouTubeSession): PlaylistWriteResult {
-        session.sapisid ?: return PlaylistWriteResult(false, "Sign in to YouTube Music in Settings first.")
+        session.sapisid ?: return PlaylistWriteResult(false, t("Sign in to YouTube Music in Settings first."))
         val body = buildJsonObject {
             put("context", context(session))
             put("channelIds", buildJsonArray { add(JsonPrimitive(channelId)) })
         }
         val response = post(if (follow) "subscription/subscribe" else "subscription/unsubscribe", body.toString(), session)
-            ?: return PlaylistWriteResult(false, "Could not reach YouTube Music.")
+            ?: return PlaylistWriteResult(false, t("Could not reach YouTube Music."))
         return if (response.status in 200..299) {
-            PlaylistWriteResult(true, if (follow) "Following on YouTube Music." else "No longer following.")
+            PlaylistWriteResult(true, if (follow) t("Following on YouTube Music.") else t("No longer following."))
         } else {
-            PlaylistWriteResult(false, "YouTube answered HTTP ${response.status}.")
+            PlaylistWriteResult(false, t("YouTube answered HTTP {0}.", response.status))
         }
     }
 
@@ -1401,11 +1400,11 @@ class YouTubeMusicClient internal constructor(
      * is made against the playlist as it is now rather than as it was when the screen was drawn.
      */
     suspend fun movePlaylistItem(playlistId: String, from: Int, to: Int, session: YouTubeSession): PlaylistWriteResult {
-        session.sapisid ?: return PlaylistWriteResult(false, "Sign in to YouTube Music in Settings first.")
-        if (from == to) return PlaylistWriteResult(true, "Already there.", playlistId)
+        session.sapisid ?: return PlaylistWriteResult(false, t("Sign in to YouTube Music in Settings first."))
+        if (from == to) return PlaylistWriteResult(true, t("Already there."), playlistId)
         val entries = playlistEntries(playlistId, session)
-            ?: return PlaylistWriteResult(false, "Could not read the playlist from YouTube Music.")
-        val moved = entries.getOrNull(from) ?: return PlaylistWriteResult(false, "That song is no longer in the playlist.")
+            ?: return PlaylistWriteResult(false, t("Could not read the playlist from YouTube Music."))
+        val moved = entries.getOrNull(from) ?: return PlaylistWriteResult(false, t("That song is no longer in the playlist."))
         // Before whatever will follow it once it is in its new place. Moving down means the entry that is at
         // [to] now ends up above it, so it goes before the one after that.
         val successor = if (to > from) entries.getOrNull(to + 1) else entries.getOrNull(to)
@@ -1420,7 +1419,7 @@ class YouTubeMusicClient internal constructor(
                     successor?.let { put("movedSetVideoIdSuccessor", it.setVideoId) }
                 },
             ),
-            "Moved.",
+            t("Moved."),
         )
     }
 

@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.platform.isMacOs
 
 /**
@@ -149,8 +150,7 @@ fun linuxInstallHint(tool: PlaybackTool): String {
         PlaybackTool.MPV -> "mpv"
         PlaybackTool.YT_DLP -> "yt-dlp"
     }
-    return "Install it with your package manager: sudo apt install $package_ (Debian, Ubuntu), " +
-        "sudo dnf install $package_ (Fedora), sudo pacman -S $package_ (Arch) or sudo zypper install $package_ (openSUSE)."
+    return t("Install it with your package manager: sudo apt install {0} (Debian, Ubuntu), sudo dnf install {1} (Fedora), sudo pacman -S {2} (Arch) or sudo zypper install {3} (openSUSE).", package_, package_, package_, package_)
 }
 
 /**
@@ -165,7 +165,7 @@ fun macInstallHint(tool: PlaybackTool): String {
         PlaybackTool.MPV -> "mpv"
         PlaybackTool.YT_DLP -> "yt-dlp"
     }
-    return "Install it with Homebrew: brew install $formula."
+    return t("Install it with Homebrew: brew install {0}.", formula)
 }
 
 /** Reads the `sha256sum` output yt-dlp publishes beside its releases. */

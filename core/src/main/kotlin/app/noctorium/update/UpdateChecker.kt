@@ -1,5 +1,6 @@
 package app.noctorium.update
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -124,7 +125,7 @@ class UpdateChecker(
     suspend fun check(): UpdateCheck {
         if (currentVersion == null) {
             // Without knowing what is running, "newer" means nothing and every check would say yes.
-            return UpdateCheck.Failed("This build does not say which version it is.")
+            return UpdateCheck.Failed(t("This build does not say which version it is."))
         }
 
         val reply = http.send(
@@ -135,17 +136,17 @@ class UpdateChecker(
             ),
             timeoutSeconds = 15,
         )
-        if (reply.status == Http.UNREACHABLE) return UpdateCheck.Failed("Could not reach GitHub.")
+        if (reply.status == Http.UNREACHABLE) return UpdateCheck.Failed(t("Could not reach GitHub."))
         // 404 is what a repository with no published release answers, which is not an error worth alarming
         // anybody about -- it is simply nothing to offer yet.
         if (reply.status == 404) return UpdateCheck.UpToDate
-        if (!reply.ok) return UpdateCheck.Failed("GitHub answered ${reply.status}.")
+        if (!reply.ok) return UpdateCheck.Failed(t("GitHub answered {0}.", reply.status))
 
         val release = runCatching { json.decodeFromString<GitHubRelease>(reply.body) }.getOrNull()
-            ?: return UpdateCheck.Failed("GitHub sent something unexpected.")
+            ?: return UpdateCheck.Failed(t("GitHub sent something unexpected."))
 
         val latest = Version.parse(release.tagName) ?: Version.parse(release.name)
-            ?: return UpdateCheck.Failed("The latest release is not named after a version.")
+            ?: return UpdateCheck.Failed(t("The latest release is not named after a version."))
         if (latest < currentVersion || (latest == currentVersion && !wrongBuild)) return UpdateCheck.UpToDate
 
         val files = release.assets.map { ReleaseFile(it.name, it.browserDownloadUrl, it.size) }

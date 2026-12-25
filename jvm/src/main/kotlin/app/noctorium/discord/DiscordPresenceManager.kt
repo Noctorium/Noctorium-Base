@@ -1,5 +1,6 @@
 package app.noctorium.discord
 
+import app.noctorium.language.t
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.PlaybackStatus
 import kotlinx.coroutines.CoroutineScope
@@ -89,7 +90,7 @@ class DiscordPresenceManager(
                 resend = true
                 mutableStatus.value = DiscordPresenceStatus(
                     connected = false,
-                    lastMessage = "Discord is not running, or the desktop client is not signed in.",
+                    lastMessage = t("Discord is not running, or the desktop client is not signed in."),
                     preview = mutableStatus.value.preview,
                 )
                 return@launch
@@ -99,9 +100,9 @@ class DiscordPresenceManager(
             mutableStatus.update { it.copy(
                 connected = sent,
                 lastMessage = when {
-                    !sent -> "Discord closed the connection."
-                    activity == null -> "Activity hidden."
-                    else -> "Your activity is live on Discord."
+                    !sent -> t("Discord closed the connection.")
+                    activity == null -> t("Activity hidden.")
+                    else -> t("Your activity is live on Discord.")
                 },
             ) }
         }
@@ -123,7 +124,7 @@ class DiscordPresenceManager(
         updateJob?.cancel()
         lastPayload = null
         if (client.connected) client.setActivity(null, UUID.randomUUID().toString())
-        mutableStatus.value = DiscordPresenceStatus(connected = client.connected, lastMessage = "Activity hidden.")
+        mutableStatus.value = DiscordPresenceStatus(connected = client.connected, lastMessage = t("Activity hidden."))
     }
 
     /** Tries a connection right away so the settings screen can report whether Discord answered. */
@@ -133,9 +134,9 @@ class DiscordPresenceManager(
         val connected = client.connect(applicationId)
         mutableStatus.update { it.copy(connected = connected) }
         return if (connected) {
-            "Connected to the Discord client."
+            t("Connected to the Discord client.")
         } else {
-            "Could not reach Discord. Check that the desktop app is running and signed in."
+            t("Could not reach Discord. Check that the desktop app is running and signed in.")
         }
     }
 

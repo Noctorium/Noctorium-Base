@@ -1,5 +1,6 @@
 package app.noctorium.net
 
+import app.noctorium.language.t
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.io.IOException
@@ -24,15 +25,15 @@ fun networkFailureMessage(error: Throwable): String? {
     chain.forEach { link ->
         when (link) {
             is UnknownHostException ->
-                return "No internet connection. Check your connection and try again."
+                return t("No internet connection. Check your connection and try again.")
             is SocketTimeoutException ->
-                return "The service took too long to answer. Check your connection and try again."
+                return t("The service took too long to answer. Check your connection and try again.")
             is ConnectException, is NoRouteToHostException ->
-                return "Could not reach the service. Check your connection and try again."
+                return t("Could not reach the service. Check your connection and try again.")
             is SSLException ->
-                return "The secure connection to the service failed. Check the time on this device and try again."
+                return t("The secure connection to the service failed. Check the time on this device and try again.")
             is SocketException ->
-                return "The connection dropped. Check your connection and try again."
+                return t("The connection dropped. Check your connection and try again.")
         }
     }
     // Some layers flatten the cause into text before rethrowing, so the words are checked as well.
@@ -45,21 +46,21 @@ fun networkFailureMessage(error: Throwable): String? {
             "getaddrinfo failed" in text || "errno 11001" in text ||
             "name or service not known" in text || "temporary failure in name resolution" in text ||
             "nodename nor servname" in text ->
-            "No internet connection. Check your connection and try again."
+            t("No internet connection. Check your connection and try again.")
         "timed out" in text || "timeout" in text ->
-            "The service took too long to answer. Check your connection and try again."
+            t("The service took too long to answer. Check your connection and try again.")
         "network is unreachable" in text || "failed to connect" in text ||
             "unable to download api page" in text || "unable to download webpage" in text ||
             "urlopen error" in text ->
-            "Could not reach the service. Check your connection and try again."
+            t("Could not reach the service. Check your connection and try again.")
         chain.any { it is IOException } && ("connection" in text || "network" in text) ->
-            "The connection dropped. Check your connection and try again."
+            t("The connection dropped. Check your connection and try again.")
         else -> null
     }
 }
 
 /** The network wording when it applies, the error's own message when it does not, and never an empty string. */
-fun readableFailure(error: Throwable, fallback: String = "Something went wrong."): String =
+fun readableFailure(error: Throwable, fallback: String = t("Something went wrong.")): String =
     networkFailureMessage(error)
         ?: error.message?.takeIf { it.isNotBlank() }?.take(200)
         ?: fallback

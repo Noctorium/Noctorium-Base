@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,10 +21,15 @@ import kotlinx.serialization.Serializable
  * between the covers are meant to be the quiet part.
  */
 @Serializable
-enum class SurfaceStyle(val displayName: String, val description: String) {
+enum class SurfaceStyle(displayName: String, description: String) {
     SOLID("Solid", "Panels and cards in the theme's own colours."),
     GLASS("Liquid glass", "The player and the tabs float as glass, bending whatever scrolls beneath them."),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 
     val isGlass: Boolean get() = this == GLASS
 }
@@ -153,10 +159,14 @@ half4 main(float2 coord) {
  * The scale multiplies the shape each player already uses, so Soft is exactly what was there before.
  */
 @Serializable
-enum class CornerStyle(val displayName: String, val scale: Float) {
+enum class CornerStyle(displayName: String, val scale: Float) {
     SHARP("Sharp", 0f),
     SOFT("Soft", 1f),
     ROUND("Round", 2f),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /**
@@ -170,9 +180,13 @@ enum class CornerStyle(val displayName: String, val scale: Float) {
  * is the right place to change all of them. This is for wanting Noctorium in particular bigger.
  */
 @Serializable
-enum class TextSize(val displayName: String, val scale: Float) {
+enum class TextSize(displayName: String, val scale: Float) {
     SMALL("Small", .9f),
     DEFAULT("Default", 1f),
     LARGE("Large", 1.15f),
     LARGEST("Largest", 1.3f),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }

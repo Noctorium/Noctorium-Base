@@ -1,5 +1,6 @@
 package app.noctorium.auth
 
+import app.noctorium.language.t
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,10 +48,10 @@ class LoopbackReceiver(
 
                 val message = when {
                     // Written into the page as text, never as markup: anything at all can arrive in this field.
-                    fields["error"] != null -> "$service refused: ${escaped(fields.getValue("error"))}. You can close this tab."
+                    fields["error"] != null -> t("{0} refused: {1}. You can close this tab.", service, escaped(fields.getValue("error")))
                     fields["code"] != null ->
-                        "Signed in to $service. You can close this tab and go back to Noctorium."
-                    else -> "That reply carried no authorisation. You can close this tab."
+                        t("Signed in to {0}. You can close this tab and go back to Noctorium.", service)
+                    else -> t("That reply carried no authorisation. You can close this tab.")
                 }
                 connection.getOutputStream().use { out ->
                     out.write(httpReply(message).toByteArray(StandardCharsets.UTF_8))

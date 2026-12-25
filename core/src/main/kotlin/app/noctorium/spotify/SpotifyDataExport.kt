@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.ProviderType
@@ -24,19 +25,12 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /** How to get the file the import reads, as every player says it beside the button that asks for it. */
-const val SPOTIFY_DATA_EXPORT_HOW =
-    "On spotify.com, open your Account, then Privacy settings, and under “Download your data” tick Account data " +
-        "and request it. Spotify first emails you to confirm, then sends a link to my_spotify_data.zip, usually " +
-        "within a few days. Choose that file here as it is; there is no need to unpack it."
+val SPOTIFY_DATA_EXPORT_HOW: String get() =
+    t("On spotify.com, open your Account, then Privacy settings, and under “Download your data” tick Account data and request it. Spotify first emails you to confirm, then sends a link to my_spotify_data.zip, usually within a few days. Choose that file here as it is; there is no need to unpack it.")
 
 /** What the import does not do, said beside it on every player. */
-const val SPOTIFY_DATA_EXPORT_LIMITS =
-    "The import is a copy of your playlists and Liked Songs as they were when Spotify made the file: songs added " +
-        "since need a new file, and importing that one updates the playlists the last import made, never your own. " +
-        "Podcasts, audiobooks and local files are left out, and so are saved albums, which the file names without " +
-        "their songs. Playlists you follow but did not make may not be in it; follow those by their link instead. " +
-        "The file has no song lengths, so each song is matched on YouTube Music by its name and artist alone, " +
-        "which now and then finds another version of it."
+val SPOTIFY_DATA_EXPORT_LIMITS: String get() =
+    t("The import is a copy of your playlists and Liked Songs as they were when Spotify made the file: songs added since need a new file, and importing that one updates the playlists the last import made, never your own. Podcasts, audiobooks and local files are left out, and so are saved albums, which the file names without their songs. Playlists you follow but did not make may not be in it; follow those by their link instead. The file has no song lengths, so each song is matched on YouTube Music by its name and artist alone, which now and then finds another version of it.")
 
 /** One playlist in Spotify's data download: its name there, and its songs in order. */
 data class SpotifyExportedPlaylist(
@@ -147,7 +141,7 @@ object SpotifyDataExport {
                 }
             }
         } else {
-            if (!Files.isRegularFile(path)) throw SpotifyExportUnreadable("There is no file at $path.")
+            if (!Files.isRegularFile(path)) throw SpotifyExportUnreadable(t("There is no file at {0}.", path))
             Files.newInputStream(path).use { gathered.any(path.fileName?.toString().orEmpty(), it) }
         }
         return gathered.finished()
@@ -212,7 +206,7 @@ object SpotifyDataExport {
             val read = read(buffer)
             if (read < 0) break
             total += read
-            if (total > MOST_PER_FILE) throw SpotifyExportUnreadable("A file in there is far larger than any Spotify download holds.")
+            if (total > MOST_PER_FILE) throw SpotifyExportUnreadable(t("A file in there is far larger than any Spotify download holds."))
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
@@ -239,14 +233,11 @@ object SpotifyDataExport {
                 throw SpotifyExportUnreadable(
                     when {
                         sawHistory ->
-                            "That download is your listening history, which has no playlists in it. Ask Spotify for " +
-                                "Account data instead: that is the one with your playlists and Liked Songs."
+                            t("That download is your listening history, which has no playlists in it. Ask Spotify for Account data instead: that is the one with your playlists and Liked Songs.")
                         sawJson ->
-                            "That has no playlists or Liked Songs from Spotify in it. Choose the my_spotify_data.zip " +
-                                "Spotify emails, or the Playlist1.json and YourLibrary.json inside it."
+                            t("That has no playlists or Liked Songs from Spotify in it. Choose the my_spotify_data.zip Spotify emails, or the Playlist1.json and YourLibrary.json inside it.")
                         else ->
-                            "That is not Spotify's data download. Choose the my_spotify_data.zip Spotify emails, or the " +
-                                "Playlist1.json and YourLibrary.json inside it."
+                            t("That is not Spotify's data download. Choose the my_spotify_data.zip Spotify emails, or the Playlist1.json and YourLibrary.json inside it.")
                     },
                 )
             }
@@ -289,7 +280,7 @@ object SpotifyDataExport {
             }
         }
 
-        private fun notReadable() = SpotifyExportUnreadable("That .zip could not be read. It may not have finished downloading; try downloading it again.")
+        private fun notReadable() = SpotifyExportUnreadable(t("That .zip could not be read. It may not have finished downloading; try downloading it again."))
 
         fun json(name: String, bytes: ByteArray) {
             val text = String(bytes, StandardCharsets.UTF_8).removePrefix("﻿")
@@ -299,11 +290,11 @@ object SpotifyDataExport {
             when (root) {
                 is JsonObject -> {
                     (root["playlists"] as? JsonArray)?.let { listed ->
-                        onProgress("Reading the playlists in $name…")
+                        onProgress(t("Reading the playlists in {0}…", name))
                         listed.forEach { (it as? JsonObject)?.let(::playlist) }
                     }
                     if (looksLikeLibrary(name, root)) {
-                        onProgress("Reading the Liked Songs in $name…")
+                        onProgress(t("Reading the Liked Songs in {0}…", name))
                         library(root)
                     }
                 }
@@ -321,7 +312,7 @@ object SpotifyDataExport {
                 (name.startsWith("YourLibrary", ignoreCase = true) || listOf("albums", "artists", "shows", "bannedTracks").any { it in root })
 
         private fun playlist(entry: JsonObject) {
-            val name = entry.text("name")?.trim()?.takeIf(String::isNotBlank) ?: "Untitled playlist"
+            val name = entry.text("name")?.trim()?.takeIf(String::isNotBlank) ?: t("Untitled playlist")
             val songs = LinkedHashMap<String, Track>()
             var skips = SpotifyExportSkips()
             ((entry["items"] ?: entry["tracks"]) as? JsonArray)?.forEach { element ->
@@ -393,24 +384,24 @@ data class SpotifyImportSummary(
 ) {
     /** "Imported 12 playlists and 840 liked songs from Spotify. 3 podcast episodes were left out." */
     val message: String get() = listOfNotNull(
-        "Imported ${inWords(listOfNotNull(counted(playlists, "playlist"), counted(likedSongs, "liked song")))} from Spotify."
+        t("Imported {0} from Spotify.", inWords(listOfNotNull(counted(playlists, "playlist"), counted(likedSongs, "liked song"))))
             .takeIf { playlists > 0 || likedSongs > 0 }
-            ?: "Nothing from Spotify's file could be imported.",
+            ?: t("Nothing from Spotify's file could be imported."),
         when (replaced) {
             0 -> null
-            1 -> "One of them was from an earlier import, and has its songs from this file now."
-            else -> "$replaced of them were from an earlier import, and have their songs from this file now."
+            1 -> t("One of them was from an earlier import, and has its songs from this file now.")
+            else -> t("{0} of them were from an earlier import, and have their songs from this file now.", replaced)
         },
-        skipped.described()?.let { "$it ${if (skipped.total == 1) "was" else "were"} left out." },
+        skipped.described()?.let { if (skipped.total == 1) t("{0} was left out.", it) else t("{0} were left out.", it) },
         when (emptyPlaylists) {
             0 -> null
-            1 -> "One playlist had no songs in it to import."
-            else -> "$emptyPlaylists playlists had no songs in them to import."
+            1 -> t("One playlist had no songs in it to import.")
+            else -> t("{0} playlists had no songs in them to import.", emptyPlaylists)
         },
         when (savedAlbums) {
             0 -> null
-            1 -> "Your saved album was not imported: Spotify's file names it without its songs."
-            else -> "Your $savedAlbums saved albums were not imported: Spotify's file names them without their songs."
+            1 -> t("Your saved album was not imported: Spotify's file names it without its songs.")
+            else -> t("Your {0} saved albums were not imported: Spotify's file names them without their songs.", savedAlbums)
         },
     ).joinToString(" ")
 }
@@ -486,15 +477,12 @@ internal const val SPOTIFY_LIKED_SONGS_KEY = "liked-songs"
 internal const val SPOTIFY_PLAYLIST_KEY = "playlist:"
 
 /** "12 playlists", "1 playlist", or null for none. */
-private fun counted(count: Int, one: String, many: String = "${one}s"): String? = when (count) {
-    0 -> null
-    1 -> "1 $one"
-    else -> "$count $many"
-}
+private fun counted(count: Int, one: String, many: String = "${one}s"): String? =
+    if (count == 0) null else app.noctorium.domain.counted(count, one, many)
 
 /** "a", "a and b", "a, b and c". */
 private fun inWords(parts: List<String>): String = when (parts.size) {
     0 -> ""
     1 -> parts[0]
-    else -> parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+    else -> parts.dropLast(1).joinToString(", ") + t(" and ") + parts.last()
 }

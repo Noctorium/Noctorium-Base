@@ -1,5 +1,6 @@
 package app.noctorium.account
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 
 /**
@@ -24,27 +25,29 @@ data class Person(
     val nowPlaying: PersonTrack? = null,
     /** Their last plays, newest first; null where they may not be seen or are not shared. */
     val recentPlays: List<PersonPlay>? = null,
+    /** In the Friends row alone: the code of the room they are listening together in, to join them there. */
+    val room: String? = null,
 ) {
     /** Under their name, in every player's words. */
     val line: String get() = "@$username" + when {
-        friends -> " · Friends"
-        followsYou -> " · Follows you"
-        private -> " · Private"
+        friends -> t(" · Friends")
+        followsYou -> t(" · Follows you")
+        private -> t(" · Private")
         else -> ""
     }
 
     /** What the button by them says. */
     val followLabel: String get() = when {
-        following -> "Following"
-        followsYou -> "Follow back"
-        else -> "Follow"
+        following -> t("Following")
+        followsYou -> t("Follow back")
+        else -> t("Follow")
     }
 
     /** What an opened profile says under the name. */
     val about: String get() = when {
-        !visible -> "This account is private. Follow each other to be friends and see the rest."
+        !visible -> t("This account is private. Follow each other to be friends and see the rest.")
         followers == null -> ""
-        else -> "${if (followers == 1) "1 follower" else "$followers followers"} · follows ${followed ?: 0}"
+        else -> t("{0} · follows {1}", if (followers == 1) t("1 follower") else t("{0} followers", followers), followed ?: 0)
     }
 }
 
@@ -59,20 +62,26 @@ data class PersonTrack(
     val provider: String? = null,
 )
 
+/** Under the switch of [NoctoriumUser.friendsActivity], in every player. */
+val FRIENDS_ACTIVITY_ABOUT: String get() = t("On their Home, while it plays. If you are listening together, they can join your room from there. Friends are people who follow each other.")
+
 /** A song somebody played, and when (ISO 8601). */
 @Serializable
 data class PersonPlay(val title: String, val artist: String = "", val provider: String = "", val playedAt: String = "")
 
-enum class PeopleList(val label: String) {
+enum class PeopleList(label: String) {
     FRIENDS("Friends"),
     FOLLOWERS("Followers"),
     FOLLOWING("Following"),
     ;
 
+    private val labelInEnglish = label
+    val label: String get() = t(labelInEnglish)
+
     val code: String get() = name.lowercase()
 
     /** What an empty one says. */
-    val empty: String get() = if (this == FRIENDS) "No friends yet. Follow somebody; when they follow you back, they are here." else "Nobody yet."
+    val empty: String get() = if (this == FRIENDS) t("No friends yet. Follow somebody; when they follow you back, they are here.") else t("Nobody yet.")
 }
 
 /** The People part of an account screen: what is searched for or which list is shown, and who was found. */
@@ -87,7 +96,7 @@ data class PeopleState(
     /** A letter is not a search. */
     val searching: Boolean get() = query.trim().removePrefix("@").length >= 2
 
-    val nobody: String get() = if (searching) "Nobody by that name." else list.empty
+    val nobody: String get() = if (searching) t("Nobody by that name.") else list.empty
 }
 
 /** What came of asking about people: who, or the service's words for why not. */

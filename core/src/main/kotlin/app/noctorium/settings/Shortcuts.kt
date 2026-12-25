@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 import java.util.Locale
 

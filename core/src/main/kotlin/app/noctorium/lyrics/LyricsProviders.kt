@@ -1,5 +1,6 @@
 package app.noctorium.lyrics
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.net.Http
 import kotlinx.coroutines.Dispatchers
@@ -91,7 +92,7 @@ internal abstract class JsonLyricsProvider(
             LyricsProviderOutcome(
                 id,
                 LyricsProviderStatus.NOT_FOUND,
-                detail = if (!substantial) "Result was too short to trust" else "No matching lyrics",
+                detail = if (!substantial) t("Result was too short to trust") else t("No matching lyrics"),
             )
         } else {
         LyricsProviderOutcome(
@@ -109,7 +110,7 @@ internal class LrclibProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyric
     override suspend fun fetch(query: LyricsQuery): LyricsProviderOutcome {
         val exactResponse = http.get(buildQuery("https://lrclib.net/api/get", exactParameters(query)))
         val exactOutcome = when (exactResponse.status) {
-            404 -> LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = "No exact match")
+            404 -> LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = t("No exact match"))
             in 200..299 -> outcomeFrom(parse(exactResponse.body).jsonObject)
             else -> error("LRCLIB returned ${exactResponse.status}")
         }
@@ -134,14 +135,14 @@ internal class LrclibProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyric
             else LrclibCandidate(outcome, scoreCandidate(root, outcome, query))
         }
         return candidates.maxByOrNull(LrclibCandidate::score)?.outcome?.copy(
-            detail = "Matched from LRCLIB search",
+            detail = t("Matched from LRCLIB search"),
         ) ?: exactOutcome
     }
 
     internal fun outcomeFrom(root: JsonObject): LyricsProviderOutcome {
         if (root.boolean("instrumental") == true) {
             return result(
-                listOf(LyricLine("♪ Instrumental track ♪")),
+                listOf(LyricLine(t("♪ Instrumental track ♪"))),
                 false,
                 "https://lrclib.net",
                 "LRCLIB",
@@ -153,7 +154,7 @@ internal class LrclibProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyric
             lines,
             synced,
             root.long("id")?.let { "https://lrclib.net/api/get/$it" } ?: "https://lrclib.net",
-            "Lyrics from LRCLIB",
+            t("Lyrics from LRCLIB"),
         )
     }
 
@@ -191,11 +192,11 @@ private data class LrclibCandidate(val outcome: LyricsProviderOutcome, val score
 internal class KaralyrProvider(http: LyricsHttpClient) : JsonLyricsProvider(LyricsProviderId.KARALYR, http) {
     override suspend fun fetch(query: LyricsQuery): LyricsProviderOutcome {
         val response = http.get(buildQuery("https://www.karalyr.com/api/get", exactParameters(query)))
-        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = "No karaoke match")
+        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = t("No karaoke match"))
         if (response.status !in 200..299) error("Karalyr returned ${response.status}")
         val root = parse(response.body).jsonObject
         val (lines, synced) = LyricsParser.fromLrc(root.string("syncedLyrics"), root.string("plainLyrics"))
-        return result(lines, synced, "https://karalyr.com", "Word-synced lyrics from Karalyr")
+        return result(lines, synced, "https://karalyr.com", t("Word-synced lyrics from Karalyr"))
     }
 }
 
@@ -206,12 +207,12 @@ internal class SyncLrcProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyri
             query.durationSeconds?.let { put("duration", it.toString()) }
         }
         val response = http.get(buildQuery("https://synclrc.dev/lyrics", parameters))
-        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = "No match")
+        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = t("No match"))
         if (response.status !in 200..299) error("SyncLRC returned ${response.status}")
         val root = parse(response.body).jsonObject
         val syncedText = root.string("karaoke") ?: root.string("synced")
         val (lines, synced) = LyricsParser.fromLrc(syncedText, root.string("plain"))
-        return result(lines, synced, "https://synclrc.dev", "Lyrics from SyncLRC")
+        return result(lines, synced, "https://synclrc.dev", t("Lyrics from SyncLRC"))
     }
 }
 
@@ -219,11 +220,11 @@ internal class LyricsOvhProvider(http: LyricsHttpClient) : JsonLyricsProvider(Ly
     override suspend fun fetch(query: LyricsQuery): LyricsProviderOutcome {
         val url = "https://api.lyrics.ovh/v1/${pathEncode(query.artist)}/${pathEncode(query.title)}"
         val response = http.get(url)
-        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = "No match")
+        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = t("No match"))
         if (response.status !in 200..299) error("lyrics.ovh returned ${response.status}")
         val lyrics = parse(response.body).jsonObject.string("lyrics")
         val (lines, synced) = LyricsParser.fromLrc(null, lyrics)
-        return result(lines, synced, "https://lyrics.ovh", "Lyrics from lyrics.ovh")
+        return result(lines, synced, "https://lyrics.ovh", t("Lyrics from lyrics.ovh"))
     }
 }
 
@@ -239,12 +240,12 @@ internal class BetterLyricsProvider(http: LyricsHttpClient) : JsonLyricsProvider
             key?.let { mapOf("X-API-Key" to it) }.orEmpty(),
         )
         if (response.status in listOf(401, 404, 429)) {
-            return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = "No cached match")
+            return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = t("No cached match"))
         }
         if (response.status !in 200..299) error("Better Lyrics returned ${response.status}")
         val ttml = parse(response.body).jsonObject.string("ttml").orEmpty()
         val lines = LyricsParser.fromTtml(ttml)
-        return result(lines, lines.any { it.startTimeMs != null }, "https://better-lyrics.boidu.dev", "Syllable-synced lyrics from Better Lyrics")
+        return result(lines, lines.any { it.startTimeMs != null }, "https://better-lyrics.boidu.dev", t("Syllable-synced lyrics from Better Lyrics"))
     }
 }
 
@@ -260,7 +261,7 @@ internal class MusixmatchProvider(http: LyricsHttpClient) : JsonLyricsProvider(L
         val body = lyrics?.string("lyrics_body")
         val copyright = lyrics?.string("lyrics_copyright")
         val (lines, synced) = LyricsParser.fromLrc(null, body)
-        return result(lines, synced, musixmatchSearchUrl(query), copyright ?: "Lyrics from Musixmatch")
+        return result(lines, synced, musixmatchSearchUrl(query), copyright ?: t("Lyrics from Musixmatch"))
     }
 }
 
@@ -272,11 +273,11 @@ internal class HappiProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyrics
             buildQuery("https://api.happi.dev/v1/lyrics", mapOf("artist" to query.artist, "track" to query.title)),
             mapOf("x-happi-token" to key),
         )
-        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = "No match")
+        if (response.status == 404) return LyricsProviderOutcome(id, LyricsProviderStatus.NOT_FOUND, detail = t("No match"))
         if (response.status !in 200..299) error("Happi returned ${response.status}")
         val lyrics = parse(response.body).findString(setOf("lyrics", "plainLyrics", "text"))
         val (lines, synced) = LyricsParser.fromLrc(null, lyrics)
-        return result(lines, synced, "https://happi.dev", "Lyrics from Happi")
+        return result(lines, synced, "https://happi.dev", t("Lyrics from Happi"))
     }
 }
 
@@ -290,7 +291,7 @@ internal class GeniusProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyric
                 false,
                 fallbackUrl,
                 "Genius",
-                "Genius does not provide full lyrics through its public API. Open the Genius result instead.",
+                t("Genius does not provide full lyrics through its public API. Open the Genius result instead."),
             )
         }
         val response = http.get(
@@ -305,7 +306,7 @@ internal class GeniusProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyric
             false,
             url,
             "Genius",
-            "Open the matched Genius page for full lyrics and annotations.",
+            t("Open the matched Genius page for full lyrics and annotations."),
         )
     }
 }

@@ -1,5 +1,7 @@
 package app.noctorium.account
 
+import app.noctorium.language.t
+
 /**
  * The year in review: a few pages from the account's stats -- what the stats service worked out from every device,
  * nothing counted here. Over the last twelve months; a year with too few plays is shown as the last month instead.
@@ -45,11 +47,12 @@ data class YearInReview(
 
         /** "9 pm" for 21. */
         fun hourName(hour: Int): String = when (hour) {
-            0 -> "midnight"
-            12 -> "noon"
-            else -> "${(hour + 11) % 12 + 1} ${if (hour < 12) "am" else "pm"}"
+            0 -> t("midnight")
+            12 -> t("noon")
+            // Both clocks, for a language to keep the one it uses.
+            else -> if (hour < 12) t("{0} am", (hour + 11) % 12 + 1, hour) else t("{0} pm", (hour + 11) % 12 + 1, hour)
         }
 
-        fun dayName(day: Int): String = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday").getOrElse(day - 1) { "" }
+        fun dayName(day: Int): String = listOf(t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday"), t("Sunday")).getOrElse(day - 1) { "" }
     }
 }

@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.MonthDay
@@ -12,20 +13,26 @@ import java.time.MonthDay
 
 /** Something moving behind the pages, under the background picture's dimming. See [app.noctorium.motion.Motion]. */
 @Serializable
-enum class PageMotion(val displayName: String, val description: String) {
+enum class PageMotion(displayName: String, description: String) {
     NONE("Still", "Nothing moves behind the pages."),
     AURORA("Aurora", "Slow curtains of light in the theme's colours."),
     DRIFT("Drift", "Soft colours from the cover, drifting."),
     RAIN("Rain", "Rain falling past the window."),
     SNOW("Snow", "Snow falling, slowly."),
     STARS("Stars", "A sky of stars, twinkling."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** How close together rows and cards sit. Comfortable is how they have always been. */
 @Serializable
 enum class LayoutDensity(
-    val displayName: String,
-    val description: String,
+    displayName: String,
+    description: String,
     /** A song row's height against today's. */
     val rowScale: Float,
     /** The gap between cards, and the padding inside things, against today's. */
@@ -38,6 +45,11 @@ enum class LayoutDensity(
     SPACIOUS("Spacious", "Room to breathe, and bigger covers.", 1.2f, 1.45f, 1.15f),
     ;
 
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
+
     /** [dp] taken by [spaceScale], rounded to a whole one. */
     fun space(dp: Int): Int = Math.round(dp * spaceScale)
     fun row(dp: Int): Int = Math.round(dp * rowScale)
@@ -48,12 +60,15 @@ enum class LayoutDensity(
  * A time of year with a look of its own, put on while "Seasons" is on: see [Seasons]. Each has its own theme, hidden
  * from the theme lists, and a [motion] that is drawn while the listener has not chosen one of their own.
  */
-enum class Season(val displayName: String, val from: MonthDay, val to: MonthDay, val theme: ThemePreset, val motion: PageMotion) {
+enum class Season(displayName: String, val from: MonthDay, val to: MonthDay, val theme: ThemePreset, val motion: PageMotion) {
     WINTER("Winter", MonthDay.of(12, 1), MonthDay.of(1, 6), ThemePreset.SEASON_WINTER, PageMotion.SNOW),
     SPRING("Spring", MonthDay.of(4, 1), MonthDay.of(4, 30), ThemePreset.SEASON_SPRING, PageMotion.DRIFT),
     SUMMER("Summer", MonthDay.of(7, 1), MonthDay.of(8, 31), ThemePreset.SEASON_SUMMER, PageMotion.DRIFT),
     HALLOWEEN("Halloween", MonthDay.of(10, 20), MonthDay.of(10, 31), ThemePreset.SEASON_HALLOWEEN, PageMotion.STARS),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 
     /** Whether [date] falls in it, the ends included; Winter runs over the turn of the year. */
     fun contains(date: LocalDate): Boolean {
@@ -85,16 +100,22 @@ fun NoctoriumPreferences.pageMotionNow(date: LocalDate = LocalDate.now()): PageM
 
 /** The mini player's skin. Standard is the one it has always had. */
 @Serializable
-enum class MiniPlayerSkin(val displayName: String, val description: String) {
+enum class MiniPlayerSkin(displayName: String, description: String) {
     STANDARD("Standard", "The cover, the song and the buttons, as it has always been."),
     CASSETTE("Cassette", "A tape, its reels turning while it plays."),
     TURNTABLE("Turntable", "The cover as a record, spinning."),
     PILL("Pill", "One slim line."),
     SQUARE("Square", "The cover filling a square, with the buttons over it when pointed at."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** What a sidebar can hold, in the order it always had them. */
-enum class SidebarItem(val displayName: String, val canHide: Boolean = true) {
+enum class SidebarItem(displayName: String, val canHide: Boolean = true) {
     HOME("Home", canHide = false),
     SEARCH("Search"),
     LINK("Paste link"),
@@ -104,6 +125,10 @@ enum class SidebarItem(val displayName: String, val canHide: Boolean = true) {
     QUEUE("Queue"),
     CONNECT("Connect"),
     TOGETHER("Listen together"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /**
@@ -145,11 +170,17 @@ data class SidebarLook(
 
 /** Sounds the buttons make, made by [app.noctorium.sound.UiSounds]. */
 @Serializable
-enum class UiSoundPack(val displayName: String, val description: String) {
+enum class UiSoundPack(displayName: String, description: String) {
     NONE("None", "Quiet, as it has always been."),
     SOFT("Soft", "Gentle taps and chimes."),
     RETRO("Retro", "Eight-bit blips, like an old console."),
     TYPEWRITER("Typewriter", "Keys and a bell."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 @Serializable

@@ -1,5 +1,6 @@
 package app.noctorium.radio
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
@@ -83,7 +84,7 @@ class RadioBrowser internal constructor(private val http: RadioHttp) {
         }
         val answers = asks.map { runCatching { it.await() } }
         val found = answers.mapNotNull { it.getOrNull() }
-        if (found.isEmpty()) throw answers.first().exceptionOrNull() ?: RadioUnavailable("Radio Browser did not answer.")
+        if (found.isEmpty()) throw answers.first().exceptionOrNull() ?: RadioUnavailable(t("Radio Browser did not answer."))
         found.flatten()
             .distinctBy { it.track.id }
             .sortedByDescending { it.clicks }
@@ -133,8 +134,8 @@ class RadioBrowser internal constructor(private val http: RadioHttp) {
             last = reply
         }
         throw RadioUnavailable(
-            if (last == null || last.status == Http.UNREACHABLE) "Radio Browser could not be reached. Check the connection and try again."
-            else "Radio Browser answered ${last.status}. Try again in a moment.",
+            if (last == null || last.status == Http.UNREACHABLE) t("Radio Browser could not be reached. Check the connection and try again.")
+            else t("Radio Browser answered {0}. Try again in a moment.", last.status),
         )
     }
 
@@ -177,8 +178,8 @@ class RadioBrowser internal constructor(private val http: RadioHttp) {
             val line = listOfNotNull(
                 listOfNotNull(state, country).distinct().joinToString(", ").takeIf { it.isNotEmpty() },
                 tags.take(3).joinToString(", ").takeIf { it.isNotEmpty() },
-                bitrate?.let { "$it kbps" },
-            ).joinToString(" · ").ifEmpty { "Radio" }
+                bitrate?.let { t("{0} kbps", it) },
+            ).joinToString(" · ").ifEmpty { t("Radio") }
             return Track(
                 provider = ProviderType.RADIO,
                 id = id,

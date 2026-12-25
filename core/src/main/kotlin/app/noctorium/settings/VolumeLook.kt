@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -46,18 +47,24 @@ data class VolumeLook(
 
 /** What the volume is drawn as. */
 @Serializable
-enum class VolumeShape(val displayName: String, val description: String) {
+enum class VolumeShape(displayName: String, description: String) {
     CARD("Card", "A slider lying across a small card, as it has always been."),
     VERTICAL("Vertical", "A tall slider, up for louder."),
     DIAL("Dial", "A round dial, turned like a stereo's."),
     STEPS("Steps", "Ten bars rising from quiet to loud."),
     PILL("Pill", "One thick pill that fills as it gets louder."),
     NUMBER("Big number", "The percentage, large, between a minus and a plus."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** What the volume is drawn in: the pop-out's own theme, whatever the rest of Noctorium is in. */
 @Serializable
-enum class VolumeStyle(val displayName: String, val description: String) {
+enum class VolumeStyle(displayName: String, description: String) {
     THEME("Follow the theme", "In the theme's own colours."),
     GLASS("Liquid glass", "Clear glass with a bright rim and the page showing through it."),
     NEON("Neon", "A lit tube on black, glowing in the accent."),
@@ -66,14 +73,26 @@ enum class VolumeStyle(val displayName: String, val description: String) {
     PAPER("Paper", "Ink on cream paper."),
     COVER("Cover colours", "In the colour of the cover that is playing."),
     TERMINAL("Terminal", "Green letters on black."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** What it takes to see it. */
 @Serializable
-enum class VolumeOpens(val displayName: String, val description: String) {
+enum class VolumeOpens(displayName: String, description: String) {
     CLICK("On click", "The speaker opens it."),
     HOVER("On pointing", "It opens while you point at the speaker, and the speaker itself mutes."),
     INLINE("Always beside the speaker", "No pop-out: a slider in the player, and the speaker mutes."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /**

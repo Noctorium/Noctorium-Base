@@ -1,5 +1,6 @@
 package app.noctorium.together
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -36,23 +37,23 @@ class TogetherClient(
             token?.let { put("Authorization", "Bearer $it") }
         }
         val reply = http.send(baseUrl + path, method, headers, body = body, timeoutSeconds = 12)
-        if (reply.status == Http.UNREACHABLE) throw IOException("The room could not be reached. Check your connection.")
+        if (reply.status == Http.UNREACHABLE) throw IOException(t("The room could not be reached. Check your connection."))
         val said = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
         if (!reply.ok) {
             throw TogetherRefused(
-                said?.get("error")?.jsonPrimitive?.contentOrNull ?: "Listen Together answered ${reply.status}.",
+                said?.get("error")?.jsonPrimitive?.contentOrNull ?: t("Listen Together answered {0}.", reply.status),
                 over = reply.status == 401 || reply.status == 404,
             )
         }
-        return said ?: throw IOException("Listen Together said something that was not understood.")
+        return said ?: throw IOException(t("Listen Together said something that was not understood."))
     }
 
     /** The listener's id, as rooms know them. */
     suspend fun myId(token: String): Long =
-        ask("GET", "/api/me", token)["user"]?.jsonObject?.get("id")?.jsonPrimitive?.longOrNull ?: throw IOException("Listen Together did not say who you are.")
+        ask("GET", "/api/me", token)["user"]?.jsonObject?.get("id")?.jsonPrimitive?.longOrNull ?: throw IOException(t("Listen Together did not say who you are."))
 
     suspend fun create(token: String): String =
-        ask("POST", "/api/rooms", token, "{}")["code"]?.jsonPrimitive?.contentOrNull ?: throw IOException("The room could not be made.")
+        ask("POST", "/api/rooms", token, "{}")["code"]?.jsonPrimitive?.contentOrNull ?: throw IOException(t("The room could not be made."))
 
     suspend fun act(token: String, code: String, action: JsonObject): RoomView = view(ask("POST", "/api/rooms/$code", token, action.toString()))
 
@@ -99,8 +100,8 @@ class TogetherClient(
             call.execute().use { reply ->
                 if (!reply.isSuccessful) {
                     val said = runCatching { json.parseToJsonElement(reply.body?.string().orEmpty()).jsonObject["error"]?.jsonPrimitive?.contentOrNull }.getOrNull()
-                    if (reply.code == 401 || reply.code == 404) throw TogetherRefused(said ?: "That room has ended.", over = true)
-                    throw IOException(said ?: "Listen Together answered ${reply.code}.")
+                    if (reply.code == 401 || reply.code == 404) throw TogetherRefused(said ?: t("That room has ended."), over = true)
+                    throw IOException(said ?: t("Listen Together answered {0}.", reply.code))
                 }
                 val lines = reply.body!!.source()
                 var event = ""
@@ -110,7 +111,7 @@ class TogetherClient(
                     when {
                         line.startsWith("event:") -> event = line.substringAfter(':').trim()
                         line.startsWith("data:") -> {
-                            if (event == "ended") throw TogetherRefused("The room has ended.", over = true)
+                            if (event == "ended") throw TogetherRefused(t("The room has ended."), over = true)
                             runCatching { view(json.parseToJsonElement(line.substringAfter(':')).jsonObject) }.getOrNull()?.let { onView(it) }
                         }
                         line.isEmpty() -> event = ""

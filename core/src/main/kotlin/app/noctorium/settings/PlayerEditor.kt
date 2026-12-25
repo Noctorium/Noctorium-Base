@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 
 /*
@@ -14,7 +15,7 @@ import kotlinx.serialization.Serializable
 
 /** What a player bar of one's own can hold. [repeatable] parts may be added any number of times. */
 @Serializable
-enum class BarElement(val displayName: String, val repeatable: Boolean = false, val onPhone: Boolean = true, val onDesktop: Boolean = true) {
+enum class BarElement(displayName: String, val repeatable: Boolean = false, val onPhone: Boolean = true, val onDesktop: Boolean = true) {
     COVER("Cover"),
     TITLE("Title and artist"),
     LIKE("Like"),
@@ -45,44 +46,51 @@ enum class BarElement(val displayName: String, val repeatable: Boolean = false, 
     DIVIDER("Divider", repeatable = true),
     ;
 
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+
     fun availableOn(phone: Boolean) = if (phone) onPhone else onDesktop
 }
 
 /** The bar's three places: from its left edge, its middle, and from its right edge. */
 @Serializable
-enum class BarZone(val displayName: String) { START("Left"), CENTRE("Middle"), END("Right") }
+enum class BarZone(displayName: String) { START("Left"), CENTRE("Middle"), END("Right") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 @Serializable
-enum class PartSize(val displayName: String, val scale: Float) { SMALL("Small", .8f), MEDIUM("Medium", 1f), LARGE("Large", 1.25f), HUGE("Huge", 1.5f) }
+enum class PartSize(displayName: String, val scale: Float) { SMALL("Small", .8f), MEDIUM("Medium", 1f), LARGE("Large", 1.25f), HUGE("Huge", 1.5f) ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** Where the bar shows how far into the song it is. [FILL] fills the bar's own background as the song plays. */
 @Serializable
-enum class BarProgress(val displayName: String) { TOP("Along the top"), BOTTOM("Along the bottom"), FILL("Fills the bar"), NONE("Nowhere") }
+enum class BarProgress(displayName: String) { TOP("Along the top"), BOTTOM("Along the bottom"), FILL("Fills the bar"), NONE("Nowhere") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** A part's colour. [THEME] is the colours it had before there was a choice. */
 @Serializable
-enum class PartColour(val displayName: String) { THEME("Theme"), ACCENT("Accent"), MUTED("Quiet"), COVER("From the cover"), CUSTOM("My colour") }
+enum class PartColour(displayName: String) { THEME("Theme"), ACCENT("Accent"), MUTED("Quiet"), COVER("From the cover"), CUSTOM("My colour") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** The cover's corners. [ROUNDED] is how each app drew it before there was a choice. */
 @Serializable
-enum class CoverShape(val displayName: String) { ROUNDED("Rounded"), SQUARE("Square"), CIRCLE("Circle") }
+enum class CoverShape(displayName: String) { ROUNDED("Rounded"), SQUARE("Square"), CIRCLE("Circle") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 @Serializable
-enum class TitleLines(val displayName: String) { BOTH("Title and artist"), TITLE("Title only"), SCROLLING("Scrolling") }
+enum class TitleLines(displayName: String) { BOTH("Title and artist"), TITLE("Title only"), SCROLLING("Scrolling") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 @Serializable
-enum class TimeShown(val displayName: String) { BOTH("Played / length"), ELAPSED("Played"), REMAINING("Left") }
+enum class TimeShown(displayName: String) { BOTH("Played / length"), ELAPSED("Played"), REMAINING("Time left") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** The play button. [STANDARD] is the app's own button. */
 @Serializable
-enum class PlayStyle(val displayName: String) { STANDARD("The app's own"), ICON("Just the icon"), FILLED("Filled circle"), APART("Play and pause apart") }
+enum class PlayStyle(displayName: String) { STANDARD("The app's own"), ICON("Just the icon"), FILLED("Filled circle"), APART("Play and pause apart") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** Behind the bar. [THEME] is the bar as it was. */
 @Serializable
-enum class BarBackground(val displayName: String) {
+enum class BarBackground(displayName: String) {
     THEME("Theme"), COVER_COLOUR("Cover colour"), BLURRED_COVER("Blurred cover"), CLEAR("See-through"), CUSTOM("My colour"),
     /** The cover's colour at the start, fading out along the bar, as the Spotlight bar has it. */
     COVER_FADE("Cover colour, fading"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** A colour of one's own's default: Noctorium's blue. */
@@ -386,32 +394,32 @@ data class CustomPlayerBar(
         }
 
         /** Where the editor can start from: each premade bar, then a few more; "Like today" is the bar it starts as. */
-        val PRESETS: List<EditorPreset<CustomPlayerBar>> =
+        val PRESETS: List<EditorPreset<CustomPlayerBar>> get() =
             PlayerBarStyle.entries.map { EditorPreset(it.displayName, it.description, of(it), phone = false) } +
                 PhonePlayerBarStyle.entries.map { EditorPreset(it.displayName, it.description, of(it), phone = true) } + listOf(
-            EditorPreset("Like today", "Cover, title, play, next and like", CustomPlayerBar(on = true).normalised()),
-            EditorPreset("Minimal", "Just the song and play", bar(BarElement.COVER to S, BarElement.TITLE to S, BarElement.PLAY to E)),
+            EditorPreset(t("Like today"), t("Cover, title, play, next and like"), CustomPlayerBar(on = true).normalised()),
+            EditorPreset(t("Minimal"), t("Just the song and play"), bar(BarElement.COVER to S, BarElement.TITLE to S, BarElement.PLAY to E)),
             EditorPreset(
-                "Full controls", "Every button in the middle",
+                t("Full controls"), t("Every button in the middle"),
                 bar(
                     BarElement.COVER to S, BarElement.TITLE to S, BarElement.SHUFFLE to C, BarElement.PREVIOUS to C, BarElement.PLAY to C,
                     BarElement.NEXT to C, BarElement.REPEAT to C, BarElement.LIKE to E, BarElement.TIME to E,
                 ),
             ),
             EditorPreset(
-                "Floating pill", "A rounded card off the edges, round cover",
+                t("Floating pill"), t("A rounded card off the edges, round cover"),
                 bar(BarElement.COVER to S, BarElement.TITLE to S, BarElement.PLAY to E, BarElement.NEXT to E) {
                     copy(floating = true, corner = 32, margin = 12, progress = BarProgress.FILL).with(0) { copy(cover = CoverShape.CIRCLE, spin = true) }
                 },
             ),
             EditorPreset(
-                "Big", "Taller, with large buttons",
+                t("Big"), t("Taller, with large buttons"),
                 bar(BarElement.COVER to S, BarElement.TITLE to S, BarElement.PREVIOUS to E, BarElement.PLAY to E, BarElement.NEXT to E) {
                     copy(height = 88).let { b -> b.items.indices.fold(b) { acc, i -> acc.with(i) { if (shown) copy(size = PartSize.LARGE) else this } } }
                 },
             ),
             EditorPreset(
-                "Desk", "Buttons in the middle, tools on the right",
+                t("Desk"), t("Buttons in the middle, tools on the right"),
                 bar(
                     BarElement.COVER to S, BarElement.TITLE to S, BarElement.LIKE to S, BarElement.SHUFFLE to C, BarElement.PREVIOUS to C,
                     BarElement.PLAY to C, BarElement.NEXT to C, BarElement.REPEAT to C, BarElement.TIME to E, BarElement.LYRICS to E,
@@ -419,7 +427,7 @@ data class CustomPlayerBar(
                 ) { copy(height = 72) },
             ),
             EditorPreset(
-                "Colourful", "The bar in the cover's colour",
+                t("Colourful"), t("The bar in the cover's colour"),
                 bar(BarElement.COVER to S, BarElement.TITLE to S, BarElement.LIKE to E, BarElement.PLAY to E, BarElement.NEXT to E) {
                     copy(background = BarBackground.COVER_COLOUR, corner = 16, floating = true, margin = 8)
                 },
@@ -430,7 +438,7 @@ data class CustomPlayerBar(
 
 /** What a Now playing of one's own is built of, top to bottom. */
 @Serializable
-enum class NowPlayingBlock(val displayName: String, val repeatable: Boolean = false, val onPhone: Boolean = true, val onDesktop: Boolean = true) {
+enum class NowPlayingBlock(displayName: String, val repeatable: Boolean = false, val onPhone: Boolean = true, val onDesktop: Boolean = true) {
     COVER("Cover"),
     TITLE("Title and artist"),
     SEEKBAR("Seek bar"),
@@ -447,16 +455,19 @@ enum class NowPlayingBlock(val displayName: String, val repeatable: Boolean = fa
     SPACER("Space", repeatable = true),
     ;
 
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+
     fun availableOn(phone: Boolean) = if (phone) onPhone else onDesktop
 }
 
 /** Which way a block lines up; null on a block is the app's own way. */
 @Serializable
-enum class BlockAlign(val displayName: String) { START("Left"), CENTRE("Middle"), END("Right") }
+enum class BlockAlign(displayName: String) { START("Left"), CENTRE("Middle"), END("Right") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** Where the blocks sit up and down when none of them takes the room left; null on the layout is the app's own. */
 @Serializable
-enum class VerticalPlace(val displayName: String) { TOP("Top"), MIDDLE("Middle"), BOTTOM("Bottom") }
+enum class VerticalPlace(displayName: String) { TOP("Top"), MIDDLE("Middle"), BOTTOM("Bottom") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /**
  * Where on Now playing a block sits: a band across the top, three columns side by side, a band across the foot. A
@@ -464,14 +475,18 @@ enum class VerticalPlace(val displayName: String) { TOP("Top"), MIDDLE("Middle")
  * drawn as it was.
  */
 @Serializable
-enum class NowPlayingZone(val displayName: String) { TOP("Top"), LEFT("Left"), MIDDLE("Middle"), RIGHT("Right"), BOTTOM("Bottom") }
+enum class NowPlayingZone(displayName: String) { TOP("Top"), LEFT("Left"), MIDDLE("Middle"), RIGHT("Right"), BOTTOM("Bottom") ; private val displayNameInEnglish = displayName; val displayName: String get() = t(displayNameInEnglish) }
 
 /** Behind Now playing. [AS_SET] is the backdrop chosen under Now playing. */
 @Serializable
-enum class NowPlayingBackground(val displayName: String) {
+enum class NowPlayingBackground(displayName: String) {
     AS_SET("As set in Now playing"), BLURRED_COVER("Blurred cover"), COVER_GRADIENT("Cover colour"), PLAIN("Plain"), CUSTOM("My colour"),
     /** The cover itself, sharp, filling the screen, as the Full cover layout has it. */
     COVER("The cover, filling it"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
@@ -650,36 +665,36 @@ data class CustomNowPlaying(
             NowPlayingLayout.COVER_FLOW, NowPlayingLayout.PLAYLIST -> null
         }
 
-        val PRESETS: List<EditorPreset<CustomNowPlaying>> = listOf(
-            EditorPreset("Like today", "Cover, title, seek bar, controls and buttons", CustomNowPlaying(on = true).normalised()),
+        val PRESETS: List<EditorPreset<CustomNowPlaying>> get() = listOf(
+            EditorPreset(t("Like today"), t("Cover, title, seek bar, controls and buttons"), CustomNowPlaying(on = true).normalised()),
         ) + NowPlayingLayout.entries.mapNotNull { l -> of(l)?.let { EditorPreset(l.displayName, l.description, it) } } + listOf(
             EditorPreset(
-                "Big cover", "The cover as big as it goes, round-cornered and lifted",
+                t("Big cover"), t("The cover as big as it goes, round-cornered and lifted"),
                 layout(
                     BlockItem(NowPlayingBlock.COVER, size = PartSize.HUGE, shadow = true), BlockItem(NowPlayingBlock.TITLE, size = PartSize.LARGE),
                     BlockItem(NowPlayingBlock.SEEKBAR), BlockItem(NowPlayingBlock.CONTROLS, size = PartSize.LARGE),
                 ),
             ),
             EditorPreset(
-                "Lyrics first", "Lyrics where the cover was",
+                t("Lyrics first"), t("Lyrics where the cover was"),
                 layout(
                     BlockItem(NowPlayingBlock.TITLE, align = BlockAlign.START), BlockItem(NowPlayingBlock.LYRICS, size = PartSize.HUGE),
                     BlockItem(NowPlayingBlock.SEEKBAR), BlockItem(NowPlayingBlock.CONTROLS), BlockItem(NowPlayingBlock.TOOLS),
                 ),
             ),
             EditorPreset(
-                "Record", "A spinning round cover over the sound",
+                t("Record"), t("A spinning round cover over the sound"),
                 layout(
                     BlockItem(NowPlayingBlock.COVER, cover = CoverShape.CIRCLE, spin = true, shadow = true), BlockItem(NowPlayingBlock.VISUALISER),
                     BlockItem(NowPlayingBlock.TITLE), BlockItem(NowPlayingBlock.SEEKBAR), BlockItem(NowPlayingBlock.CONTROLS),
                 ) { copy(background = NowPlayingBackground.COVER_GRADIENT) },
             ),
             EditorPreset(
-                "Minimal", "Cover, title and play",
+                t("Minimal"), t("Cover, title and play"),
                 layout(BlockItem(NowPlayingBlock.COVER), BlockItem(NowPlayingBlock.TITLE), BlockItem(NowPlayingBlock.CONTROLS, sideButtons = false)),
             ),
             EditorPreset(
-                "Small cover beside", "A small cover with the song and the controls beside it, lined up on the left",
+                t("Small cover beside"), t("A small cover with the song and the controls beside it, lined up on the left"),
                 layout(
                     BlockItem(NowPlayingBlock.COVER, size = PartSize.SMALL), BlockItem(NowPlayingBlock.TITLE, beside = true),
                     BlockItem(NowPlayingBlock.SEEKBAR, gapAbove = 16), BlockItem(NowPlayingBlock.CONTROLS), BlockItem(NowPlayingBlock.LIKE, beside = true),
@@ -687,7 +702,7 @@ data class CustomNowPlaying(
                 ) { copy(align = BlockAlign.START, vertical = VerticalPlace.TOP) },
             ),
             EditorPreset(
-                "Everything", "Every block there is",
+                t("Everything"), t("Every block there is"),
                 layout(
                     BlockItem(NowPlayingBlock.COVER), BlockItem(NowPlayingBlock.TITLE), BlockItem(NowPlayingBlock.ARTIST), BlockItem(NowPlayingBlock.INFO),
                     BlockItem(NowPlayingBlock.SEEKBAR), BlockItem(NowPlayingBlock.CONTROLS), BlockItem(NowPlayingBlock.TOOLS),

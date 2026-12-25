@@ -1,5 +1,6 @@
 package app.noctorium.deezer
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.PlaybackContext
@@ -46,19 +47,19 @@ class DeezerMusicProvider(
         val charted = chart.await()
         listOfNotNull(
             loved.await()?.takeIf { it.isNotEmpty() }?.let {
-                HomeSection("deezer:loved", "Your loved tracks on Deezer", type, "Most recently loved first", it)
+                HomeSection("deezer:loved", t("Your loved tracks on Deezer"), type, t("Most recently loved first"), it)
             },
             charted?.tracks?.takeIf { it.isNotEmpty() }?.let {
-                HomeSection("deezer:chart", "Top songs on Deezer", type, "Most played today", it)
+                HomeSection("deezer:chart", t("Top songs on Deezer"), type, t("Most played today"), it)
             },
             charted?.albums?.takeIf { it.isNotEmpty() }?.let {
-                HomeSection("deezer:chart-albums", "Top albums on Deezer", type, "Most played today", emptyList(), it)
+                HomeSection("deezer:chart-albums", t("Top albums on Deezer"), type, t("Most played today"), emptyList(), it)
             },
             picks.await()?.takeIf { it.isNotEmpty() }?.let {
-                HomeSection("deezer:picks", "Picked by Deezer's editors", type, "New and notable", emptyList(), it)
+                HomeSection("deezer:picks", t("Picked by Deezer's editors"), type, t("New and notable"), emptyList(), it)
             },
             charted?.playlists?.takeIf { it.isNotEmpty() }?.let {
-                HomeSection("deezer:chart-playlists", "Popular playlists on Deezer", type, "Made by Deezer", emptyList(), it)
+                HomeSection("deezer:chart-playlists", t("Popular playlists on Deezer"), type, t("Made by Deezer"), emptyList(), it)
             },
         )
     }
@@ -133,7 +134,7 @@ class DeezerMusicProvider(
 
     private fun lovedTracksPlaylist(userId: Long) = Playlist(
         id = "${DeezerClient.LOVED_PREFIX}$userId",
-        title = "Loved tracks",
+        title = t("Loved tracks"),
         provider = type,
         ownerName = "Deezer",
         sourceUrl = "https://www.deezer.com/profile/$userId/loved",

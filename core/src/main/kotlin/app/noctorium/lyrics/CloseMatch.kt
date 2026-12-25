@@ -1,5 +1,6 @@
 package app.noctorium.lyrics
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -46,7 +47,7 @@ internal class CloseMatchFinder(private val http: LyricsHttpClient) {
         val found = best ?: return null
         return found.outcome.copy(
             result = found.outcome.result?.copy(closeMatch = found.match),
-            detail = "Close match: ${found.match.title} by ${found.match.artist}",
+            detail = t("Close match: {0} by {1}", found.match.title, found.match.artist),
         )
     }
 

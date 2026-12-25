@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import app.noctorium.platform.CommandRunner
 import app.noctorium.settings.AppDirectories
@@ -161,14 +162,14 @@ object PlaybackToolInstaller {
     suspend fun install(tool: PlaybackTool, automatic: Boolean = false): String? = gate.withLock {
         val platform = hostPlatform()
         val bin = binDirectory()
-            ?: return@withLock fail("Noctorium has nowhere to keep ${tool.displayName} on this machine.")
+            ?: return@withLock fail(t("Noctorium has nowhere to keep {0} on this machine.", tool.displayName))
 
         if (platform == HostPlatform.UNSUPPORTED) {
-            return@withLock fail("Noctorium does not have a ${tool.displayName} build for this kind of machine.")
+            return@withLock fail(t("Noctorium does not have a {0} build for this kind of machine.", tool.displayName))
         }
         // Linux mpv comes from the distribution, not from here.
         if (!fetchesItself(tool, platform)) {
-            return@withLock fail("${tool.displayName} is not installed. ${linuxInstallHint(tool)}")
+            return@withLock fail(t("{0} is not installed. {1}", tool.displayName, linuxInstallHint(tool)))
         }
 
         mutableState.update { it.copy(installing = tool, progress = 0f, message = null) }
@@ -181,7 +182,7 @@ object PlaybackToolInstaller {
                         if (platform.isMac) installMacMpv(platform, bin) else installArchived(platform, bin, "mpv", tool)
                 }
             }
-        }.getOrElse { error -> error.message ?: "The download did not finish." }
+        }.getOrElse { error -> error.message ?: t("The download did not finish.") }
             // On a Mac a failed download is not the end of it: a copy installed with Homebrew is found as
             // well as Noctorium's own, so the command for that is the useful thing to add.
             ?.let { problem -> if (platform.isMac) "$problem ${macInstallHint(tool)}" else problem }
@@ -190,8 +191,8 @@ object PlaybackToolInstaller {
         refresh()
 
         return@withLock if (outcome == null) {
-            val verb = if (automatic) "is ready" else "installed"
-            mutableState.update { it.copy(message = "${tool.displayName} $verb.") }
+            val message = if (automatic) t("{0} is ready.", tool.displayName) else t("{0} installed.", tool.displayName)
+            mutableState.update { it.copy(message = message) }
             null
         } else {
             fail(outcome)
@@ -210,14 +211,14 @@ object PlaybackToolInstaller {
      * about to be run with the listener's own privileges on every single track.
      */
     private suspend fun installYtDlp(platform: HostPlatform, bin: Path): String? {
-        val assetName = ytDlpAsset(platform) ?: return "No yt-dlp build for this machine."
-        val release = latestRelease(YT_DLP_REPOSITORY) ?: return "Could not reach GitHub to find yt-dlp."
-        val asset = release[assetName] ?: return "The latest yt-dlp release has no $assetName."
+        val assetName = ytDlpAsset(platform) ?: return t("No yt-dlp build for this machine.")
+        val release = latestRelease(YT_DLP_REPOSITORY) ?: return t("Could not reach GitHub to find yt-dlp.")
+        val asset = release[assetName] ?: return t("The latest yt-dlp release has no {0}.", assetName)
 
-        val sumsUrl = release[YT_DLP_SUMS] ?: return "yt-dlp published no checksums, so it was not installed."
-        val sums = fetchText(sumsUrl) ?: return "Could not read yt-dlp's checksums."
+        val sumsUrl = release[YT_DLP_SUMS] ?: return t("yt-dlp published no checksums, so it was not installed.")
+        val sums = fetchText(sumsUrl) ?: return t("Could not read yt-dlp's checksums.")
         val expected = parseSums(sums)[assetName]
-            ?: return "yt-dlp published no checksum for $assetName, so it was not installed."
+            ?: return t("yt-dlp published no checksum for {0}, so it was not installed.", assetName)
 
         val destination = bin.resolve(PlaybackTool.YT_DLP.executableName(platform.isWindows))
         download(asset, expected, destination)?.let { return it }
@@ -241,9 +242,9 @@ object PlaybackToolInstaller {
      * install anything. [MacMpvBundle] does the unpacking and the putting in place.
      */
     private suspend fun installMacMpv(platform: HostPlatform, bin: Path): String? {
-        val release = latestRelease(MAC_MPV_REPOSITORY) ?: return "Could not reach GitHub to find mpv."
+        val release = latestRelease(MAC_MPV_REPOSITORY) ?: return t("Could not reach GitHub to find mpv.")
         val assetName = macMpvAsset(release.keys.toList(), platform)
-            ?: return "That release has no mpv build for this Mac."
+            ?: return t("That release has no mpv build for this Mac.")
         val url = release.getValue(assetName)
 
         val work = Files.createTempDirectory("noctorium-mpv")
@@ -273,9 +274,9 @@ object PlaybackToolInstaller {
         prefix: String,
         tool: PlaybackTool,
     ): String? {
-        val release = latestRelease(MPV_REPOSITORY) ?: return "Could not reach GitHub to find ${tool.displayName}."
+        val release = latestRelease(MPV_REPOSITORY) ?: return t("Could not reach GitHub to find {0}.", tool.displayName)
         val assetName = shinchiroAsset(release.keys.toList(), prefix, platform)
-            ?: return "That release has no ${tool.displayName} build for this machine."
+            ?: return t("That release has no {0} build for this machine.", tool.displayName)
         val url = release[assetName]!!
 
         val work = Files.createTempDirectory("noctorium-$prefix")
@@ -292,7 +293,7 @@ object PlaybackToolInstaller {
 
             val wanted = tool.executableName(windows = true)
             val program = find(unpacked, wanted)
-                ?: return "${tool.displayName} was downloaded but the archive had no $wanted in it."
+                ?: return t("{0} was downloaded but the archive had no {1} in it.", tool.displayName, wanted)
             Files.copy(program, bin.resolve(wanted), StandardCopyOption.REPLACE_EXISTING)
 
             // mpv loads this only for its Direct3D output. Noctorium runs it with --no-video so it is never
@@ -310,7 +311,7 @@ object PlaybackToolInstaller {
 
     /** Hands the archive to the tar that is already on the machine. */
     private fun extract(archive: Path, into: Path): String? {
-        val tar = windowsTar() ?: return "This copy of Windows has no tar to unpack the download with."
+        val tar = windowsTar() ?: return t("This copy of Windows has no tar to unpack the download with.")
         return runCatching {
             val process = ProcessBuilder(tar.toString(), "-xf", archive.toString())
                 .directory(into.toFile())
@@ -318,10 +319,10 @@ object PlaybackToolInstaller {
                 .start()
             if (!process.waitFor(EXTRACT_TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
                 process.destroyForcibly()
-                return "Unpacking the download took too long."
+                return t("Unpacking the download took too long.")
             }
-            if (process.exitValue() == 0) null else "The download could not be unpacked."
-        }.getOrElse { "The download could not be unpacked: ${it.message}" }
+            if (process.exitValue() == 0) null else t("The download could not be unpacked.")
+        }.getOrElse { t("The download could not be unpacked: {0}", it.message) }
     }
 
     /**
@@ -389,8 +390,8 @@ object PlaybackToolInstaller {
 
         val written = runCatching {
             Http.shared.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) return "The download was refused (${response.code})."
-                val body = response.body ?: return "The download was empty."
+                if (!response.isSuccessful) return t("The download was refused ({0}).", response.code)
+                val body = response.body ?: return t("The download was empty.")
                 val total = body.contentLength()
                 var count = 0L
                 body.byteStream().use { source ->
@@ -413,19 +414,19 @@ object PlaybackToolInstaller {
             }
         }.getOrElse { error ->
             runCatching { Files.deleteIfExists(partial) }
-            return error.message ?: "The download did not finish."
+            return error.message ?: t("The download did not finish.")
         }
 
         if (written <= 0) {
             runCatching { Files.deleteIfExists(partial) }
-            return "The download was empty."
+            return t("The download was empty.")
         }
 
         if (digest != null) {
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
                 runCatching { Files.deleteIfExists(partial) }
-                return "The download did not match its checksum, so it was discarded."
+                return t("The download did not match its checksum, so it was discarded.")
             }
         }
 
@@ -435,7 +436,7 @@ object PlaybackToolInstaller {
         }.getOrElse {
             // Replacing a running program is the usual cause, and the usual cause of that is Noctorium
             // playing something through the very mpv being replaced.
-            "Could not put ${destination.name} in place. Stop playback and try again."
+            t("Could not put {0} in place. Stop playback and try again.", destination.name)
         }
     }
 

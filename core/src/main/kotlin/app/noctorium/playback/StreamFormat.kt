@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -64,16 +65,16 @@ data class StreamFormat(
             2 -> "stereo"
             6 -> "5.1"
             8 -> "7.1"
-            else -> "$channels channels"
+            else -> t("{0} channels", channels)
         }
 
         /** "48 kHz", "44.1 kHz", "22.05 kHz": kilohertz, with as many decimals as it takes and no more. */
         fun sampleRateName(hz: Int): String {
             val kilohertz = String.format(Locale.ROOT, "%.3f", hz / 1_000.0).trimEnd('0').trimEnd('.')
-            return "$kilohertz kHz"
+            return t("{0} kHz", kilohertz)
         }
 
         /** "128 kbit/s", rounded to the kilobit: the decimals of a measured bitrate are noise. */
-        fun bitrateName(bitsPerSecond: Int): String = "${(bitsPerSecond / 1_000.0).roundToInt()} kbit/s"
+        fun bitrateName(bitsPerSecond: Int): String = t("{0} kbit/s", (bitsPerSecond / 1_000.0).roundToInt())
     }
 }

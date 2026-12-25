@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import app.noctorium.platform.TextFiles
 
 import app.noctorium.core.Destination
@@ -63,13 +64,13 @@ data class CookieSource(
     }
 
     fun describe(): String = when {
-        cookieFile.isNotBlank() -> "cookies.txt file"
+        cookieFile.isNotBlank() -> t("cookies.txt file")
         browser != null -> buildString {
             append(browser.displayName)
-            if (profile.isNotBlank()) append(" · profile ").append(profile)
-            if (container.isNotBlank()) append(" · container ").append(container)
+            if (profile.isNotBlank()) append(t(" · profile ")).append(profile)
+            if (container.isNotBlank()) append(t(" · container ")).append(container)
         }
-        else -> "Public mode"
+        else -> t("Public mode")
     }
 
     companion object {
@@ -96,7 +97,7 @@ data class AccountConnectionState(
  * want once they have picked a theme. ARTWORK follows the cover art. The named ones override the theme.
  */
 @Serializable
-enum class AccentPreset(val displayName: String, val argb: Long?) {
+enum class AccentPreset(displayName: String, val argb: Long?) {
     THEME("Theme's own", null),
     VIOLET("Violet", 0xFFB47CFF),
     MAGENTA("Magenta", 0xFFFF6EC7),
@@ -106,58 +107,96 @@ enum class AccentPreset(val displayName: String, val argb: Long?) {
     ARTWORK("Match the artwork", null),
     /** The listener's own colour, kept in [NoctoriumPreferences.customAccent]. */
     CUSTOM("Your own", null),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
-enum class BackgroundDepth(val displayName: String, val description: String) {
+enum class BackgroundDepth(displayName: String, description: String) {
     AMOLED("Pure black", "True black, which saves power on OLED panels."),
     DARK("Soft dark", "Lifted slightly off black, gentler in a lit room."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 @Serializable
-enum class CardSize(val displayName: String, val widthDp: Int) {
+enum class CardSize(displayName: String, val widthDp: Int) {
     COMPACT("Compact", 140),
     COMFORTABLE("Comfortable", 172),
     LARGE("Large", 208),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
-enum class BadgePolicy(val displayName: String, val description: String) {
+enum class BadgePolicy(displayName: String, description: String) {
     AUTO("Only when mixed", "Shown when a row holds more than one service."),
     ALWAYS("Always", "Every card names its service."),
     NEVER("Never", "No service badges anywhere."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 @Serializable
-enum class HoverControls(val displayName: String, val description: String) {
+enum class HoverControls(displayName: String, description: String) {
     ON_HOVER("On hover", "Play and menu buttons appear when you point at something."),
     ALWAYS("Always visible", "Buttons stay put, easier to find and to hit."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 @Serializable
-enum class TimeDisplay(val displayName: String) {
+enum class TimeDisplay(displayName: String) {
     TOTAL("Total length"),
     REMAINING("Time remaining"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** Where the Settings button lives: on the home screen beside the profile picture, or in the sidebar or bottom bar. */
 @Serializable
-enum class SettingsButton(val displayName: String) {
+enum class SettingsButton(displayName: String) {
     HOME("Home screen"),
     TOOLBAR("Toolbar"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
-enum class StartPage(val displayName: String) {
+enum class StartPage(displayName: String) {
     HOME("Home"),
     SEARCH("Search"),
     LIBRARY("Library"),
     NOW_PLAYING("Now playing"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** Layout of the desktop's player bar. The phone has its own, [PhonePlayerBarStyle]. */
 @Serializable
-enum class PlayerBarStyle(val displayName: String, val description: String) {
+enum class PlayerBarStyle(displayName: String, description: String) {
     INLINE(
         "Inline",
         "One row: transport on the left, then the track, the seek bar and the tools.",
@@ -218,6 +257,12 @@ enum class PlayerBarStyle(val displayName: String, val description: String) {
         "Toolbar 2",
         "The Toolbar's flat buttons with play and pause as one, and more of them: like, lyrics and the queue, repeat and shuffle, the sleep timer, Connect, the speed and the volume.",
     ),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /**
@@ -225,7 +270,7 @@ enum class PlayerBarStyle(val displayName: String, val description: String) {
  * above a thumb want different things, and a choice that suited one would be a poor default for the other.
  */
 @Serializable
-enum class PhonePlayerBarStyle(val displayName: String, val description: String) {
+enum class PhonePlayerBarStyle(displayName: String, description: String) {
     CLASSIC(
         "Classic",
         "The cover, the track, play and next.",
@@ -272,11 +317,17 @@ enum class PhonePlayerBarStyle(val displayName: String, val description: String)
         "Toolbar 2",
         "The track over a row of flat buttons with play and pause as one, and more of them: like, previous, play, next, the queue, shuffle and repeat, over a thin slider and the time.",
     ),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** Which edge of the window the player bar is fixed to. */
 @Serializable
-enum class PlayerBarPosition(val displayName: String, val description: String) {
+enum class PlayerBarPosition(displayName: String, description: String) {
     BOTTOM(
         "Bottom",
         "Along the foot of the window, under whatever you are browsing.",
@@ -285,6 +336,12 @@ enum class PlayerBarPosition(val displayName: String, val description: String) {
         "Top",
         "Across the head of the window, above whatever you are browsing.",
     ),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /**
@@ -295,7 +352,7 @@ enum class PlayerBarPosition(val displayName: String, val description: String) {
  * every song is not a small thing.
  */
 @Serializable
-enum class ProgressBarStyle(val displayName: String, val description: String) {
+enum class ProgressBarStyle(displayName: String, description: String) {
     MINIMAL(
         "Minimal",
         "A hairline track with a small dot, and the times sitting quietly at each end.",
@@ -367,6 +424,11 @@ enum class ProgressBarStyle(val displayName: String, val description: String) {
         "Two reels of tape: one winds down as the song plays and the other fills.",
     ),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 
     /** Whether this one is drawn rather than handed to Material's own slider. */
     val isDrawn: Boolean get() = this != MATERIAL
@@ -605,6 +667,8 @@ data class NoctoriumPreferences(
     val cornerStyle: CornerStyle = CornerStyle.SOFT,
     /** Every text size at once, scaled. Separate from the system's own setting, which covers everything. */
     val textSize: TextSize = TextSize.DEFAULT,
+    /** What Noctorium is written in: the computer's or phone's own language where Noctorium has it, unless one is chosen. */
+    val language: app.noctorium.language.Language = app.noctorium.language.Language.SYSTEM,
     val cardSize: CardSize = CardSize.COMFORTABLE,
     val badgePolicy: BadgePolicy = BadgePolicy.AUTO,
     val hoverControls: HoverControls = HoverControls.ON_HOVER,
@@ -933,6 +997,12 @@ data class NoctoriumPreferences(
     val listenBrainzUsername: String = "",
     /** Who Libre.fm said is signed in, as [lastFmUsername] is for Last.fm; the sign-in itself is in the credential store. */
     val libreFmUsername: String = "",
+    /** Keeps [TravellingSettings] the same on every device signed in to the Noctorium account. */
+    val settingsSync: Boolean = false,
+    /** Whether that was offered since signing in, so it is asked once. */
+    val settingsSyncAsked: Boolean = false,
+    /** Under a lyric in another script, the same line in Latin letters. */
+    val lyricsInLatin: Boolean = false,
     /** Replaced by [youtubeCookies]; only read once so settings written by older builds keep working. */
     val youtubeBrowser: BrowserSession? = null,
     /** Replaced by [soundCloudCookies]; only read once so settings written by older builds keep working. */
@@ -1010,7 +1080,7 @@ data class UpdatePreferences(
  * hand and a wide window want different things, as the player bars found first.
  */
 @Serializable
-enum class PhoneNowPlayingLayout(val displayName: String, val description: String) {
+enum class PhoneNowPlayingLayout(displayName: String, description: String) {
     /**
      * The default. Kept under the old default's stored name, so everyone on the old default moves to this one with the
      * update; the old one is [OLD_CLASSIC], still there for anyone who wants it back.
@@ -1048,21 +1118,37 @@ enum class PhoneNowPlayingLayout(val displayName: String, val description: Strin
         "Playlist",
         "A small cover and the title over the queue as a list with columns, and a visualiser beside the title.",
     ),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** How a song's menu opens on the phone. A new setting, so everyone gets the sheet with the update. */
 @Serializable
-enum class TrackMenuStyle(val displayName: String, val description: String) {
+enum class TrackMenuStyle(displayName: String, description: String) {
     SHEET("Sheet", "Up from the bottom, with the song at the top and its main actions as big buttons."),
     MENU("Old menu", "A small drop-down list beside the button, as before 0.42."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** The shape of the cover on the now playing screen. */
 @Serializable
-enum class ArtworkShape(val displayName: String, val cornerPercent: Int) {
+enum class ArtworkShape(displayName: String, val cornerPercent: Int) {
     ROUNDED("Rounded", 6),
     SQUARE("Square", 0),
     CIRCLE("Circle", 50),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /**
@@ -1214,7 +1300,7 @@ data class NowPlayingPreferences(
 
 /** Where the cover, the controls and the panel go on the now playing screen. */
 @Serializable
-enum class NowPlayingLayout(val displayName: String, val description: String, val hasPanel: Boolean) {
+enum class NowPlayingLayout(displayName: String, description: String, val hasPanel: Boolean) {
     SIDE_BY_SIDE(
         "Side by side",
         "The track, the controls and the cover on the left, with the queue and lyrics beside them.",
@@ -1281,44 +1367,68 @@ enum class NowPlayingLayout(val displayName: String, val description: String, va
         "The cover in a panel on the left, the queue as a table with columns, and an info bar with the title large and a visualiser.",
         hasPanel = false,
     ),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** Width of the panel beside the record. */
 @Serializable
-enum class NowPlayingPanelWidth(val displayName: String, val widthDp: Int) {
+enum class NowPlayingPanelWidth(displayName: String, val widthDp: Int) {
     NARROW("Narrow", 360),
     NORMAL("Normal", 430),
     WIDE("Wide", 520),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** The panel's tabs. */
 @Serializable
-enum class NowPlayingTab(val displayName: String) {
+enum class NowPlayingTab(displayName: String) {
     UP_NEXT("Up next"),
     LYRICS("Lyrics"),
     RELATED("Related"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** How the cover is drawn on the now playing screen. */
 @Serializable
-enum class CoverStyle(val displayName: String, val description: String) {
+enum class CoverStyle(displayName: String, description: String) {
     ROUNDED("Rounded", "Softened corners and a shadow, as it has always been."),
     SQUARE("Square", "Sharp corners, the way the sleeve was printed."),
     CIRCLE("Circle", "Cut round, like a badge."),
     RECORD("Record", "Set into a vinyl disc that turns while the music plays."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** How large the cover is drawn, against what the layout would give it. */
 @Serializable
-enum class CoverSize(val displayName: String, val scale: Float) {
+enum class CoverSize(displayName: String, val scale: Float) {
     SMALLER("Smaller", .8f),
     STANDARD("Standard", 1f),
     LARGER("Larger", 1.18f),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** What is behind the now playing screen. */
 @Serializable
-enum class NowPlayingBackdrop(val displayName: String, val description: String) {
+enum class NowPlayingBackdrop(displayName: String, description: String) {
     WASH("Colour wash", "A gradient of two colours taken from the cover."),
     COVER("Blurred cover", "The cover itself, enlarged and blurred behind everything."),
     PLAIN("Plain", "The theme's own background, and nothing else."),
@@ -1327,6 +1437,11 @@ enum class NowPlayingBackdrop(val displayName: String, val description: String) 
     DRIFT("Slow zoom", "The cover, large and blurred, slowly moving."),
     AURA("Aura", "A soft glow from the cover's colour, breathing with the music."),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 
     /** One that moves, chosen on purpose: drawn whatever the theme. */
     val moving: Boolean get() = this == VISUALISER || this == PARTICLES || this == DRIFT || this == AURA
@@ -1546,7 +1661,7 @@ val HYBRID_SEARCH_SERVICES: List<app.noctorium.domain.ProviderType> = DEFAULT_HY
 
 /** Where autoplay finds what comes after the queue. */
 @Serializable
-enum class AutoplaySource(val displayName: String, val description: String) {
+enum class AutoplaySource(displayName: String, description: String) {
     SAME_SERVICE(
         "The same service",
         "YouTube Music's radio after a YouTube song, SoundCloud's related tracks after a SoundCloud one, " +
@@ -1554,6 +1669,12 @@ enum class AutoplaySource(val displayName: String, val description: String) {
             "plays its songs itself -- and Deezer's radio after a Deezer one.",
     ),
     YOUTUBE_MUSIC("YouTube Music radio", "YouTube Music's radio after every song, whatever service it came from."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /**
@@ -1565,33 +1686,55 @@ enum class AutoplaySource(val displayName: String, val description: String) {
  * How Home is laid out: the same rows in every one of them, drawn as cards, as lists or as tiles. A name from a later
  * version reads as Classic.
  */
-enum class HomeLayout(val displayName: String, val description: String) {
+enum class HomeLayout(displayName: String, description: String) {
     CLASSIC("Classic", "The greeting, then your pinned songs, what you played last and each service's rows of cards."),
     COMPACT("Compact list", "The same rows as short lists of songs, so more fits without scrolling."),
     TILES("Big tiles", "The same rows as large covers, a few to a row."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
-enum class HomePlay(val displayName: String, val description: String) {
+enum class HomePlay(displayName: String, description: String) {
     AUTOPLAY("Autoplay after it", "The song, then songs like it, as a radio started from it."),
     SHELF("The songs around it", "The song, then the rest of the shelf on Home, or of the results it was picked from."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** When the phone plays lower-quality audio to use less data. */
 @Serializable
-enum class DataSaver(val displayName: String, val description: String) {
+enum class DataSaver(displayName: String, description: String) {
     OFF("Off", "The best audio every service offers."),
     ON_MOBILE_DATA("On mobile data", "Smaller audio on a metered connection, the best on Wi-Fi."),
     ALWAYS("Always", "Smaller audio everywhere."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** Where Spotify songs are played. */
 @Serializable
-enum class SpotifyPlayback(val displayName: String) {
+enum class SpotifyPlayback(displayName: String) {
     /** Matched to the same recording on YouTube Music, which works for every Spotify account. */
     MATCHED("Matched on YouTube Music"),
 
     /** In the account's own Spotify app, wherever it is open. Needs Premium. */
     ON_SPOTIFY("On Spotify"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 class SettingsRepository(

@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.downloads.DownloadStore
@@ -105,8 +106,8 @@ class SongCache(private val folder: () -> Path?) {
 
         /** "1.2 GB", "340 MB": how much the cache takes, for Settings. */
         fun describe(bytes: Long): String = when {
-            bytes >= 1024 * MB -> "%.1f GB".format(java.util.Locale.ROOT, bytes / (1024.0 * MB))
-            else -> "${bytes / MB} MB"
+            bytes >= 1024 * MB -> t("{0} GB", "%.1f".format(java.util.Locale.ROOT, bytes / (1024.0 * MB)))
+            else -> t("{0} MB", bytes / MB)
         }
     }
 }

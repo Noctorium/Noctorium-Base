@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.domain.LinkKind
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
@@ -17,17 +18,14 @@ import java.util.concurrent.ConcurrentHashMap
  * What every player says about following a public Spotify playlist without signing in, beside the box that takes
  * its link. Kept here, once, so the desktop, the phone and the terminal say the same thing.
  */
-const val SPOTIFY_PUBLIC_PLAYLIST_LIMITS =
-    "Without a sign-in, Noctorium can follow public Spotify playlists, and only their first 100 songs, because " +
-        "that is all Spotify's public page shows. Private playlists and your Liked Songs need a working sign-in, or " +
-        "the import of Spotify's data download. The public page is Spotify's to change at any time, and when it " +
-        "changes this stops working until Noctorium is updated."
+val SPOTIFY_PUBLIC_PLAYLIST_LIMITS: String get() =
+    t("Without a sign-in, Noctorium can follow public Spotify playlists, and only their first 100 songs, because that is all Spotify's public page shows. Private playlists and your Liked Songs need a working sign-in, or the import of Spotify's data download. The public page is Spotify's to change at any time, and when it changes this stops working until Noctorium is updated.")
 
 /** What a followed public playlist says under its name in the library. */
-const val SPOTIFY_PUBLIC_NOTE = "Public playlist"
+val SPOTIFY_PUBLIC_NOTE: String get() = t("Public playlist")
 
 /** And, after that, when the page showed as much as it ever shows. */
-const val SPOTIFY_CUT_NOTE = "first 100 songs"
+val SPOTIFY_CUT_NOTE: String get() = t("first 100 songs")
 
 /**
  * The Spotify playlist id in what was pasted: a link from the share button, `open.spotify.com/playlist/<id>?si=…`,
@@ -241,8 +239,8 @@ class SpotifyPublicLibrary(
         when {
             copy == null -> problem
             problem == SpotifyPublicRead.MISSING_PLAYLIST ->
-                "“${copy.title}” is private now, or gone from Spotify, so it is shown as it was last read."
-            else -> "“${copy.title}” could not be refreshed from Spotify, so it is shown as it was last read. $problem"
+                t("“{0}” is private now, or gone from Spotify, so it is shown as it was last read.", copy.title)
+            else -> t("“{0}” could not be refreshed from Spotify, so it is shown as it was last read. {1}", copy.title, problem)
         }
     }
 
@@ -285,6 +283,5 @@ class SpotifyPublicLibrary(
 /**
  * What a refused Spotify sign-in ends with, wherever it is explained: the two ways in that need no sign-in at all.
  */
-const val SPOTIFY_WITHOUT_SIGN_IN =
-    "Without one, public playlists can still be followed by their links, and private playlists and Liked Songs " +
-        "imported from Spotify's data download, both in Spotify's settings."
+val SPOTIFY_WITHOUT_SIGN_IN: String get() =
+    t("Without one, public playlists can still be followed by their links, and private playlists and Liked Songs imported from Spotify's data download, both in Spotify's settings.")

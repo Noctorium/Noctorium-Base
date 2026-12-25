@@ -1,5 +1,6 @@
 package app.noctorium.social
 
+import app.noctorium.language.t
 import app.noctorium.net.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,18 +84,18 @@ object TikTok {
     /** Reads the page [link] leads to (a short link is followed to the video). */
     suspend fun open(link: String, http: Http = Http()): TikTokSound {
         val reply = http.send(link, headers = mapOf("Accept" to "text/html"))
-        if (reply.status == Http.UNREACHABLE) throw TikTokException("TikTok could not be reached.")
-        if (!reply.ok) throw TikTokException("TikTok answered ${reply.status} for that link.")
+        if (reply.status == Http.UNREACHABLE) throw TikTokException(t("TikTok could not be reached."))
+        if (!reply.ok) throw TikTokException(t("TikTok answered {0} for that link.", reply.status))
         return read(reply.body, link)
-            ?: throw TikTokException("TikTok's page for that video could not be read: it may be private or removed.")
+            ?: throw TikTokException(t("TikTok's page for that video could not be read: it may be private or removed."))
     }
 
     /** The sound's audio, saved to [to] whole. */
     suspend fun download(sound: TikTokSound, to: Path) = withContext(Dispatchers.IO) {
-        val url = sound.audioUrl ?: throw TikTokException("TikTok gives no audio for that sound.")
+        val url = sound.audioUrl ?: throw TikTokException(t("TikTok gives no audio for that sound."))
         val request = Request.Builder().url(url).header("Referer", "https://www.tiktok.com/").build()
         Http.shared.newBuilder().callTimeout(60, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw TikTokException("TikTok answered ${response.code} for the sound.")
+            if (!response.isSuccessful) throw TikTokException(t("TikTok answered {0} for the sound.", response.code))
             Files.createDirectories(to.parent)
             val part = to.resolveSibling(to.fileName.toString() + ".part")
             response.body!!.byteStream().use { Files.copy(it, part, StandardCopyOption.REPLACE_EXISTING) }

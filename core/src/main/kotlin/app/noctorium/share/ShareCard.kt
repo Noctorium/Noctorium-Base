@@ -1,5 +1,6 @@
 package app.noctorium.share
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.domain.pageUrl
 import app.noctorium.lyrics.LyricsUiState
@@ -19,7 +20,7 @@ object ShareCard {
     const val COVER = 760
     const val QR = 220
     const val BRAND = "Noctorium"
-    const val QR_SAYS = "Scan to listen"
+    val QR_SAYS: String get() = t("Scan to listen")
 
     /** Night's own page, for a cover with no colour to it. */
     private const val NO_COLOUR = 0xFF1A1426L
@@ -64,7 +65,7 @@ object ShareCard {
         val cover = Box((WIDTH - COVER) / 2, 250, COVER, COVER)
         // Big while the title fits two lines, smaller for a long one rather than cut short.
         val titleSize = if (wrap(title, width, 76, Int.MAX_VALUE).size <= 2) 76 else 60
-        val titleWords = Words(wrap(title.ifBlank { "Untitled" }, width, titleSize, 3), titleSize, cover.y + COVER + 70, bold = true)
+        val titleWords = Words(wrap(title.ifBlank { t("Untitled") }, width, titleSize, 3), titleSize, cover.y + COVER + 70, bold = true)
         val artistWords = Words(wrap(artist, width, 44, 2), 44, titleWords.bottom + 12)
         val qr = Box(WIDTH - MARGIN - QR, HEIGHT - MARGIN - QR, QR, QR)
         // The lyric has the room between the artist and the QR code, and is left out where there is too little.

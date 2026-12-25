@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
@@ -33,13 +34,13 @@ const val SOUNDCLOUD_PREVIEW_MS = 30_000L
 fun soundCloudRefusal(said: String): String? {
     val text = said.lowercase()
     return when {
-        "drm" in text -> "SoundCloud locks this track, so it only plays in SoundCloud's own app."
+        "drm" in text -> t("SoundCloud locks this track, so it only plays in SoundCloud's own app.")
         "geo restriction" in text || "from your location" in text || "not available in user's country" in text ||
-            "geographic" in text -> "SoundCloud does not offer this track in your country."
+            "geographic" in text -> t("SoundCloud does not offer this track in your country.")
         "go+" in text || "go plus" in text || "subscription" in text ->
-            "This is a SoundCloud Go+ track, so only subscribers can hear it on SoundCloud."
+            t("This is a SoundCloud Go+ track, so only subscribers can hear it on SoundCloud.")
         "404" in text || "not found" in text || "has been removed" in text || "resolve id" in text ->
-            "This track is no longer on SoundCloud."
+            t("This track is no longer on SoundCloud.")
         else -> null
     }
 }
@@ -179,7 +180,7 @@ interface MusicBackend {
      */
     suspend fun diagnostics(): List<app.noctorium.settings.DiagnosticResult> = listOf(
         app.noctorium.settings.DiagnosticResult(
-            name = "Playback backend",
+            name = t("Playback backend"),
             detail = describe(),
             level = app.noctorium.settings.DiagnosticLevel.PASS,
         ),

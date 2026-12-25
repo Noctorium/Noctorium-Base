@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.settings.EqualizerSettings
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +66,7 @@ class ChosenPlaybackEngine(
         ours?.let { return it }
         if (oursFailed != null) return null
         val built = runCatching(buildOurs).getOrElse {
-            oursFailed = "Noctorium player could not start on this device: ${it.message ?: it::class.simpleName}"
+            oursFailed = t("Noctorium player could not start on this device: {0}", it.message ?: it::class.simpleName)
             return null
         }
         volume?.let { built.setVolume(it) }
@@ -90,11 +91,11 @@ class ChosenPlaybackEngine(
                 mutableFallback.value = null
                 return
             }
-            mutableFallback.value = "Played with the standard player: ${engine.state.value.errorMessage ?: "Noctorium player could not start this song"}"
+            mutableFallback.value = t("Played with the standard player: {0}", engine.state.value.errorMessage ?: t("Noctorium player could not start this song"))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            mutableFallback.value = "Played with the standard player: ${error.message ?: error::class.simpleName}"
+            mutableFallback.value = t("Played with the standard player: {0}", error.message ?: error::class.simpleName)
         }
         engine.stop()
         switchTo(standard)

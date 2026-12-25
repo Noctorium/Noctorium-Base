@@ -1,39 +1,60 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** What likes a song, drawn as. */
 @Serializable
-enum class LikeIcon(val displayName: String) {
+enum class LikeIcon(displayName: String) {
     HEART("Heart"),
     STAR("Star"),
     THUMB("Thumb"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** The shape behind the player's buttons. */
 @Serializable
-enum class ButtonShape(val displayName: String, val description: String) {
+enum class ButtonShape(displayName: String, description: String) {
     ROUND("Round", "Round buttons, as they have always been."),
     SQUARE("Square", "Square buttons with softened corners."),
     PLAIN("Plain", "The icon by itself, with nothing behind it."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** How wide apart the lyrics' lines are. */
 @Serializable
-enum class LyricsSpacing(val displayName: String, val scale: Float) {
+enum class LyricsSpacing(displayName: String, val scale: Float) {
     TIGHT("Tight", .82f),
     DEFAULT("Default", 1f),
     WIDE("Wide", 1.35f),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** How the line being sung is told from the rest. */
 @Serializable
-enum class LyricsHighlight(val displayName: String, val description: String) {
+enum class LyricsHighlight(displayName: String, description: String) {
     COLOUR("Colour", "The line in the accent or in bright writing, as it has always been."),
     PILL("Pill", "The line on a soft pill of the accent."),
     LARGER("Larger", "The line a size up from the rest."),
     WORDS("Word by word", "Each word fills with the accent as it is sung, to sing along."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** The player's buttons in the listener's own order, forgiving one from a later version. */
@@ -111,39 +132,39 @@ data class WholeLook(
         }
 
         /** The looks that come with Noctorium, each a whole one by itself. */
-        val BUILT_IN: List<WholeLook> = listOf(
+        val BUILT_IN: List<WholeLook> get() = listOf(
             WholeLook(
-                "Minimal", ThemePreset.NOCTORIUM_NIGHT, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.DEFAULT,
+                t("Minimal"), ThemePreset.NOCTORIUM_NIGHT, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.DEFAULT,
                 corners = CornerStyle.SOFT, seekBar = ProgressBarStyle.MINIMAL, playerBar = PlayerBarStyle.SLIM, phoneBar = PhonePlayerBarStyle.LINE,
                 volume = VolumeLook(VolumeShape.PILL, percentage = false), lyrics = LyricsLook(), visualiser = VisualiserStyle.OFF, icons = IconSet.LINE,
                 likeIcon = LikeIcon.HEART, buttons = ButtonShape.PLAIN, home = HomeLayout.COMPACT, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.PLAIN,
             ),
             WholeLook(
-                "Retro", ThemePreset.WINDOWS_98_NOCTORIUM, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.VT323,
+                t("Retro"), ThemePreset.WINDOWS_98_NOCTORIUM, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.VT323,
                 corners = CornerStyle.SHARP, seekBar = ProgressBarStyle.CLASSIC, playerBar = PlayerBarStyle.TASKBAR, phoneBar = PhonePlayerBarStyle.TASKBAR,
                 volume = VolumeLook(VolumeShape.VERTICAL, VolumeStyle.RETRO), lyrics = LyricsLook(), visualiser = VisualiserStyle.BARS, icons = IconSet.SHARP,
                 likeIcon = LikeIcon.STAR, buttons = ButtonShape.SQUARE, home = HomeLayout.CLASSIC, cover = CoverStyle.SQUARE, backdrop = NowPlayingBackdrop.PLAIN,
             ),
             WholeLook(
-                "Studio", ThemePreset.SMOKE, accent = AccentPreset.MINT, surface = SurfaceStyle.SOLID, font = FontChoice.MONO,
+                t("Studio"), ThemePreset.SMOKE, accent = AccentPreset.MINT, surface = SurfaceStyle.SOLID, font = FontChoice.MONO,
                 corners = CornerStyle.SHARP, seekBar = ProgressBarStyle.RULER, playerBar = PlayerBarStyle.DISPLAY, phoneBar = PhonePlayerBarStyle.CONTROLS,
                 volume = VolumeLook(VolumeShape.VERTICAL, VolumeStyle.STUDIO), lyrics = LyricsLook(), visualiser = VisualiserStyle.LEVEL_METER, icons = IconSet.OUTLINED,
                 likeIcon = LikeIcon.STAR, buttons = ButtonShape.SQUARE, home = HomeLayout.COMPACT, cover = CoverStyle.SQUARE, backdrop = NowPlayingBackdrop.PLAIN,
             ),
             WholeLook(
-                "Neon", ThemePreset.SYNTHWAVE, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.DEFAULT,
+                t("Neon"), ThemePreset.SYNTHWAVE, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.DEFAULT,
                 corners = CornerStyle.ROUND, seekBar = ProgressBarStyle.NEON, playerBar = PlayerBarStyle.FLOATING, phoneBar = PhonePlayerBarStyle.FLOATING,
                 volume = VolumeLook(VolumeShape.DIAL, VolumeStyle.NEON), lyrics = LyricsLook(glow = true), visualiser = VisualiserStyle.MIRROR, icons = IconSet.OUTLINED,
                 likeIcon = LikeIcon.HEART, buttons = ButtonShape.ROUND, home = HomeLayout.CLASSIC, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.WASH,
             ),
             WholeLook(
-                "Cosy", ThemePreset.NOCTORIUM_PAPER, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.NUNITO,
+                t("Cosy"), ThemePreset.NOCTORIUM_PAPER, accent = AccentPreset.THEME, surface = SurfaceStyle.SOLID, font = FontChoice.NUNITO,
                 corners = CornerStyle.ROUND, seekBar = ProgressBarStyle.THICK, playerBar = PlayerBarStyle.CENTERED, phoneBar = PhonePlayerBarStyle.CLASSIC,
                 volume = VolumeLook(VolumeShape.PILL, VolumeStyle.PAPER), lyrics = LyricsLook(spacing = LyricsSpacing.WIDE), visualiser = VisualiserStyle.WAVE, icons = IconSet.ROUNDED,
                 likeIcon = LikeIcon.HEART, buttons = ButtonShape.ROUND, home = HomeLayout.TILES, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.PLAIN,
             ),
             WholeLook(
-                "Cinema", ThemePreset.AFTERGLOW, accent = AccentPreset.ARTWORK, surface = SurfaceStyle.GLASS, font = FontChoice.DEFAULT,
+                t("Cinema"), ThemePreset.AFTERGLOW, accent = AccentPreset.ARTWORK, surface = SurfaceStyle.GLASS, font = FontChoice.DEFAULT,
                 corners = CornerStyle.ROUND, seekBar = ProgressBarStyle.GRADIENT, playerBar = PlayerBarStyle.ISLAND, phoneBar = PhonePlayerBarStyle.SPOTLIGHT,
                 volume = VolumeLook(VolumeShape.VERTICAL, VolumeStyle.GLASS), lyrics = LyricsLook(size = LyricsSize.LARGE, highlight = LyricsHighlight.LARGER), visualiser = VisualiserStyle.RING,
                 icons = IconSet.ROUNDED, likeIcon = LikeIcon.HEART, buttons = ButtonShape.PLAIN, home = HomeLayout.TILES, cover = CoverStyle.ROUNDED, backdrop = NowPlayingBackdrop.COVER,
@@ -187,7 +208,7 @@ fun NoctoriumPreferences.asLook(name: String): WholeLook = WholeLook(
  * from then on: a look put on by hand should not be taken off by nightfall.
  */
 fun NoctoriumPreferences.wearing(look: WholeLook): NoctoriumPreferences = copy(
-    lookBefore = asLook("Before"),
+    lookBefore = asLook(t("Before")),
     themeBefore = dayAndNight.mode,
     dayAndNight = dayAndNight.copy(mode = ThemeMode.ONE),
     theme = look.theme ?: theme,

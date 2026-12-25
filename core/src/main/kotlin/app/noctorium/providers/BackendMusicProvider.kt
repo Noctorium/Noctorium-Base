@@ -1,5 +1,6 @@
 package app.noctorium.providers
 
+import app.noctorium.language.t
 import app.noctorium.domain.*
 import app.noctorium.playback.MusicBackend
 
@@ -59,12 +60,12 @@ class BackendMusicProvider(
         // and the headings no longer repeat the service name back at the listener.
         val searches = when (type) {
             ProviderType.YOUTUBE_MUSIC -> listOf(
-                "indie electronic music" to ("Indie electronic" to "Fresh on YouTube Music"),
-                "ambient focus music" to ("Ambient and focus" to "Long players, no vocals"),
+                "indie electronic music" to (t("Indie electronic") to t("Fresh on YouTube Music")),
+                "ambient focus music" to (t("Ambient and focus") to t("Long players, no vocals")),
             )
             ProviderType.SOUNDCLOUD -> listOf(
-                "new electronic music" to ("New electronic" to "Rising on SoundCloud"),
-                "lofi remix" to ("Lo-fi and remixes" to "Uploads and edits"),
+                "new electronic music" to (t("New electronic") to t("Rising on SoundCloud")),
+                "lofi remix" to (t("Lo-fi and remixes") to t("Uploads and edits")),
             )
             ProviderType.YOUTUBE_VIDEO -> return emptyList()
             // Each of these has a provider of its own, or none to search.
@@ -104,7 +105,7 @@ class BackendMusicProvider(
             backend.listPlaylists(type, "https://soundcloud.com/$username/sets") +
                 Playlist(
                     id = "likes",
-                    title = "Liked tracks",
+                    title = t("Liked tracks"),
                     provider = type,
                     ownerName = username,
                     sourceUrl = "https://soundcloud.com/$username/likes",
@@ -134,14 +135,14 @@ class BackendMusicProvider(
     private fun likedMusicPlaylist() = listOf(
         Playlist(
             id = "LM",
-            title = "Liked Music",
+            title = t("Liked Music"),
             provider = ProviderType.YOUTUBE_MUSIC,
             sourceUrl = "https://music.youtube.com/playlist?list=LM",
         ),
         // Liked plain YouTube videos are here and not in Liked Music, which holds only what YouTube calls music.
         Playlist(
             id = "LL",
-            title = "Liked videos",
+            title = t("Liked videos"),
             provider = ProviderType.YOUTUBE_MUSIC,
             sourceUrl = "https://www.youtube.com/playlist?list=LL",
         ),

@@ -1,15 +1,20 @@
 package app.noctorium.account
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** The spans the statistics are read over, by the codes the service takes. */
-enum class StatsRange(val code: String, val label: String) {
+enum class StatsRange(val code: String, label: String) {
     WEEK("7d", "7 days"),
     MONTH("30d", "30 days"),
     QUARTER("90d", "90 days"),
     YEAR("365d", "Year"),
     ALL("all", "All time"),
+    ;
+
+    private val labelInEnglish = label
+    val label: String get() = t(labelInEnglish)
 }
 
 /**
@@ -63,7 +68,7 @@ data class AccountStats(
             "BANDCAMP" -> "Bandcamp"
             "SPOTIFY" -> "Spotify"
             "VK" -> "VK"
-            "LOCAL" -> "Your files"
+            "LOCAL" -> t("Your files")
             else -> code.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase)
         }
     }

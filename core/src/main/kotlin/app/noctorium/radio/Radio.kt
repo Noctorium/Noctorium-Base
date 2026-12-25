@@ -1,5 +1,6 @@
 package app.noctorium.radio
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.domain.namesMatch
 import kotlin.random.Random
@@ -8,7 +9,7 @@ import kotlin.random.Random
  * A radio for a mood: YouTube Music's radio from a song its search finds for [search]. YouTube Music's own mood pages
  * need a browse call this player does not make yet, so a search stands in for them.
  */
-enum class Mood(val label: String, val search: String) {
+enum class Mood(label: String, val search: String) {
     FOCUS("Focus", "focus instrumental"),
     GYM("Gym", "workout motivation songs"),
     CHILL("Chill", "chill vibes songs"),
@@ -16,6 +17,10 @@ enum class Mood(val label: String, val search: String) {
     SLEEP("Sleep", "calm sleep music"),
     SAD("Sad", "sad songs"),
     HAPPY("Happy", "happy upbeat songs"),
+    ;
+
+    private val labelInEnglish = label
+    val label: String get() = t(labelInEnglish)
 }
 
 /** A radio's songs: the new ones it found, with some of the listener's own mixed in. */

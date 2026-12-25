@@ -1,5 +1,6 @@
 package app.noctorium.widgets
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,8 +19,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class StreamWidgetTheme(
     val id: String,
-    val displayName: String,
-    val description: String,
+    displayName: String,
+    description: String,
     val width: Int,
     val height: Int,
 ) {
@@ -66,6 +67,11 @@ enum class StreamWidgetTheme(
         600, 224,
     ),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 
     /**
      * The picture of this look that Settings shows beside its name: the real page, playing a made-up song with a

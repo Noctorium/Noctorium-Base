@@ -1,5 +1,6 @@
 package app.noctorium.spotify
 
+import app.noctorium.language.t
 import app.noctorium.domain.Album
 import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
@@ -34,7 +35,7 @@ internal data class SpotifyResponse(val status: Int, val body: String)
  */
 internal object SpotifyLog {
     fun failure(what: String, status: Int, detail: String) =
-        say("$what -> ${if (status == Http.UNREACHABLE) "no answer" else "HTTP $status"} $detail")
+        say("$what -> ${if (status == Http.UNREACHABLE) t("no answer") else "HTTP $status"} $detail")
 
     /** Something that went wrong with no HTTP answer to it, such as a sign-in that never came back. */
     fun note(what: String, detail: String) = say("$what: $detail")
@@ -200,8 +201,7 @@ class SpotifyClient internal constructor(
             is SpotifyRead.Unauthorized -> read
             is SpotifyRead.Failed -> if (read.status == 403 && !mentionsPremium(read.detail)) {
                 SpotifyRead.Failed(
-                    "Spotify only lets other apps open playlists you made or collaborate on, and this one is " +
-                        "somebody else's. It plays in Spotify itself.",
+                    t("Spotify only lets other apps open playlists you made or collaborate on, and this one is somebody else's. It plays in Spotify itself."),
                     403,
                 )
             } else {
@@ -236,7 +236,7 @@ class SpotifyClient internal constructor(
     suspend fun track(trackId: String, accessToken: String): SpotifyRead<Track> =
         when (val page = read("$API/tracks/${encodePathSegment(trackId)}", accessToken)) {
             is SpotifyRead.Ok -> trackOf(page.value)?.let { SpotifyRead.Ok(it) }
-                ?: SpotifyRead.Failed("That Spotify link is not a song Noctorium can play.")
+                ?: SpotifyRead.Failed(t("That Spotify link is not a song Noctorium can play."))
             is SpotifyRead.Unauthorized -> page
             is SpotifyRead.Failed -> page
         }
@@ -426,7 +426,7 @@ class SpotifyClient internal constructor(
     private fun parsed(response: SpotifyResponse, what: String): SpotifyRead<JsonObject> {
         judged(response, what)?.let { return it }
         val parsed = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull()
-            ?: return SpotifyRead.Failed("Spotify sent a reply this could not read.", response.status)
+            ?: return SpotifyRead.Failed(t("Spotify sent a reply this could not read."), response.status)
         return SpotifyRead.Ok(parsed)
     }
 
@@ -438,15 +438,15 @@ class SpotifyClient internal constructor(
         return when (response.status) {
             // The request never got an answer. Distinct from every refusal below, because it says nothing
             // about the sign-in and must not be allowed to look as though Spotify rejected it.
-            Http.UNREACHABLE -> SpotifyRead.Failed("Could not reach Spotify: ${response.body}")
-            401 -> SpotifyRead.Unauthorized("Spotify no longer accepts this sign-in. Connect it again in Settings.")
+            Http.UNREACHABLE -> SpotifyRead.Failed(t("Could not reach Spotify: {0}", response.body))
+            401 -> SpotifyRead.Unauthorized(t("Spotify no longer accepts this sign-in. Connect it again in Settings."))
             // Kept apart from 401 on purpose: the token is good and the account is simply not allowed, which no
             // amount of signing in again will fix. Spotify says in the reply which rule it is applying, and
             // the ones seen so far want different things done, so what it said is carried along.
             403 -> SpotifyRead.Failed(refusedBecause(said), 403)
-            404 -> SpotifyRead.Failed(said?.let { "Spotify: $it" } ?: "Spotify has nothing at that address.", 404)
-            429 -> SpotifyRead.Failed("Spotify is rate-limiting this account. Try again shortly.", 429)
-            else -> SpotifyRead.Failed(said?.let { "Spotify: $it" } ?: "Spotify answered HTTP ${response.status}.", response.status)
+            404 -> SpotifyRead.Failed(said?.let { "Spotify: $it" } ?: t("Spotify has nothing at that address."), 404)
+            429 -> SpotifyRead.Failed(t("Spotify is rate-limiting this account. Try again shortly."), 429)
+            else -> SpotifyRead.Failed(said?.let { "Spotify: $it" } ?: t("Spotify answered HTTP {0}.", response.status), response.status)
         }
     }
 
@@ -498,19 +498,16 @@ class SpotifyClient internal constructor(
          */
         fun refusedBecause(said: String?): String = when {
             said?.contains("premium", ignoreCase = true) == true ->
-                "Spotify refused the request (403): the account that owns the Spotify app it came through needs " +
-                    "an active Spotify Premium subscription. Spotify said: \"$said\""
+                t("Spotify refused the request (403): the account that owns the Spotify app it came through needs an active Spotify Premium subscription. Spotify said: \"{0}\"", said)
             said?.contains("scope", ignoreCase = true) == true ->
-                "Spotify refused the request (403): the sign-in does not allow it yet. Connect Spotify again in " +
-                    "Settings and approve what it asks."
+                t("Spotify refused the request (403): the sign-in does not allow it yet. Connect Spotify again in Settings and approve what it asks.")
             else ->
-                "Spotify refused the request (403)${said?.let { ": $it" }.orEmpty()}. If your Spotify app is in " +
-                    "development mode, add your own Spotify account to its user list."
+                t("Spotify refused the request (403){0}. If your Spotify app is in development mode, add your own Spotify account to its user list.", said?.let { ": $it" }.orEmpty())
         }
 
         fun likedSongsPlaylist(count: Int? = null) = Playlist(
             id = LIKED_SONGS_ID,
-            title = "Liked Songs",
+            title = t("Liked Songs"),
             provider = ProviderType.SPOTIFY,
             ownerName = "Spotify",
             sourceUrl = "https://open.spotify.com/collection/tracks",

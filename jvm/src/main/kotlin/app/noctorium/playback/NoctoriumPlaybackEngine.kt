@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.player.NoctoriumPlayer
@@ -65,12 +66,12 @@ class NoctoriumPlaybackEngine(
                 delay(20)
                 now = player.state()
             }
-            if (now.status == NoctoriumPlayer.Status.ERROR) error(now.message ?: "The song could not be played.")
+            if (now.status == NoctoriumPlayer.Status.ERROR) error(now.message ?: t("The song could not be played."))
             mutableState.update { it.from(now) }
         }.exceptionOrNull()
         if (failed != null) {
             player.stop()
-            mutableState.update { it.copy(status = PlaybackStatus.ERROR, errorMessage = failed.message ?: "Playback failed") }
+            mutableState.update { it.copy(status = PlaybackStatus.ERROR, errorMessage = failed.message ?: t("Playback failed")) }
             PlaybackLog.event("playback_failed", mapOf("track" to track.queueKey, "player" to "noctorium", "message" to (failed.message ?: "unknown")))
             if (failed is kotlinx.coroutines.CancellationException) throw failed
             return@withLock
@@ -99,7 +100,7 @@ class NoctoriumPlaybackEngine(
             // The end of a song, the way the queue knows it: idle, with the song still in hand.
             NoctoriumPlayer.Status.ENDED, NoctoriumPlayer.Status.IDLE -> PlaybackStatus.IDLE
         },
-        errorMessage = if (now.status == NoctoriumPlayer.Status.ERROR) "Playback stopped. ${now.message.orEmpty()}".trim() else null,
+        errorMessage = if (now.status == NoctoriumPlayer.Status.ERROR) t("Playback stopped. {0}", now.message.orEmpty()).trim() else null,
         positionMs = if (now.status == NoctoriumPlayer.Status.ENDED) maxOf(now.durationMs, durationMs) else now.positionMs,
         durationMs = now.durationMs.takeIf { it > 0 } ?: durationMs,
         loops = now.loops,

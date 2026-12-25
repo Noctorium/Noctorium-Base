@@ -1,5 +1,6 @@
 package app.noctorium.social
 
+import app.noctorium.language.t
 import kotlinx.coroutines.CancellationException
 import app.noctorium.domain.Playlist
 import app.noctorium.net.BrowserRequester
@@ -46,7 +47,7 @@ class SoundCloudPlaylistClient internal constructor(
         cookies: String? = null,
     ): PlaylistWriteResult {
         val cleanTitle = title.trim()
-        if (cleanTitle.isBlank()) return PlaylistWriteResult(false, "Give the playlist a name first.")
+        if (cleanTitle.isBlank()) return PlaylistWriteResult(false, t("Give the playlist a name first."))
         val guard = guard(token, clientId) ?: return PlaylistWriteResult(false, guardMessage(token, clientId))
         val body = buildJsonObject {
             putJsonObject("playlist") {
@@ -56,12 +57,12 @@ class SoundCloudPlaylistClient internal constructor(
             }
         }
         val response = call("POST", "https://api-v2.soundcloud.com/playlists?client_id=$guard", token, cookies, body.toString())
-            ?: return PlaylistWriteResult(false, "Could not reach SoundCloud.")
+            ?: return PlaylistWriteResult(false, t("Could not reach SoundCloud."))
         if (response.status !in 200..299) return PlaylistWriteResult(false, describe(response))
         val id = runCatching {
             json.parseToJsonElement(response.body).jsonObject["id"]?.jsonPrimitive?.longOrNull?.toString()
         }.getOrNull()
-        return PlaylistWriteResult(true, "Created \"$cleanTitle\" on SoundCloud.", id)
+        return PlaylistWriteResult(true, t("Created \"{0}\" on SoundCloud.", cleanTitle), id)
     }
 
     /** Replaces a playlist's contents. SoundCloud has no append, so callers pass the whole order. */
@@ -74,15 +75,15 @@ class SoundCloudPlaylistClient internal constructor(
     ): PlaylistWriteResult {
         val guard = guard(token, clientId) ?: return PlaylistWriteResult(false, guardMessage(token, clientId))
         if (trackIds.size > MAX_TRACKS) {
-            return PlaylistWriteResult(false, "SoundCloud playlists hold at most $MAX_TRACKS tracks.")
+            return PlaylistWriteResult(false, t("SoundCloud playlists hold at most {0} tracks.", MAX_TRACKS))
         }
         val body = buildJsonObject {
             putJsonObject("playlist") { put("tracks", trackIdArray(trackIds)) }
         }
         val response = call("PUT", playlistUrl(playlistId, guard), token, cookies, body.toString())
-            ?: return PlaylistWriteResult(false, "Could not reach SoundCloud.")
+            ?: return PlaylistWriteResult(false, t("Could not reach SoundCloud."))
         return if (response.status in 200..299) {
-            PlaylistWriteResult(true, "Playlist updated on SoundCloud.", playlistId)
+            PlaylistWriteResult(true, t("Playlist updated on SoundCloud."), playlistId)
         } else {
             PlaylistWriteResult(false, describe(response))
         }
@@ -96,15 +97,15 @@ class SoundCloudPlaylistClient internal constructor(
         cookies: String? = null,
     ): PlaylistWriteResult {
         val cleanTitle = title.trim()
-        if (cleanTitle.isBlank()) return PlaylistWriteResult(false, "Give the playlist a name first.")
+        if (cleanTitle.isBlank()) return PlaylistWriteResult(false, t("Give the playlist a name first."))
         val guard = guard(token, clientId) ?: return PlaylistWriteResult(false, guardMessage(token, clientId))
         val body = buildJsonObject {
             putJsonObject("playlist") { put("title", cleanTitle.take(100)) }
         }
         val response = call("PUT", playlistUrl(playlistId, guard), token, cookies, body.toString())
-            ?: return PlaylistWriteResult(false, "Could not reach SoundCloud.")
+            ?: return PlaylistWriteResult(false, t("Could not reach SoundCloud."))
         return if (response.status in 200..299) {
-            PlaylistWriteResult(true, "Renamed to \"$cleanTitle\" on SoundCloud.", playlistId)
+            PlaylistWriteResult(true, t("Renamed to \"{0}\" on SoundCloud.", cleanTitle), playlistId)
         } else {
             PlaylistWriteResult(false, describe(response))
         }
@@ -118,9 +119,9 @@ class SoundCloudPlaylistClient internal constructor(
     ): PlaylistWriteResult {
         val guard = guard(token, clientId) ?: return PlaylistWriteResult(false, guardMessage(token, clientId))
         val response = call("DELETE", playlistUrl(playlistId, guard), token, cookies, null)
-            ?: return PlaylistWriteResult(false, "Could not reach SoundCloud.")
+            ?: return PlaylistWriteResult(false, t("Could not reach SoundCloud."))
         return if (response.status in 200..299) {
-            PlaylistWriteResult(true, "Playlist deleted from SoundCloud.")
+            PlaylistWriteResult(true, t("Playlist deleted from SoundCloud."))
         } else {
             PlaylistWriteResult(false, describe(response))
         }
@@ -139,11 +140,11 @@ class SoundCloudPlaylistClient internal constructor(
             putJsonObject("playlist") { put("sharing", if (isPublic) "public" else "private") }
         }
         val response = call("PUT", playlistUrl(playlistId, guard), token, cookies, body.toString())
-            ?: return PlaylistWriteResult(false, "Could not reach SoundCloud.")
+            ?: return PlaylistWriteResult(false, t("Could not reach SoundCloud."))
         return if (response.status in 200..299) {
             PlaylistWriteResult(
                 true,
-                if (isPublic) "Playlist is now public on SoundCloud." else "Playlist is now private on SoundCloud.",
+                if (isPublic) t("Playlist is now public on SoundCloud.") else t("Playlist is now private on SoundCloud."),
                 playlistId,
             )
         } else {
@@ -209,9 +210,9 @@ class SoundCloudPlaylistClient internal constructor(
     ): PlaylistWriteResult {
         guard(token, clientId) ?: return PlaylistWriteResult(false, guardMessage(token, clientId))
         val existing = trackIds(playlistId, token, clientId, cookies) ?: return unreadable()
-        if (trackId in existing) return PlaylistWriteResult(true, "$title is already in that playlist.")
+        if (trackId in existing) return PlaylistWriteResult(true, t("{0} is already in that playlist.", title))
         return setTracks(playlistId, existing + trackId, token, clientId, cookies)
-            .let { if (it.ok) it.copy(detail = "Added $title on SoundCloud.") else it }
+            .let { if (it.ok) it.copy(detail = t("Added {0} on SoundCloud.", title)) else it }
     }
 
     /** Takes one track out of a playlist, on the same terms as [addTrack]: no order read, nothing written. */
@@ -224,7 +225,7 @@ class SoundCloudPlaylistClient internal constructor(
     ): PlaylistWriteResult {
         guard(token, clientId) ?: return PlaylistWriteResult(false, guardMessage(token, clientId))
         val existing = trackIds(playlistId, token, clientId, cookies) ?: return unreadable()
-        if (trackId !in existing) return PlaylistWriteResult(true, "That track is not in the playlist.")
+        if (trackId !in existing) return PlaylistWriteResult(true, t("That track is not in the playlist."))
         return setTracks(playlistId, existing - trackId, token, clientId, cookies)
     }
 
@@ -290,23 +291,23 @@ class SoundCloudPlaylistClient internal constructor(
         clientId?.takeIf { it.isNotBlank() && token.isNotBlank() }
 
     private fun guardMessage(token: String, clientId: String?): String = when {
-        token.isBlank() -> "Sign in to SoundCloud in Settings first."
-        clientId.isNullOrBlank() -> "Could not read SoundCloud's public client id. Check your connection and try again."
-        else -> "SoundCloud is unavailable."
+        token.isBlank() -> t("Sign in to SoundCloud in Settings first.")
+        clientId.isNullOrBlank() -> t("Could not read SoundCloud's public client id. Check your connection and try again.")
+        else -> t("SoundCloud is unavailable.")
     }
 
     private fun unreadable() =
-        PlaylistWriteResult(false, "SoundCloud would not say what is in that playlist, so nothing was changed.")
+        PlaylistWriteResult(false, t("SoundCloud would not say what is in that playlist, so nothing was changed."))
 
     private fun describe(response: LikeHttpResponse): String = when (response.status) {
         // Sent and not answered: the change may well have been made, so it is not reported as refused.
         app.noctorium.net.BrowserReply.UNANSWERED ->
-            "SoundCloud did not answer in time, so the change may or may not have been made. Reload the playlist to see."
-        401 -> "SoundCloud rejected the session (401). Sign in again under Settings › SoundCloud."
-        403 -> "SoundCloud refused the change (403), most likely its bot protection.${response.hint()}"
-        404 -> "SoundCloud could not find that playlist (404)."
-        422 -> "SoundCloud rejected the playlist contents (422).${response.hint()}"
-        else -> "SoundCloud answered HTTP ${response.status}.${response.hint()}"
+            t("SoundCloud did not answer in time, so the change may or may not have been made. Reload the playlist to see.")
+        401 -> t("SoundCloud rejected the session (401). Sign in again under Settings › SoundCloud.")
+        403 -> t("SoundCloud refused the change (403), most likely its bot protection.{0}", response.hint())
+        404 -> t("SoundCloud could not find that playlist (404).")
+        422 -> t("SoundCloud rejected the playlist contents (422).{0}", response.hint())
+        else -> t("SoundCloud answered HTTP {0}.{1}", response.status, response.hint())
     }
 
     private companion object {

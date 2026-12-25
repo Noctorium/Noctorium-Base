@@ -1,5 +1,6 @@
 package app.noctorium.playlists
 
+import app.noctorium.language.t
 import app.noctorium.platform.TextFiles
 import app.noctorium.settings.SecretStore
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +25,7 @@ import java.nio.file.Paths
 
 /** Where the listener keeps their Noctorium playlists. */
 @Serializable
-enum class PlaylistCloudKind(val displayName: String) {
+enum class PlaylistCloudKind(displayName: String) {
     /** Nowhere yet: Noctorium playlists are kept here, and go there once somewhere is chosen. */
     NONE("Not set up"),
     /** A folder on this computer, which Google Drive, OneDrive, Dropbox or the like syncs. */
@@ -33,6 +34,10 @@ enum class PlaylistCloudKind(val displayName: String) {
     PHONE_FOLDER("A folder on the phone"),
     /** The listener's Google Drive, signed in to. */
     GOOGLE_DRIVE("Google Drive"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 /** The listener's choice of where Noctorium playlists are kept, in their preferences. */
@@ -149,7 +154,7 @@ class PlaylistSyncController(
                 mutableState.update { it.copy(syncing = false) }
             } catch (failure: Exception) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
-                mutableState.update { it.copy(syncing = false, problem = failure.message ?: "Syncing failed.") }
+                mutableState.update { it.copy(syncing = false, problem = failure.message ?: t("Syncing failed.")) }
             }
         }
     }
@@ -170,7 +175,7 @@ class PlaylistSyncController(
                 location = cloud?.description,
                 googleSignedIn = tokens() != null,
                 googleAppReady = googleApp()?.ready == true,
-                problem = if (preferences.kind == PlaylistCloudKind.GOOGLE_DRIVE && tokens() == null) "Sign in to Google Drive to sync." else it.problem,
+                problem = if (preferences.kind == PlaylistCloudKind.GOOGLE_DRIVE && tokens() == null) t("Sign in to Google Drive to sync.") else it.problem,
             )
         }
     }

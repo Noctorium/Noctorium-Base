@@ -1,5 +1,6 @@
 package app.noctorium.tidal
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.PlaybackContext
@@ -48,7 +49,7 @@ class TidalMusicProvider(
             null
         }
         return mixes.orEmpty().mapIndexed { index, row ->
-            HomeSection("tidal:mixes:$index", row.title, type, "Made for you", emptyList(), row.playlists)
+            HomeSection("tidal:mixes:$index", row.title, type, t("Made for you"), emptyList(), row.playlists)
         }
     }
 
@@ -98,7 +99,7 @@ class TidalMusicProvider(
      * a song or an album asked for by name is owed the reason.
      */
     private fun unreadable(): Nothing = throw TidalUnavailable(
-        if (!access.isConfigured()) TidalAuth.NO_APP else "Connect Tidal in Settings, or add your Tidal app's secret, to read Tidal's catalogue.",
+        if (!access.isConfigured()) TidalAuth.NO_APP else t("Connect Tidal in Settings, or add your Tidal app's secret, to read Tidal's catalogue."),
     )
 
     /** The listing already carries what there is; there is no second, fuller pass. */
@@ -133,14 +134,14 @@ class TidalMusicProvider(
 
     private fun collectionTracksPlaylist() = Playlist(
         id = TidalClient.COLLECTION_TRACKS,
-        title = "My tracks",
+        title = t("My tracks"),
         provider = type,
         ownerName = "Tidal",
         sourceUrl = "https://listen.tidal.com/my-collection/tracks",
     )
 
     private companion object {
-        const val SIGN_IN_FIRST = "Connect Tidal in Settings to see your collection."
+        val SIGN_IN_FIRST: String get() = t("Connect Tidal in Settings to see your collection.")
     }
 }
 

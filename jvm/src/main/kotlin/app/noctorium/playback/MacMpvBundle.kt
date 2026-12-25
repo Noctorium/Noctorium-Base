@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.platform.CommandRunner
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -54,7 +55,7 @@ internal object MacMpvBundle {
         unpack(archive, unpackInto, commands)?.let { return it }
         // The archive also holds a macos_config folder of mpv settings. Noctorium starts mpv with
         // --no-config, so that is left behind with the rest of the temporary folder.
-        val bundle = findBundle(unpackInto) ?: return "mpv was downloaded but the archive had no $BUNDLE in it."
+        val bundle = findBundle(unpackInto) ?: return t("mpv was downloaded but the archive had no {0} in it.", BUNDLE)
         return replace(bundle, bin.resolve(BUNDLE)) { staged -> prepare(staged, commands) }
     }
 
@@ -67,8 +68,8 @@ internal object MacMpvBundle {
     private fun unpack(archive: Path, into: Path, commands: CommandRunner): String? {
         val result = runCatching {
             commands.run(listOf(DITTO, "-x", "-k", archive.toString(), into.toString()), null, UNPACK_TIMEOUT_SECONDS)
-        }.getOrElse { return "The download could not be unpacked: ${it.message}" }
-        return if (result.succeeded) null else "The download could not be unpacked."
+        }.getOrElse { return t("The download could not be unpacked: {0}", it.message) }
+        return if (result.succeeded) null else t("The download could not be unpacked.")
     }
 
     /**
@@ -122,7 +123,7 @@ internal object MacMpvBundle {
             copy(bundle, staging)
         }.onFailure { error ->
             runCatching { deleteTree(staging) }
-            return "Could not copy mpv into place: ${error.message ?: "the copy did not finish"}."
+            return t("Could not copy mpv into place: {0}.", error.message ?: "the copy did not finish")
         }
         prepare(staging)
 
@@ -130,13 +131,13 @@ internal object MacMpvBundle {
         if (hadOne) {
             runCatching { Files.move(destination, previous) }.onFailure {
                 runCatching { deleteTree(staging) }
-                return "Could not replace the mpv that is there. Stop playback and try again."
+                return t("Could not replace the mpv that is there. Stop playback and try again.")
             }
         }
         runCatching { Files.move(staging, destination) }.onFailure {
             if (hadOne) runCatching { Files.move(previous, destination) }
             runCatching { deleteTree(staging) }
-            return "Could not put mpv in place. Stop playback and try again."
+            return t("Could not put mpv in place. Stop playback and try again.")
         }
         runCatching { deleteTree(previous) }
         return null

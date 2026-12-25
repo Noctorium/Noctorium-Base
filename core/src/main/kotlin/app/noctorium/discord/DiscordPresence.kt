@@ -1,5 +1,6 @@
 package app.noctorium.discord
 
+import app.noctorium.language.t
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.domain.pageUrl
@@ -24,13 +25,17 @@ object DiscordApplication {
 }
 
 @Serializable
-enum class PresenceActivityKind(val displayName: String, val code: Int) {
+enum class PresenceActivityKind(displayName: String, val code: Int) {
     LISTENING("Listening to", 2),
     PLAYING("Playing", 0),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
-enum class PresenceTimestamps(val displayName: String, val description: String) {
+enum class PresenceTimestamps(displayName: String, description: String) {
     /**
      * Both ends of the track, which is what makes Discord draw the bar.
      *
@@ -41,20 +46,36 @@ enum class PresenceTimestamps(val displayName: String, val description: String) 
     ELAPSED("Elapsed", "A clock counting up from where the track started."),
     REMAINING("Remaining", "A clock counting down to the end of the track."),
     NONE("None", "No clock on the card."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 @Serializable
-enum class PresenceArtwork(val displayName: String) {
+enum class PresenceArtwork(displayName: String) {
     COVER("Album cover"),
     ASSET("A named asset"),
     NONE("No image"),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 }
 
 @Serializable
-enum class PausedBehaviour(val displayName: String, val description: String) {
+enum class PausedBehaviour(displayName: String, description: String) {
     SHOW_PAUSED("Show as paused", "Keeps the track on your profile with a paused note."),
     KEEP("Leave unchanged", "The card stays exactly as it was."),
     CLEAR("Hide the card", "Removes the activity until playback resumes."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** A button on the presence card. Discord allows two, each needing both a label and a link. */

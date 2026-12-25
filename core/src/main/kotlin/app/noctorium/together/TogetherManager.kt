@@ -1,5 +1,6 @@
 package app.noctorium.together
 
+import app.noctorium.language.t
 import app.noctorium.domain.Track
 import app.noctorium.playback.PlaybackStatus
 import kotlinx.coroutines.CancellationException
@@ -70,7 +71,7 @@ class TogetherManager(
     /** Joins the room [text] names: its code, or its address. */
     fun join(text: String) {
         val code = roomCodeIn(text)
-        if (code == null) mutableState.update { it.copy(message = "A room's code is six letters and numbers.") } else enter { code }
+        if (code == null) mutableState.update { it.copy(message = t("A room's code is six letters and numbers.")) } else enter { code }
     }
 
     private fun enter(find: suspend (String) -> String) {
@@ -79,7 +80,7 @@ class TogetherManager(
             before?.cancelAndJoin()
             mutableState.value = TogetherState(busy = true)
             try {
-                val signedIn = token() ?: throw TogetherRefused("Sign in to your Noctorium account to listen together.", over = true)
+                val signedIn = token() ?: throw TogetherRefused(t("Sign in to your Noctorium account to listen together."), over = true)
                 val me = client.myId(signedIn)
                 val code = find(signedIn)
                 offset = client.clockOffset()
@@ -88,7 +89,7 @@ class TogetherManager(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (why: Exception) {
-                mutableState.value = TogetherState(message = why.message ?: "The room could not be joined.")
+                mutableState.value = TogetherState(message = why.message ?: t("The room could not be joined."))
             } finally {
                 forget()
             }
@@ -256,7 +257,7 @@ class TogetherManager(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (why: Exception) {
-                    if (!sent.quiet) say(why.message ?: "The room did not take that.")
+                    if (!sent.quiet) say(why.message ?: t("The room did not take that."))
                 }
             }
         }

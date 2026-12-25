@@ -1,5 +1,6 @@
 package app.noctorium.domain
 
+import app.noctorium.language.t
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -84,9 +85,8 @@ val ProviderType.inBeta: Boolean get() = when (this) {
 val ProviderType.betaWarning: String? get() = BETA_WARNING.takeIf { inBeta }
 
 /** What every player says above the sign-in or setup of a service in beta. See [inBeta]. */
-const val BETA_WARNING =
-    "In beta: this service may not work as it should, and there is a small chance it gets your account blocked. " +
-        "Use it at your own risk."
+val BETA_WARNING: String get() =
+    t("In beta: this service may not work as it should, and there is a small chance it gets your account blocked. Use it at your own risk.")
 
 @Serializable
 data class Artist(
@@ -171,11 +171,14 @@ data class Playlist(
  * null rather than calling itself public or private to a reader that knows only those two.
  */
 @Serializable
-enum class PlaylistVisibility(val displayName: String) {
+enum class PlaylistVisibility(displayName: String) {
     PUBLIC("Public"),
     UNLISTED("Unlisted"),
     PRIVATE("Private"),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
 
     /** The same answer in [Playlist.isPublic]'s two words: null for unlisted, which is neither. */
     val isPublic: Boolean? get() = when (this) {

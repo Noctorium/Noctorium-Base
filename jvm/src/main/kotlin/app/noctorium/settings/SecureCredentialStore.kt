@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import app.noctorium.platform.TextFiles
 
 import app.noctorium.platform.CommandResult
@@ -71,8 +72,7 @@ class SecureCredentialStore(
                 return
             }
             check(rememberForSession) {
-                "The keychain did not answer, so there is nowhere safe to keep this. Sign in to this Mac's " +
-                    "desktop session, or set ${SecretStore.environmentNameFor(key)}."
+                t("The keychain did not answer, so there is nowhere safe to keep this. Sign in to this Mac's desktop session, or set {0}.", SecretStore.environmentNameFor(key))
             }
             forNow[key] = secret
             return
@@ -82,7 +82,7 @@ class SecureCredentialStore(
             return
         }
         check(rememberForSession) {
-            "There is nowhere to keep this. Set ${SecretStore.environmentNameFor(key)} instead."
+            t("There is nowhere to keep this. Set {0} instead.", SecretStore.environmentNameFor(key))
         }
         forNow[key] = secret
     }

@@ -1,5 +1,6 @@
 package app.noctorium.playlists
 
+import app.noctorium.language.t
 import app.noctorium.domain.Artist
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
@@ -85,7 +86,7 @@ object PlaylistShareLink {
         val payload = json.decodeFromString<WirePlaylist>(decoded)
         val tracks = payload.tracks.take(MAX_TRACKS).mapNotNull(::toTrack)
         if (tracks.isEmpty()) return null
-        SharedPlaylist(payload.title.ifBlank { "Shared playlist" }, tracks)
+        SharedPlaylist(payload.title.ifBlank { t("Shared playlist") }, tracks)
     }.getOrNull()
 
     private fun toTrack(wire: WireTrack): Track? {

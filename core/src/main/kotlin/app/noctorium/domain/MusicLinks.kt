@@ -1,5 +1,6 @@
 package app.noctorium.domain
 
+import app.noctorium.language.t
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -299,7 +300,7 @@ fun MusicLink.placeholderTrack(): Track = Track(
     title = when (provider) {
         ProviderType.SOUNDCLOUD -> id.substringAfter('/').substringBefore('/').replace('-', ' ')
             .replaceFirstChar(Char::uppercaseChar)
-        else -> "Opening link"
+        else -> t("Opening link")
     },
     artists = emptyList(),
     sourceUrl = url,

@@ -1,5 +1,6 @@
 package app.noctorium.tidal
 
+import app.noctorium.language.t
 import app.noctorium.auth.LoopbackReceiver
 import app.noctorium.auth.Pkce
 import app.noctorium.auth.RedirectReceiver
@@ -56,7 +57,7 @@ class TidalAuth internal constructor(
         val verifier = Pkce.verifier()
         val state = Pkce.state()
         val receiver = runCatching { listen() }.getOrElse { error ->
-            return Result.Failure("Could not listen on port $REDIRECT_PORT for Tidal's reply: ${error.message}")
+            return Result.Failure(t("Could not listen on port {0} for Tidal's reply: {1}", REDIRECT_PORT, error.message))
         }
         val fields = receiver.use { open ->
             openBrowser(authorizeUrl(clientId, Pkce.challenge(verifier), state, scopes))
@@ -67,16 +68,16 @@ class TidalAuth internal constructor(
         // happened to arrive on this port while it was open.
         if (fields == null || fields["state"] != state) {
             TidalLog.note("the sign-in", if (fields == null) "no reply reached the app" else "a reply for another attempt")
-            return Result.Failure("Tidal did not send an authorisation back.")
+            return Result.Failure(t("Tidal did not send an authorisation back."))
         }
         fields["error"]?.let { refusal ->
             TidalLog.note("the sign-in", "Tidal answered error=$refusal")
             return Result.Failure(
-                if (refusal == "access_denied") "You did not give Noctorium permission to use your Tidal account." else explain(refusal, fields["error_description"] ?: refusal),
+                if (refusal == "access_denied") t("You did not give Noctorium permission to use your Tidal account.") else explain(refusal, fields["error_description"] ?: refusal),
                 refused = isRefusal(refusal),
             )
         }
-        val code = fields["code"] ?: return Result.Failure("Tidal's reply carried no authorisation.")
+        val code = fields["code"] ?: return Result.Failure(t("Tidal's reply carried no authorisation."))
         return token(
             form(
                 "grant_type" to "authorization_code",
@@ -119,7 +120,7 @@ class TidalAuth internal constructor(
         if (reply.status == Http.UNREACHABLE) {
             // Never a refusal: nothing was rejected because nothing arrived.
             TidalLog.failure("the token request", reply.status, reply.body)
-            return Result.Failure("Could not reach Tidal: ${reply.body}")
+            return Result.Failure(t("Could not reach Tidal: {0}", reply.body))
         }
         val parsed = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
         if (!reply.ok) {
@@ -129,7 +130,7 @@ class TidalAuth internal constructor(
             val described = parsed?.string("error_description") ?: code.takeIf(String::isNotBlank) ?: "HTTP ${reply.status}"
             return Result.Failure(explain(code, described), refused = isRefusal(code))
         }
-        val access = parsed?.string("access_token") ?: return Result.Failure("Tidal replied without an access token.")
+        val access = parsed?.string("access_token") ?: return Result.Failure(t("Tidal replied without an access token."))
         val seconds = (parsed["expires_in"] as? JsonPrimitive)?.intOrNull ?: 3_600
         return Result.Success(
             TidalTokens(
@@ -169,21 +170,21 @@ class TidalAuth internal constructor(
         /** What the sign-in asks to read: who the account is, its collection and playlists, search, its mixes. */
         val SCOPES = listOf("user.read", "collection.read", "playlists.read", "search.read", "recommendations.read")
 
-        internal const val NO_APP =
-            "Tidal needs an app to sign in through. Register a free one at developer.tidal.com, then add its client id and secret under Use your own Tidal app."
+        internal val NO_APP: String get() =
+            t("Tidal needs an app to sign in through. Register a free one at developer.tidal.com, then add its client id and secret under Use your own Tidal app.")
 
         /** Tidal's own wording, turned into what to do about it where that is known; passed on as written otherwise. */
         fun explain(code: String, description: String = code): String {
             val both = "$code $description"
             return when {
                 both.contains("redirect", ignoreCase = true) ->
-                    "Tidal rejected the redirect address. Add exactly ${redirectUri()} to your Tidal app's redirect URIs and try again."
+                    t("Tidal rejected the redirect address. Add exactly {0} to your Tidal app's redirect URIs and try again.", redirectUri())
                 both.contains("invalid_client", ignoreCase = true) || both.contains("unauthorized_client", ignoreCase = true) ->
-                    "Tidal does not recognise that app. Check its client id and secret against developer.tidal.com."
+                    t("Tidal does not recognise that app. Check its client id and secret against developer.tidal.com.")
                 both.contains("invalid_scope", ignoreCase = true) ->
-                    "Tidal would not grant what Noctorium asks to read. Give your Tidal app access to the user, collection, playlists, search and recommendations."
+                    t("Tidal would not grant what Noctorium asks to read. Give your Tidal app access to the user, collection, playlists, search and recommendations.")
                 both.contains("invalid_grant", ignoreCase = true) ->
-                    "Tidal would not accept that sign-in. Connecting Tidal again should settle it."
+                    t("Tidal would not accept that sign-in. Connecting Tidal again should settle it.")
                 else -> description
             }
         }
@@ -221,7 +222,7 @@ data class TidalTokens(
  */
 internal object TidalLog {
     fun failure(what: String, status: Int, detail: String) =
-        say("$what -> ${if (status == Http.UNREACHABLE) "no answer" else "HTTP $status"} $detail")
+        say("$what -> ${if (status == Http.UNREACHABLE) t("no answer") else "HTTP $status"} $detail")
 
     fun note(what: String, detail: String) = say("$what: $detail")
 

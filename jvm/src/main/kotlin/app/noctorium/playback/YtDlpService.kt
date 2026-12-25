@@ -1,5 +1,6 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
 import app.noctorium.settings.CookieSource
 import app.noctorium.settings.DiagnosticLevel
 import app.noctorium.settings.DiagnosticResult
@@ -260,7 +261,7 @@ class YtDlpService(
             sourceUrl,
         ).lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
         val address = lines.firstOrNull { it.startsWith("http") }
-            ?: throw BackendException("yt-dlp returned no playable audio URL")
+            ?: throw BackendException(t("yt-dlp returned no playable audio URL"))
         lines.firstOrNull { it.startsWith("{") }?.let(::userAgentIn)?.let { agent ->
             if (streamAgents.size > MAX_REMEMBERED_AGENTS) streamAgents.clear()
             streamAgents[address] = agent
@@ -307,7 +308,7 @@ class YtDlpService(
                 sourceUrl,
             )
         }.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-        val address = lines.firstOrNull { it.startsWith("http") } ?: throw BackendException("yt-dlp returned no playable audio URL")
+        val address = lines.firstOrNull { it.startsWith("http") } ?: throw BackendException(t("yt-dlp returned no playable audio URL"))
         val (protocol, extension, codec) = lines.firstOrNull { it.startsWith("noctorium-format:") }
             ?.removePrefix("noctorium-format:")?.split('|')?.let { Triple(it.getOrElse(0) { "" }, it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) }
             ?: Triple("", "", "")
@@ -370,7 +371,7 @@ class YtDlpService(
 
     private fun check(name: String, path: Path?, purpose: String): DiagnosticResult =
         if (path == null) {
-            DiagnosticResult(name, "$purpose — not found", DiagnosticLevel.FAIL)
+            DiagnosticResult(name, t("{0} — not found", purpose), DiagnosticLevel.FAIL)
         } else {
             DiagnosticResult(name, "$purpose — $path", DiagnosticLevel.PASS)
         }
@@ -630,12 +631,12 @@ class YtDlpService(
      */
     private fun stream(timeoutSeconds: Long, arguments: Array<out String>, onLine: (String) -> Unit) {
         val binary = executable() ?: throw BackendException(
-            "yt-dlp is missing, so nothing can be resolved to play. Settings, then Playback tools, installs it.",
+            t("yt-dlp is missing, so nothing can be resolved to play. Settings, then Playback tools, installs it."),
         )
         val process = try {
             ProcessBuilder(listOf(binary.toString()) + arguments).redirectErrorStream(true).start()
         } catch (error: IOException) {
-            throw BackendException("Could not start yt-dlp: ${error.message}", error)
+            throw BackendException(t("Could not start yt-dlp: {0}", error.message), error)
         }
         val tail = ArrayDeque<String>()
         try {
@@ -650,11 +651,11 @@ class YtDlpService(
             }
             if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                throw BackendException("The download did not finish within ${timeoutSeconds / 60} minutes")
+                throw BackendException(t("The download did not finish within {0} minutes", timeoutSeconds / 60))
             }
             if (process.exitValue() != 0) {
                 val reason = tail.lastOrNull { it.isNotBlank() }.orEmpty().take(300)
-                throw BackendException("yt-dlp could not download this track. $reason")
+                throw BackendException(t("yt-dlp could not download this track. {0}", reason))
             }
         } finally {
             // Cancelling the surrounding coroutine must not leave yt-dlp running and still writing.
@@ -667,20 +668,20 @@ class YtDlpService(
 
     private fun run(timeoutSeconds: Long, arguments: Array<out String>): String {
         val binary = executable() ?: throw BackendException(
-            "yt-dlp is missing, so nothing can be resolved to play. Settings, then Playback tools, installs it.",
+            t("yt-dlp is missing, so nothing can be resolved to play. Settings, then Playback tools, installs it."),
         )
         val command = listOf(binary.toString()) + arguments
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).start()
         } catch (error: IOException) {
-            throw BackendException("Could not start yt-dlp: ${error.message}", error)
+            throw BackendException(t("Could not start yt-dlp: {0}", error.message), error)
         }
         val outputFuture = CompletableFuture.supplyAsync {
             process.inputStream.bufferedReader().use { it.readText() }
         }
         if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
             process.destroyForcibly()
-            throw BackendException("yt-dlp timed out after $timeoutSeconds seconds")
+            throw BackendException(t("yt-dlp timed out after {0} seconds", timeoutSeconds))
         }
         val output = outputFuture.get(5, TimeUnit.SECONDS)
         if (process.exitValue() != 0) {
@@ -689,7 +690,7 @@ class YtDlpService(
             if ("[soundcloud]" in safeMessage) {
                 soundCloudRefusal(safeMessage)?.let { throw BackendException(it, unavailableHere = true) }
             }
-            throw BackendException("yt-dlp could not resolve this track. $safeMessage")
+            throw BackendException(t("yt-dlp could not resolve this track. {0}", safeMessage))
         }
         return output
     }

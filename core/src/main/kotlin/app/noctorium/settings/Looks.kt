@@ -1,5 +1,6 @@
 package app.noctorium.settings
 
+import app.noctorium.language.t
 import app.noctorium.playback.AudioAnalysisKind
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -23,7 +24,7 @@ import kotlinx.serialization.encoding.Encoder
  * once: [normalised] makes any list so, whatever was saved.
  */
 @Serializable
-enum class QueueColumn(val displayName: String, val heading: String) {
+enum class QueueColumn(displayName: String, heading: String) {
     NUMBER("Number", "#"),
     TITLE("Title", "Title"),
     ARTIST("Artist", "Artist"),
@@ -31,6 +32,11 @@ enum class QueueColumn(val displayName: String, val heading: String) {
     DURATION("Duration", "Duration"),
     SERVICE("Service", "Service"),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val headingInEnglish = heading
+    val heading: String get() = t(headingInEnglish)
 
     companion object {
         /** The table as it first appears: the service is left for whoever wants it. */
@@ -53,7 +59,7 @@ enum class QueueColumn(val displayName: String, val heading: String) {
  * its standard one already is, so that two choices never look the same.
  */
 @Serializable
-enum class IconSet(val displayName: String, val description: String) {
+enum class IconSet(displayName: String, description: String) {
     STANDARD("Standard", "The icons this player has always drawn."),
     ROUNDED("Rounded", "Solid shapes with softened corners and round ends."),
     OUTLINED("Outlined", "The same shapes drawn as outlines: lighter on the eye."),
@@ -61,6 +67,12 @@ enum class IconSet(val displayName: String, val description: String) {
     FILLED("Filled", "Solid shapes, bold at a glance."),
     TWO_TONE("Two-tone", "An outline over a faint fill of the same colour."),
     LINE("Line", "Thin single strokes in one colour, like a desktop's own icon theme."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /**
@@ -72,16 +84,28 @@ enum class IconSet(val displayName: String, val description: String) {
  * letters to draw with and keeps them whichever is chosen. The shapes are in [app.noctorium.domain.ServiceMarks].
  */
 @Serializable
-enum class ServiceBadgeStyle(val displayName: String, val description: String) {
+enum class ServiceBadgeStyle(displayName: String, description: String) {
     MARKS("Marks", "Each service's own mark: YouTube Music's ring, SoundCloud's cloud, Spotify's three waves."),
     LETTERS("Letters", "The service's short name, YTM, SC or SP, as the badges always had it."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /** Which picture is Noctorium's icon: the window's, the launcher's, and the mark inside the app. */
 @Serializable
-enum class AppIconStyle(val displayName: String, val description: String) {
+enum class AppIconStyle(displayName: String, description: String) {
     NEW("New", "The purple drawing with the headphones."),
     CLASSIC("Classic", "The winged picture Noctorium had before."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }
 
 /**
@@ -129,7 +153,7 @@ object HomePartSetSerializer : ForgivingEnumSetSerializer<HomePart>(HomePart.ent
  * it claims to show, so where the player cannot see the audio it draws less, or nothing: see [shownWith].
  */
 @Serializable
-enum class VisualiserStyle(val displayName: String, val description: String, val wants: AudioAnalysisKind) {
+enum class VisualiserStyle(displayName: String, description: String, val wants: AudioAnalysisKind) {
     BARS(
         "Bars",
         "A bar for each part of the sound, from the bass up, moving with the music.",
@@ -167,6 +191,11 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
     ),
     ;
 
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
+
     /**
      * What is actually drawn where the player can give [available]: bars become a level meter where only levels
      * can be had, and either becomes nothing where nothing can -- Spotify playing in its own app, a song in a
@@ -184,8 +213,14 @@ enum class VisualiserStyle(val displayName: String, val description: String, val
 
 /** Where Now playing shows the visualiser. Its button, as before, unless another place is chosen. */
 @Serializable
-enum class VisualiserPlace(val displayName: String, val description: String) {
+enum class VisualiserPlace(displayName: String, description: String) {
     BUTTON("On its button", "Shown where the cover is, while its button is on."),
     UNDER_COVER("Under the cover", "A slim band under the cover, always moving with the music."),
     BEHIND("Behind everything", "Large and soft behind Now playing, the cover and controls over it."),
+    ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val descriptionInEnglish = description
+    val description: String get() = t(descriptionInEnglish)
 }

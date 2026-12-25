@@ -1,5 +1,7 @@
 package app.noctorium.playback
 
+import app.noctorium.language.t
+
 /**
  * The programs a desktop Noctorium shells out to, and what goes wrong when they are not there.
  *
@@ -9,14 +11,19 @@ package app.noctorium.playback
  * "install it in Noctorium Settings" -- where there was nothing to install it with.
  */
 enum class PlaybackTool(
-    val displayName: String,
-    val purpose: String,
+    displayName: String,
+    purpose: String,
     /** Without this, Noctorium cannot play anything at all. */
     val required: Boolean,
 ) {
     YT_DLP("yt-dlp", "Finds the audio behind a link", required = true),
     MPV("mpv", "Plays it", required = true),
     ;
+
+    private val displayNameInEnglish = displayName
+    val displayName: String get() = t(displayNameInEnglish)
+    private val purposeInEnglish = purpose
+    val purpose: String get() = t(purposeInEnglish)
 
     /** What the file is called on this platform. */
     fun executableName(windows: Boolean = isWindows): String = when (this) {
