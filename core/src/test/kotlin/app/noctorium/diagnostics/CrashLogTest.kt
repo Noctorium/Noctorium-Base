@@ -62,6 +62,8 @@ class CrashLogTest {
         start()
         assertNull(CrashLog.notice.value)
         failOnAThread(RuntimeException("x"))
+        // Times are kept to the millisecond, and no real run starts within the one before it ended in.
+        Thread.sleep(3)
         start()
         assertNotNull(CrashLog.notice.value)
         // That one is of an earlier run by now.
