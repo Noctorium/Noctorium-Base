@@ -68,9 +68,22 @@ class CliArchiveTest {
 
     @Test
     fun `a machine with no archive of its own is offered nobody else's`() {
-        // There is no arm64 build for Windows or Linux yet. The x64 one would unpack, and then not run.
+        // 0.9.1 had no arm64 build for Windows or Linux. The x64 one would unpack, and then not run.
         assertEquals(emptyList(), chosen(UpdateChannel.CLI_ARCHIVE, "arm64", "windows"))
         assertEquals(emptyList(), chosen(UpdateChannel.CLI_ARCHIVE, "arm64", "linux"))
+    }
+
+    @Test
+    fun `Linux on arm64 and on x64 each take their own, whichever is listed first`() {
+        val x64 = "noctorium-cli-0.80.0-linux-x64.tar.gz"
+        val arm64 = "noctorium-cli-0.80.0-linux-arm64.tar.gz"
+        listOf(listOf(x64, arm64), listOf(arm64, x64)).forEach { files ->
+            assertEquals(listOf(x64), files.filter { UpdateChannel.CLI_ARCHIVE.matches(it, "x64", "linux") })
+            assertEquals(listOf(arm64), files.filter { UpdateChannel.CLI_ARCHIVE.matches(it, "arm64", "linux") })
+        }
+        // And with only the other's there, neither takes it.
+        assertFalse(UpdateChannel.CLI_ARCHIVE.matches(arm64, "x64", "linux"))
+        assertFalse(UpdateChannel.CLI_ARCHIVE.matches(x64, "arm64", "linux"))
     }
 
     @Test

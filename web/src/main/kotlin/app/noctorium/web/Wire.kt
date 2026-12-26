@@ -229,6 +229,8 @@ data class WSearch(
     val activeSearchMode: String = mode,
     /** What the search looks for, by SearchKind's name: MUSIC, RADIO, ARTISTS or PLAYLISTS. */
     val kind: String = "MUSIC",
+    /** The radio stations found, each played as a song is; only while [kind] is RADIO. */
+    val stations: List<WTrack> = emptyList(),
 )
 
 /** A row of an artist's page: Albums, Singles & EPs, Playlists, as the service has them. */
@@ -1006,6 +1008,7 @@ class Wire(
                 searchBang = ui.searchBang?.typed,
                 activeSearchMode = ui.activeSearchMode.name,
                 kind = ui.searchKind.name,
+                stations = if (ui.searchKind == app.noctorium.core.SearchKind.RADIO) ui.radioStations.map { it.wire() } else emptyList(),
             ),
         )
     }
