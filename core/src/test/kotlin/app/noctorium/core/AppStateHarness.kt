@@ -261,7 +261,9 @@ internal object AppStateHarness {
     /** Waits, five seconds at most, for [done]; AppState answers in its own time, on its own threads. */
     fun waitFor(what: String = "it", done: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
-        while (!done() && System.currentTimeMillis() < until) Thread.sleep(10)
-        check(done()) { "Waited five seconds for $what and it did not happen" }
+        while (!done()) {
+            check(System.currentTimeMillis() < until) { "Waited five seconds for $what and it did not happen" }
+            Thread.sleep(10)
+        }
     }
 }

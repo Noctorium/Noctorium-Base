@@ -2891,8 +2891,10 @@ class AppState(
         val stale = System.currentTimeMillis() - current.loadedAtMillis > LIBRARY_STALE_AFTER_MS
         if (!force && current.loaded && !stale) return
         libraryJob?.cancel()
+        // Said here and not in the job: one replaced before it began would say it after the one that replaced it had
+        // finished, and nothing was left to take it back.
+        mutableLibrary.update { it.copy(loading = true, errorMessage = null) }
         libraryJob = scope.launch {
-            mutableLibrary.update { it.copy(loading = true, errorMessage = null) }
             val preferences = mutableSettings.value.preferences
             val needsSoundCloudName = preferences.soundCloudUsername.isBlank()
             // YouTube playlists come through the same session the site uses.
@@ -2918,6 +2920,8 @@ class AppState(
                     !(provider.type == ProviderType.SOUNDCLOUD && soundCloudOwn != null)
             }
             if (connected.isEmpty() && youTube == null && soundCloudOwn == null) {
+                // As below: a replaced listing found nothing because it was stopped, not because nothing is there.
+                ensureActive()
                 mutableLibrary.update {
                     it.copy(
                         loading = false,
