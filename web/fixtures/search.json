@@ -7,5 +7,6 @@
     "albums": [],
     "artists": [],
     "activeSearchMode": "HYBRID",
-    "kind": "MUSIC"
+    "kind": "MUSIC",
+    "stations": []
 }
