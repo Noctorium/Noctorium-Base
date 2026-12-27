@@ -90,6 +90,8 @@
 32 characters from the dashboard	32 знака с панели разработчика
 7 days	7 дней
 90 days	90 дней
+A clean bar in the theme's colours, in place of the one your desktop puts on windows. Off gives you your desktop's back. The Glass theme always draws its own.	Чистая полоса в цветах темы вместо той, что рисует ваш рабочий стол. Если выключить, вернётся заголовок рабочего стола. Тема «Стекло» всегда рисует свой.
+A clean bar in the theme's colours, or the one your desktop puts on windows.	Чистая полоса в цветах темы или та, что рисует ваш рабочий стол.
 A MusicKit developer token you made with a key from your own Apple Developer account. It is kept in this phone's secure store and never shown again.	Токен разработчика MusicKit, сделанный ключом из вашего аккаунта Apple Developer. Хранится в защищённом хранилище телефона и больше не показывается.
 A Noctorium playlist is on every device you use Noctorium on -- this computer, your phone, Noctorium Rust -- kept in storage of your own rather than on a server. A local playlist stays on this computer. You choose which when you make one, and can change it from the playlist's menu.	Плейлист Noctorium есть на каждом вашем устройстве с Noctorium — на этом компьютере, на телефоне, в Noctorium Rust — и лежит в вашем собственном хранилище, а не на сервере. Местный плейлист остаётся на этом компьютере. Вы выбираете при создании и можете изменить это в меню плейлиста.
 A Noctorium playlist is on every device you use Noctorium on -- this phone, your computer, Noctorium Rust -- kept in storage of your own. A local playlist stays on this phone. You choose which when you make one.	Плейлист Noctorium есть на каждом вашем устройстве с Noctorium — на этом телефоне, на компьютере, в Noctorium Rust — и лежит в вашем собственном хранилище. Местный плейлист остаётся на этом телефоне. Вы выбираете при создании.
@@ -1873,12 +1875,14 @@ Noctorium's own icon on the home screen: the new purple drawing, or the classic 
 Noctorium's own icon on the window, the taskbar and the tray: the new purple drawing, or the classic winged one.	Значок Noctorium на окне, панели задач и в трее: новый фиолетовый рисунок или классический с крыльями.
 Noctorium's own palettes, the Glow themes' lit black, your editor's and terminal's favourites, Windows 98 and XP, and Glass, a see-through window.	Палитры самого Noctorium, подсвеченный чёрный тем Glow, любимые темы редакторов и терминалов, Windows 98 и XP и «Стекло» — прозрачное окно.
 Noctorium's own player, new; the standard one stays the default.	Собственный плеер Noctorium, новый; по умолчанию остаётся обычный.
+Noctorium's own title bar	Собственный заголовок окна Noctorium
 Noctorium's own way of finding songs, or the original.	Собственный способ Noctorium искать песни или исходный.
 Noctorium's own, and the palettes you may know from your editor. The desktop and the phone share it.	Собственная тема Noctorium и палитры, которые вы, возможно, знаете по редактору. Общая для компьютера и телефона.
 Noctorium's own, new and growing. Not yet: equaliser, volume booster, speed, crossfade, visualiser. A song it cannot play yet plays on the standard one.	Собственный, новый и растущий. Пока без эквалайзера, усиления громкости, скорости, плавного перехода и визуализатора. Песню, которую он ещё не умеет играть, играет обычный.
 Noctorium's own: finds YouTube songs and their audio faster. New; what it cannot find, the original still does.	Собственный: быстрее находит песни YouTube и их звук. Новый; чего не найдёт он, найдёт исходный.
 Noctorium's own; the Glow themes, near-black lit by a soft light, Afterglow's in the colour of the cover playing; the palettes you may already know from your editor and terminal; and Glass, which lets the desktop show through the window. The desktop and the phone share the choice.	Своя тема Noctorium; темы Glow, почти чёрные с мягким светом, а у Afterglow — в цвет играющей обложки; палитры, которые вы, возможно, знаете по редактору и терминалу; и «Стекло», сквозь которое виден рабочий стол. Выбор общий для компьютера и телефона.
 Noctorium's screens in Rust, drawn with egui.	Экраны Noctorium на Rust, нарисованные через egui.
+Noctorium's screens in Rust, drawn with Slint.	Экраны Noctorium на Rust, нарисованные через Slint.
 Noctorium's screens in native GTK 4, in a GNOME-style window.	Экраны Noctorium на родном GTK 4, в окне в стиле GNOME.
 Noctorium's screens in native WinUI 3, in a Windows 11 window with Mica.	Экраны Noctorium на родном WinUI 3, в окне Windows 11 с эффектом Mica.
 Noctorium's screens written in Rust, in the system's own web view: small and quick to open.	Экраны Noctorium на Rust в системном веб-движке: маленькие и быстро открываются.
@@ -4227,6 +4231,7 @@ yt-dlp, as Noctorium has always used. The default.	yt-dlp, как и всегд�
 {0} did not answer, so it may still be playing.	{0} не ответил, поэтому, возможно, ещё играет.
 {0} did not answer.	{0} не отвечает.
 {0} did not answer. Its firewall may be keeping Noctorium out on this network.	{0} не отвечает. Возможно, его брандмауэр не пускает Noctorium в этой сети.
+{0} closed right after it was opened. Choose another, or download it again, in Settings › Front end.	{0} закрылась сразу после открытия. Выберите другую или скачайте её заново: Настройки › Оболочка.
 {0} did not open: {1}	{0} не открылась: {1}
 {0} did not take it.	{0} не принял.
 {0} disconnected.	{0} отключён.

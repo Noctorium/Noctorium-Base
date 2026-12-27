@@ -44,7 +44,7 @@ object TravellingSettings {
     )
     internal val DESKTOP = setOf(
         "closeToTray", "nowPlaying", "hiddenPlayerButtons", "shownPlayerButtons", "hiddenDestinations", "sidebarPlaylists",
-        "announceTracks", "shortcuts",
+        "announceTracks", "systemTitleBar", "shortcuts",
     )
 
     private val names = EVERYWHERE + PHONE.map { "phone.$it" } + DESKTOP.map { "desktop.$it" }

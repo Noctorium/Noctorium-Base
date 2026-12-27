@@ -1266,6 +1266,8 @@ data class DesktopPreferences(
     val sidebarPlaylists: Boolean = false,
     /** A note from the tray, or the system's notifications, each time a new track starts. Off unless asked for. */
     val announceTracks: Boolean = false,
+    /** On Linux, the title bar the desktop puts on windows, rather than Noctorium's own. */
+    val systemTitleBar: Boolean = false,
     /** The listener's keyboard shortcuts: the in-app ones changed, and the global ones. See [ShortcutPreferences]. */
     val shortcuts: ShortcutPreferences = ShortcutPreferences(),
 )
