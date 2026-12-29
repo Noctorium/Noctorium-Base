@@ -36,6 +36,7 @@ import app.noctorium.settings.onAccent
 import app.noctorium.settings.resolvedAccent
 import app.noctorium.settings.themeColours
 import app.noctorium.settings.windows98Palette
+import app.noctorium.spotify.SpotifyApplication
 import app.noctorium.spotify.SPOTIFY_DATA_EXPORT_HOW
 import app.noctorium.spotify.SPOTIFY_DATA_EXPORT_LIMITS
 import app.noctorium.spotify.SPOTIFY_PUBLIC_PLAYLIST_LIMITS
@@ -378,6 +379,8 @@ data class WSpotify(
     val dataExportLimits: String = SPOTIFY_DATA_EXPORT_LIMITS,
     /** The largest file the import's upload takes, in bytes, so the page can say so before sending a larger one. */
     val importLimitBytes: Long = WebCommands.SPOTIFY_IMPORT_MOST_BYTES,
+    /** The client id signing in goes through; blank until the listener gives one of their own. */
+    val app: String = "",
 )
 
 /**
@@ -1115,6 +1118,7 @@ class Wire(
                     addingPublicPlaylist = s.spotify.addingPublicPlaylist,
                     publicMessage = s.spotify.publicMessage,
                     dataImport = s.spotify.dataImport.wire(),
+                    app = SpotifyApplication.clientId(p.spotifyClientId),
                 ),
 
                 appleMusic = WAppleMusic(

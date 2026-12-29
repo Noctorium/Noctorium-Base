@@ -439,6 +439,8 @@ class WebCommands(
             // arrives there; Premium also lets the account's Spotify app play Spotify songs.
             "spotify" -> state.connectSpotify()
             "spotifyPremium" -> state.connectSpotifyPremium()
+            // The listener's own Spotify app, which signing in goes through; a blank takes it out.
+            "spotifyApp" -> state.setSpotifyClientId(command.string("clientId") ?: return "No client id")
             "spotifyPlayback" -> state.setSpotifyPlayback(command.bool("onSpotify") ?: return "On Spotify or not?")
             "spotifyDevices" -> state.refreshSpotifyDevices()
             "spotifyDevice" -> state.chooseSpotifyDevice(command.string("id").orEmpty())

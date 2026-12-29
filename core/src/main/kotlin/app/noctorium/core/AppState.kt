@@ -1126,6 +1126,8 @@ class AppState(
         defaultDeviceName = deviceName,
         presence = networkPresence,
         log = { PlaybackLog.event("connect", mapOf("message" to it)) },
+        // One port, where a firewall has to know it: on Noctorium TV OS.
+        listenOn = java.net.InetSocketAddress(System.getenv("NOCTORIUM_CONNECT_PORT")?.toIntOrNull() ?: 0),
     )
 
     /** The listener's other devices on this network, and whichever one is being driven. */
