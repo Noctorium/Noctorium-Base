@@ -330,7 +330,7 @@ class RemoteControlApiTest {
             api.ok("/api/playlists/play", """{"id": "${made.id}", "index": 1}""")
             waitFor("from its second song") { state.playback.value.track?.id == "s4" }
             api.ok("/api/play-track", """{"from": "playlist", "playlist": "${made.id}", "index": 0, "mode": "queue"}""")
-            waitFor("queued from the playlist") { state.shownQueue.value.tracks.last().id == "s3" }
+            waitFor("queued from the playlist") { state.shownQueue.value.tracks.lastOrNull()?.id == "s3" }
 
             assertEquals(400, api.post("/api/playlists/play", """{"id": "nope"}""").status)
             assertEquals(400, api.answer("GET", "/api/playlist", mapOf("id" to "nope"), null).status)
