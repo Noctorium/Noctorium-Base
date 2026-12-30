@@ -3106,6 +3106,7 @@ Swipe the player bar	Свайп по панели плеера
 Switch Noctorium Connect on at the top of this page, and the others can find it and be found from it.	Включите Noctorium Connect наверху этой страницы, и другие устройства смогут найти его, а он — их.
 Switch it on	Включить
 Switch it on or off; it comes back with Noctorium.	Включить или выключить; появляется вместе с Noctorium.
+Switch the overlay on to see your screens here.	Включите оверлей, и здесь появятся ваши экраны.
 Switches the global shortcuts on, through the system's own hot keys.	Включает глобальные сочетания через горячие клавиши самой системы.
 Switches the remote control on: a small server on this computer. Off until you switch it on.	Включает удалённое управление: маленький сервер на этом компьютере. Выключен, пока вы не включите.
 Switches the stream widgets on: a small server on this computer for OBS to read. Off until you switch it on.	Включает виджеты для стрима: маленький сервер на этом компьютере, который читает OBS. Выключен, пока вы не включите.
