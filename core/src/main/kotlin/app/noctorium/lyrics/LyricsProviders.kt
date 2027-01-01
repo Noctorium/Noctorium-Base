@@ -375,13 +375,34 @@ fun isPartOfLyricsPage(url: String): Boolean {
 }
 
 /**
- * Run in the page in the lyrics panel once it has loaded: closes the gaps its ads would have filled. They have no names
- * that last, so a gap is a tall box with nothing in it, and one that gets something in it later is shown again.
+ * Run in the page in the lyrics panel once it has loaded. It closes the gaps the page's ads would have filled: they have
+ * no names that last, so a gap is a tall box with nothing in it, and one that gets something in it later is shown again.
+ * And a computer is sent a page for a wide window, whose columns lie over each other in a panel, so there it gets one.
+ *
+ * shortcut: the columns go by the page's own class names, so they overlap again if Genius renames them.
  */
-val CLOSE_AD_GAPS = """
+val TIDY_LYRICS_PAGE = """
     (() => {
       if (window.noctoriumGaps) return;
       window.noctoriumGaps = true;
+      const style = document.createElement('style');
+      style.textContent = `@media (max-width: 1000px) {
+        [class*="RightSidebar__Container"], [class*="StickyNav-desktop__Subnavigation"], [class*="AppleMusicPlayer-desktop"] { display: none !important; }
+        [class*="PageGrid-desktop"]:not([class*="SongHeader"]):not([class*="LyricsEdit"]) { display: block !important; padding-left: 24px !important; padding-right: 24px !important; }
+        [class*="Lyrics__Root"] { padding-top: 24px !important; }
+        [data-lyrics-container] { margin-bottom: 24px !important; }
+        [class*="AnnotationPortal-desktop__Sticky"] { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; width: auto !important; max-height: 45vh; overflow: hidden auto; z-index: 5; background: #fff; border-top: 2px solid #000; }
+        [class*="AnnotationPortal-desktop__Sticky"]:not(:has([class*="BaseAnnotation"])) { display: none !important; }
+        div:has(> [class*="PageFooter-desktop__Quarter"]) { display: flex !important; flex-wrap: wrap !important; justify-content: flex-start !important; gap: 24px !important; width: auto !important; margin: 0 !important; padding: 0 24px !important; }
+        [class*="PageFooter-desktop__Half"] { width: 100% !important; }
+        [class*="PageFooter"] { flex-wrap: wrap !important; min-width: 0 !important; max-width: 100% !important; }
+        div:has(> [class*="PageFooter-desktop__Row"], > [class*="PageFooter-desktop__BreadcrumbsRow"]) { display: block !important; }
+        [class*="PageFooter-desktop__Row"], [class*="PageFooter-desktop__BreadcrumbsRow"] { padding-left: 24px !important; padding-right: 24px !important; }
+        [class*="ProfileHeader__"] { margin-left: 0 !important; }
+        .column_layout { display: block !important; }
+        [class*="column_layout-column_span"] { width: 100% !important; padding-right: 0 !important; }
+      }`;
+      document.head.append(style);
       const filled = (box) => box.textContent.trim() || box.querySelector('img,svg,video,audio,iframe,canvas,input,button,a');
       const close = () => {
         document.querySelectorAll('[data-noctorium-gap]').forEach((box) => {
