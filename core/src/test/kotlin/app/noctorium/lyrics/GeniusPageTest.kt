@@ -43,6 +43,17 @@ class GeniusPageTest {
     }
 
     @Test
+    fun `a name in another script is the same song with its Latin twin, and a guest is not searched for`() {
+        fun found(title: String, artist: String, hit: String) = runBlocking {
+            GeniusProvider(http { """{"response":{"hits":[$hit]}}""" }, token = "k").fetch(LyricsQuery(title, artist, null, 200)).result!!.sourceUrl!!.startsWith("https://genius.com/search").not()
+        }
+        assertTrue(found("Группа крови", "Кино", hit("Группа крови (Blood Type)", "КИНО")))
+        assertFalse(found("Группа крови", "Кино", hit("Группа крови (Live)", "КИНО")))
+        assertTrue(found("Get Lucky (feat. Pharrell Williams)", "Daft Punk", hit("Get Lucky", "DaftPunk").replace("DaftPunk", "Daft Punk").replace("com/Daft Punk", "com/x")))
+        assertTrue(asked.last().endsWith("q=Daft+Punk+Get+Lucky"), asked.last())
+    }
+
+    @Test
     fun `without a key nobody is asked until the page is wanted`() = runBlocking {
         val provider = GeniusProvider(http { """{"page":{"url":"https://genius.com/M83-midnight-city-lyrics"}}""" }, token = null, address = "http://server")
         assertFalse(provider.fetch(query).result!!.pageSought)

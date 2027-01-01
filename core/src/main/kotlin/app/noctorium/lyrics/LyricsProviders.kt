@@ -301,7 +301,7 @@ internal class GeniusProvider(
             return page(search, t("Genius does not provide full lyrics through its public API. Open the Genius result instead."), sought = false)
         }
         val response = http.get(
-            buildQuery("https://api.genius.com/search", mapOf("q" to "${query.artist} ${query.title}")),
+            buildQuery("https://api.genius.com/search", mapOf("q" to "${query.artist} ${bareTitle(query.title).ifBlank { query.title }}")),
             mapOf("Authorization" to "Bearer $token"),
         )
         if (response.status !in 200..299) error("Genius returned ${response.status}")
@@ -338,12 +338,22 @@ internal class GeniusProvider(
                 .any { it.isNotEmpty() && (" $artist " in " $it " || " $it " in " $artist ") }
         }
 
-        private fun songName(title: String) = plain(
-            title
+        private val VERSION = Regex("""\b(remix|mix|live|acoustic|demo|edit|version|instrumental|cover|slowed|reverb|sped|intro|outro|interlude|skit|part|pt|vol)\b""", RegexOption.IGNORE_CASE)
+
+        /** A name in another script with how it is said, or what it means, in brackets after it: Genius writes them so. */
+        private val LATIN_TWIN = Regex("""^([^\p{IsLatin}]*\p{L}[^\p{IsLatin}]*?)\s*\(([^()]*\p{IsLatin}[^()]*)\)$""")
+
+        private fun songName(title: String) = plain(bareTitle(title))
+
+        private fun bareTitle(title: String): String {
+            val bare = title
                 .replace(Regex("""\s*[\[(](feat|ft|with|prod|official|explicit|\d{4} remaster|remaster)\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("""\s+[-–—]\s+(\d{4}\s+)?remaster(ed)?\b.*$""", RegexOption.IGNORE_CASE), "")
-                .replace(Regex("""\s+(feat|ft)\.?\s.*$""", RegexOption.IGNORE_CASE), ""),
-        )
+                .replace(Regex("""\s+(feat|ft)\.?\s.*$""", RegexOption.IGNORE_CASE), "")
+                .trim()
+            val twin = LATIN_TWIN.find(bare) ?: return bare
+            return if (VERSION.containsMatchIn(twin.groupValues[2])) bare else twin.groupValues[1]
+        }
 
         private fun plain(text: String) =
             normalizeMatchText(java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKD).replace(Regex("""\p{M}+"""), ""))
