@@ -1335,6 +1335,7 @@ class AppState(
         restoreNoctoriumAccount()
         observeSettingsForSync()
         observeLyricsLetters()
+        observeLyricsPage()
         // Started from the stored key rather than waiting for the service to confirm it. Connect is
         // most wanted when the internet is not working, and a device that could not find the speaker in
         // the next room until Vercel answered would be useless exactly then.
@@ -4975,6 +4976,7 @@ class AppState(
         val current = mutableLyrics.value
         if (!forceRefresh && current.trackKey == lookupKey && (current.loading || current.outcomes.isNotEmpty())) return
         lyricsJob?.cancel()
+        lyricsTrack = track
         mutableLyrics.value = LyricsUiState(
             trackKey = lookupKey,
             loading = true,
@@ -4984,7 +4986,8 @@ class AppState(
         )
         lyricsJob = scope.launch {
             val outcomes = lyricsRepository.findAll(track, forceRefresh)
-            val opening = openingLyrics(outcomes, mutableSettings.value.preferences.lyricsProvider)
+            val opening = outcomes.firstOrNull { mutableLyricsPageHere.value && it.provider == LyricsProviderId.GENIUS && it.result != null }
+                ?: openingLyrics(outcomes, mutableSettings.value.preferences.lyricsProvider)
             mutableLyrics.value = LyricsUiState(
                 trackKey = lookupKey,
                 loading = false,
@@ -5003,11 +5006,37 @@ class AppState(
      * that did not stick.
      */
     fun selectLyricsProvider(provider: LyricsProviderId) {
+        if (provider != LyricsProviderId.GENIUS) mutableLyricsPageHere.value = false
         if (mutableLyrics.value.outcomes.any { it.provider == provider }) {
             mutableLyrics.update { it.copy(selectedProvider = provider) }
         }
         if (mutableSettings.value.preferences.lyricsProvider != provider) {
             updatePreferences { copy(lyricsProvider = provider) }
+        }
+    }
+
+    /** The song the lyrics shown were looked up for. */
+    @Volatile private var lyricsTrack: Track? = null
+    private val mutableLyricsPageHere = MutableStateFlow(false)
+
+    /** Whether the page Genius keeps its lyrics on is open in the lyrics panel. It stays so from song to song, until it is put away. */
+    val lyricsPageHere: StateFlow<Boolean> = mutableLyricsPageHere.asStateFlow()
+
+    fun showLyricsPageHere(show: Boolean) {
+        mutableLyricsPageHere.value = show
+    }
+
+    /** Looks for the song's own page on Genius once Genius is the source shown, and never before. */
+    private fun observeLyricsPage() {
+        scope.launch {
+            mutableLyrics.map { lyrics -> lyrics.trackKey to lyrics.outcomes.firstOrNull { it.provider == lyrics.selectedProvider && it.result?.pageSought == false } }
+                .distinctUntilChanged()
+                .collectLatest { (key, outcome) ->
+                    val track = lyricsTrack?.takeIf { it.lyricsLookupKey() == key } ?: return@collectLatest
+                    if (outcome == null) return@collectLatest
+                    val sought = lyricsRepository.withPage(track, outcome)
+                    mutableLyrics.update { now -> if (now.trackKey != key) now else now.copy(outcomes = now.outcomes.map { if (it.provider == sought.provider) sought else it }) }
+                }
         }
     }
 

@@ -2701,6 +2701,7 @@ Show a new code	Показать новый код
 Show as paused	Показывать паузу
 Show friends what I'm playing	Показывать друзьям, что я слушаю
 Show how far into the song	Показывать, сколько прошло
+Show it here	Показать здесь
 Show listening activity	Показывать, что я слушаю
 Show or hide Noctorium	Показать или скрыть Noctorium
 Show or hide the lyrics	Показать или скрыть текст
@@ -3322,6 +3323,7 @@ The overlay's own global keys: controls, play, next, like and volume.	Свои �
 The overlay's program	Программа оверлея
 The package manager refused it. The package is at {0}.	Менеджер пакетов его не принял. Пакет здесь: {0}.
 The page Noctorium opens on.	Страница, на которой открывается Noctorium.
+The page could not be opened.	Не удалось открыть страницу.
 The page in the theme's own colour.	Страница в цвете самой темы.
 The page takes the colour of the cover playing, blurred, for the glass to bend.	Страница берёт размытый цвет обложки, чтобы стеклу было что преломлять.
 The part that has played is a wave, and it travels while the music does.	Сыгранная часть — волна, и она бежит, пока играет музыка.

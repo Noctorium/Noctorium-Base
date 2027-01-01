@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -49,6 +50,9 @@ internal data class LyricsHttpResponse(val status: Int, val body: String)
 
 internal interface LyricsHttpClient {
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): LyricsHttpResponse
+
+    /** [json] sent to [url]: for what should not be in an address, which servers log. */
+    suspend fun post(url: String, json: String): LyricsHttpResponse = LyricsHttpResponse(404, "")
 }
 
 internal class DefaultLyricsHttpClient(private val http: Http = Http()) : LyricsHttpClient {
@@ -64,6 +68,11 @@ internal class DefaultLyricsHttpClient(private val http: Http = Http()) : Lyrics
             },
             timeoutSeconds = 10,
         )
+        return LyricsHttpResponse(reply.status, reply.body)
+    }
+
+    override suspend fun post(url: String, json: String): LyricsHttpResponse {
+        val reply = http.send(url = url, method = "POST", headers = mapOf("Accept" to "application/json"), body = json, contentType = "application/json; charset=utf-8")
         return LyricsHttpResponse(reply.status, reply.body)
     }
 }
@@ -281,36 +290,68 @@ internal class HappiProvider(http: LyricsHttpClient) : JsonLyricsProvider(Lyrics
     }
 }
 
-internal class GeniusProvider(http: LyricsHttpClient) : JsonLyricsProvider(LyricsProviderId.GENIUS, http) {
+internal class GeniusProvider(
+    http: LyricsHttpClient,
+    private val token: String? = System.getenv(LyricsProviderId.GENIUS.keyEnvironment)?.takeIf(String::isNotBlank),
+    private val address: String = System.getenv("NOCTORIUM_MUSIC_URL")?.trim()?.trimEnd('/')?.takeIf(String::isNotBlank) ?: "https://music.noctorium.xyz",
+) : JsonLyricsProvider(LyricsProviderId.GENIUS, http) {
     override suspend fun fetch(query: LyricsQuery): LyricsProviderOutcome {
-        val token = System.getenv(id.keyEnvironment)?.takeIf(String::isNotBlank)
-        val fallbackUrl = "https://genius.com/search?q=${encode("${query.artist} ${query.title}")}"
+        val search = "https://genius.com/search?q=${encode("${query.artist} ${query.title}")}"
         if (token == null) {
-            return result(
-                emptyList(),
-                false,
-                fallbackUrl,
-                "Genius",
-                t("Genius does not provide full lyrics through its public API. Open the Genius result instead."),
-            )
+            return page(search, t("Genius does not provide full lyrics through its public API. Open the Genius result instead."), sought = false)
         }
         val response = http.get(
             buildQuery("https://api.genius.com/search", mapOf("q" to "${query.artist} ${query.title}")),
             mapOf("Authorization" to "Bearer $token"),
         )
         if (response.status !in 200..299) error("Genius returned ${response.status}")
-        val hit = parse(response.body).jsonObject["response"]?.jsonObject?.get("hits")?.jsonArray?.firstOrNull()?.jsonObject
-        val url = hit?.get("result")?.jsonObject?.string("url") ?: fallbackUrl
-        return result(
-            emptyList(),
-            false,
-            url,
-            "Genius",
-            t("Open the matched Genius page for full lyrics and annotations."),
+        val hits = parse(response.body).jsonObject["response"]?.jsonObject?.get("hits")?.jsonArray.orEmpty()
+        val url = hits.mapNotNull { it.jsonObject["result"]?.jsonObject }.firstOrNull { isSong(it, query) }?.string("url")
+        return page(url?.takeIf(::isGenius) ?: search, t("Open the matched Genius page for full lyrics and annotations."), sought = true)
+    }
+
+    /** The song's own page, asked of Noctorium's server, which has a key for Genius's search; null when it knows of none. */
+    suspend fun findPage(query: LyricsQuery): String? {
+        val asked = JsonObject(mapOf("title" to JsonPrimitive(query.title), "artist" to JsonPrimitive(query.artist)))
+        val response = http.post("$address/api/genius", asked.toString())
+        if (response.status !in 200..299) return null
+        return (parse(response.body).jsonObject["page"] as? JsonObject)?.string("url")?.takeIf(::isGenius)
+    }
+
+    private fun page(url: String, message: String, sought: Boolean): LyricsProviderOutcome {
+        val outcome = result(emptyList(), false, url, "Genius", message)
+        return outcome.copy(result = outcome.result?.copy(pageSought = sought))
+    }
+
+    companion object {
+        /** Whether [url] is a page of Genius, which is all that the lyrics panel opens in itself. */
+        fun isGenius(url: String): Boolean = runCatching { URI(url) }.getOrNull()
+            ?.let { it.scheme == "https" && (it.host == "genius.com" || it.host?.endsWith(".genius.com") == true) } == true
+
+        /** The song asked for, not a translation or a cover of it. The server keeps to the same rule: `api/_lib/genius.ts`. */
+        internal fun isSong(hit: JsonObject, query: LyricsQuery): Boolean {
+            val artist = plain(query.artist.replace(Regex("""\s+-\s+Topic$""", RegexOption.IGNORE_CASE), "").removeSuffix("VEVO"))
+            val title = songName(query.title)
+            if (artist.isEmpty() || title.isEmpty() || songName(hit.string("title").orEmpty()) != title) return false
+            return listOf((hit["primary_artist"] as? JsonObject)?.string("name"), hit.string("artist_names"))
+                .map { plain(it.orEmpty()) }
+                .any { it.isNotEmpty() && (" $artist " in " $it " || " $it " in " $artist ") }
+        }
+
+        private fun songName(title: String) = plain(
+            title
+                .replace(Regex("""\s*[\[(](feat|ft|with|prod|official|explicit|\d{4} remaster|remaster)\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\s+[-–—]\s+(\d{4}\s+)?remaster(ed)?\b.*$""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\s+(feat|ft)\.?\s.*$""", RegexOption.IGNORE_CASE), ""),
         )
+
+        private fun plain(text: String) =
+            normalizeMatchText(java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKD).replace(Regex("""\p{M}+"""), ""))
     }
 }
 
+/** Whether the lyrics panel may open [url] in itself; anything else belongs in the listener's own browser. */
+fun isLyricsPage(url: String): Boolean = GeniusProvider.isGenius(url)
 private fun exactParameters(query: LyricsQuery) = linkedMapOf(
     "track_name" to query.title,
     "artist_name" to query.artist,

@@ -17,6 +17,7 @@ class LyricsRepository internal constructor(
     /** What the platforms build. The constructor above is internal so tests can script the HTTP. */
     constructor() : this(DefaultLyricsHttpClient())
 
+    private val genius = GeniusProvider(http)
     private val providers: List<LyricsProvider> = listOf(
         LrclibProvider(http),
         BetterLyricsProvider(http),
@@ -25,7 +26,7 @@ class LyricsRepository internal constructor(
         LyricsOvhProvider(http),
         MusixmatchProvider(http),
         HappiProvider(http),
-        GeniusProvider(http),
+        genius,
     )
     private val closeMatches = CloseMatchFinder(http)
     private val cache = ConcurrentHashMap<String, List<LyricsProviderOutcome>>()
@@ -33,7 +34,7 @@ class LyricsRepository internal constructor(
     val providerIds: List<LyricsProviderId> get() = providers.map(LyricsProvider::id)
 
     suspend fun findAll(track: Track, forceRefresh: Boolean = false): List<LyricsProviderOutcome> {
-        val cacheKey = "${track.queueKey}|${track.title}|${track.artistLine}|${track.durationMs ?: 0}"
+        val cacheKey = cacheKey(track)
         if (!forceRefresh) cache[cacheKey]?.let {
             LyricsLog.event("cache_hit", mapOf("track" to track.queueKey, "providers" to it.size))
             return it
@@ -88,6 +89,29 @@ class LyricsRepository internal constructor(
             ),
         )
         return outcomes
+    }
+
+    private fun cacheKey(track: Track) = "${track.queueKey}|${track.title}|${track.artistLine}|${track.durationMs ?: 0}"
+
+    /**
+     * Genius's answer for [track] with the song's own page in it where there is one, and its search where not. Called
+     * once Genius is the source shown, as it is the one thing here that Noctorium's own server is asked.
+     */
+    suspend fun withPage(track: Track, outcome: LyricsProviderOutcome): LyricsProviderOutcome {
+        val result = outcome.result?.takeUnless { it.pageSought } ?: return outcome
+        val url = try {
+            withTimeout(6_000) { genius.findPage(LyricsQuery.from(track)) }
+        } catch (error: TimeoutCancellationException) {
+            null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
+        val sought = outcome.copy(result = result.copy(sourceUrl = url ?: result.sourceUrl, pageSought = true))
+        // A page that was not found may be a server that could not be reached, so that is asked again next time.
+        if (url != null) cache.computeIfPresent(cacheKey(track)) { _, kept -> kept.map { if (it.provider == outcome.provider) sought else it } }
+        return sought
     }
 
     /**

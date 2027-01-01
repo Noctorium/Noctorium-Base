@@ -49,6 +49,11 @@ data class LyricsResult(
      * name it was given. What the lyrics were found under, so the warning above them can say so.
      */
     val closeMatch: CloseMatch? = null,
+    /**
+     * False while [sourceUrl] is only a search at the source and the song's own page there has not been looked for.
+     * It is looked for once the source is shown, so nobody is told of songs whose lyrics came from elsewhere.
+     */
+    val pageSought: Boolean = true,
 )
 
 /** The song a close match's lyrics belong to, as the source names it. */
