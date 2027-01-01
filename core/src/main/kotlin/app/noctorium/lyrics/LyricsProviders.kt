@@ -362,6 +362,54 @@ internal class GeniusProvider(
 
 /** Whether the lyrics panel may open [url] in itself; anything else belongs in the listener's own browser. */
 fun isLyricsPage(url: String): Boolean = GeniusProvider.isGenius(url)
+
+/**
+ * Whether the page in the lyrics panel gets to load [url]. It names what the page is made of rather than who advertises
+ * on it, which is a list that never ends: what is not named here is an ad, a tracker, or at worst a missing picture.
+ */
+fun isPartOfLyricsPage(url: String): Boolean {
+    if (!url.startsWith("http://") && !url.startsWith("https://")) return true
+    // Not java.net.URI, which refuses addresses a browser does not, and a picture's may hold anything.
+    val host = url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@').substringBefore(':').lowercase()
+    return PAGE_HOSTS.any { host == it || host.endsWith(".$it") }
+}
+
+/**
+ * Run in the page in the lyrics panel once it has loaded: closes the gaps its ads would have filled. They have no names
+ * that last, so a gap is a tall box with nothing in it, and one that gets something in it later is shown again.
+ */
+val CLOSE_AD_GAPS = """
+    (() => {
+      if (window.noctoriumGaps) return;
+      window.noctoriumGaps = true;
+      const filled = (box) => box.textContent.trim() || box.querySelector('img,svg,video,audio,iframe,canvas,input,button,a');
+      const close = () => {
+        document.querySelectorAll('[data-noctorium-gap]').forEach((box) => {
+          if (filled(box)) { box.style.removeProperty('display'); box.removeAttribute('data-noctorium-gap'); }
+        });
+        document.querySelectorAll('div,aside').forEach((box) => {
+          const tall = box.offsetHeight;
+          if (tall < 85 || tall > 500 || /Image|Cover|Art|Sentinel/.test(box.className) || filled(box)) return;
+          if (!/static|relative/.test(getComputedStyle(box).position)) return;
+          box.setAttribute('data-noctorium-gap', '');
+          box.style.setProperty('display', 'none', 'important');
+        });
+      };
+      close();
+      setInterval(close, 1500);
+    })()
+""".trimIndent()
+
+private val PAGE_HOSTS = listOf(
+    "genius.com",
+    // Pictures, and the library the page runs on.
+    "filepicker.io", "s3.amazonaws.com", "ajax.googleapis.com",
+    // The preview it plays, and the videos in it.
+    "music.apple.com", "itunes.apple.com", "mzstatic.com", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com",
+    // Its cookie question, which is the listener's to answer, and its checks that they are a person.
+    "cookiepro.com", "onetrust.com", "cookielaw.org", "challenges.cloudflare.com", "www.google.com", "www.gstatic.com",
+)
+
 private fun exactParameters(query: LyricsQuery) = linkedMapOf(
     "track_name" to query.title,
     "artist_name" to query.artist,

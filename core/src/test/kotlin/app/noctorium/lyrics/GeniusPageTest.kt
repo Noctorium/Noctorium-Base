@@ -117,6 +117,18 @@ class GeniusPageTest {
     }
 
     @Test
+    fun `the page loads what it is made of and no ads`() {
+        listOf(
+            "https://genius.com/a", "https://assets.genius.com/x.js?y=1", "https://s3.amazonaws.com/a b|c.png", "https://audio-ssl.itunes.apple.com/p.m4a",
+            "https://cookie-cdn.cookiepro.com/x.js", "data:image/png;base64,AA", "blob:https://genius.com/1",
+        ).forEach { assertTrue(isPartOfLyricsPage(it), it) }
+        listOf(
+            "https://securepubads.g.doubleclick.net/tag/js/gpt.js", "https://c.amazon-adsystem.com/aax2/apstag.js", "https://ads.genius.app/x",
+            "https://widgets.outbrain.com/outbrain.js", "https://notgenius.com/", "https://ads.invalid/?u=https://genius.com/", "https://genius.com@ads.invalid/", "https://ads.invalid#.genius.com",
+        ).forEach { assertFalse(isPartOfLyricsPage(it), it) }
+    }
+
+    @Test
     fun `only Genius opens in the panel`() {
         assertTrue(isLyricsPage("https://genius.com/a") && isLyricsPage("https://accounts.genius.com/"))
         listOf("http://genius.com/a", "https://notgenius.com/", "https://genius.com.evil.invalid/", "javascript:1", "https://genius.com@evil.invalid/").forEach { assertFalse(isLyricsPage(it), it) }
