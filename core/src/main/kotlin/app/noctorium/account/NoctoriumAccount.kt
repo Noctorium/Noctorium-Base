@@ -324,37 +324,22 @@ class NoctoriumAccountClient(
 
     /** Adds [track], played [at], to the account's Jump back in, and returns the list as it now is. */
     suspend fun addRecentSong(token: String, track: app.noctorium.domain.Track, at: Instant): List<app.noctorium.domain.Track>? {
-        val song = buildJsonObject {
-            put("provider", track.provider.name)
-            put("id", track.id)
-            put("title", track.title)
-            put("artist", track.artistLine)
-            track.artworkUrl?.let { put("artworkUrl", it) }
-            put("sourceUrl", track.sourceUrl)
-            track.durationMs?.let { put("durationMs", it) }
-            put("playedAt", at.toString())
-        }
+        val song = JsonObject(songJson(track) + ("playedAt" to kotlinx.serialization.json.JsonPrimitive(at.toString())))
         return recentFrom(send("PUT", "/api/account/recent", token, buildJsonObject { put("songs", buildJsonArray { add(song) }) }.toString()))
     }
 
     private fun recentFrom(reply: Pair<Int, String>?): List<app.noctorium.domain.Track>? {
         if (reply == null || reply.first !in 200..299) return null
         val songs = parse(reply.second)?.get("songs") as? kotlinx.serialization.json.JsonArray ?: return null
-        return songs.mapNotNull { song ->
-            val s = song as? JsonObject ?: return@mapNotNull null
-            fun text(name: String) = s[name]?.jsonPrimitive?.contentOrNull
-            // A service this build does not know, from a newer app, is left out.
-            val provider = text("provider")?.let { name -> app.noctorium.domain.ProviderType.entries.firstOrNull { it.name == name } } ?: return@mapNotNull null
-            app.noctorium.domain.Track(
-                provider = provider,
-                id = text("id") ?: return@mapNotNull null,
-                title = text("title") ?: return@mapNotNull null,
-                artists = text("artist")?.takeIf(String::isNotBlank)?.let { listOf(app.noctorium.domain.Artist("", it, provider)) }.orEmpty(),
-                durationMs = s["durationMs"]?.jsonPrimitive?.longOrNull,
-                artworkUrl = text("artworkUrl"),
-                sourceUrl = text("sourceUrl") ?: return@mapNotNull null,
-            )
-        }
+        return songs.mapNotNull { song -> (song as? JsonObject)?.let(::trackFrom) }
+    }
+
+    /** The playlists made with friends: [path] under `/api/playlists`, read, or posted to with a [body]. See [app.noctorium.playlists.SharedPlaylists]. */
+    suspend fun sharedPlaylists(token: String, path: String, body: JsonObject?): app.noctorium.playlists.SharedReply {
+        val reply = send(if (body == null) "GET" else "POST", "/api/playlists$path", token, body?.toString())
+            ?: return app.noctorium.playlists.SharedReply(0, error = UNREACHABLE)
+        val parsed = parse(reply.second)
+        return app.noctorium.playlists.SharedReply(reply.first, parsed, refusal(reply, parsed).takeIf { reply.first !in 200..299 })
     }
 
     /** The settings the account keeps for its devices: see [app.noctorium.settings.SettingsSync]. */
@@ -579,4 +564,30 @@ class NoctoriumAccountClient(
         )
         return if (reply.status == Http.UNREACHABLE) null else reply.status to reply.body
     }
+}
+
+/** A song as the account server keeps one: enough for any app to show it and play it again. */
+internal fun songJson(track: app.noctorium.domain.Track): JsonObject = buildJsonObject {
+    put("provider", track.provider.name)
+    put("id", track.id)
+    put("title", track.title)
+    put("artist", track.artistLine)
+    track.artworkUrl?.let { put("artworkUrl", it) }
+    put("sourceUrl", track.sourceUrl)
+    track.durationMs?.let { put("durationMs", it) }
+}
+
+/** [songJson] read back; null for a song of a service this build does not know, from a newer app. */
+internal fun trackFrom(song: JsonObject): app.noctorium.domain.Track? {
+    fun text(name: String) = song[name]?.jsonPrimitive?.contentOrNull
+    val provider = text("provider")?.let { name -> app.noctorium.domain.ProviderType.entries.firstOrNull { it.name == name } } ?: return null
+    return app.noctorium.domain.Track(
+        provider = provider,
+        id = text("id") ?: return null,
+        title = text("title") ?: return null,
+        artists = text("artist")?.takeIf(String::isNotBlank)?.let { listOf(app.noctorium.domain.Artist("", it, provider)) }.orEmpty(),
+        durationMs = song["durationMs"]?.jsonPrimitive?.longOrNull,
+        artworkUrl = text("artworkUrl"),
+        sourceUrl = text("sourceUrl") ?: return null,
+    )
 }

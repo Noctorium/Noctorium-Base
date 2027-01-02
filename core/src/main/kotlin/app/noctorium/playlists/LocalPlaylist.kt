@@ -42,6 +42,8 @@ data class LocalPlaylist(
      * [SmartPlaylists]), and [tracks] is left empty. Null for every other playlist.
      */
     val smart: SmartRules? = null,
+    /** Made together with friends, on the account server; null for every other playlist. See [SharedPlaylists]. */
+    val shared: SharedPart? = null,
 ) {
     val trackCount: Int get() = tracks.size
 

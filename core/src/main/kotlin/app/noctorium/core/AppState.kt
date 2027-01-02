@@ -59,6 +59,7 @@ import app.noctorium.playback.QueueState
 import app.noctorium.playback.PlaybackStatus
 import app.noctorium.playback.VolumeBoost
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.playlists.canBeShared
 import app.noctorium.playlists.LocalPlaylistRepository
 import app.noctorium.playlists.PlaylistShareLink
 import app.noctorium.playlists.SmartPlaylists
@@ -1386,6 +1387,8 @@ class AppState(
                 delay(RELEASES_LOOK_MS)
             }
         }
+        // The playlists made with friends, once it is known whose they are.
+        scope.launch { mutableAccount.map { it.user?.id }.distinctUntilChanged().collect { refreshSharedPlaylists() } }
         // Reading the stored refresh token decrypts through PowerShell, so it stays off the launch path.
         // What a sign-in begun in the first moment has already said is kept, rather than wiped by this: the message is
         // the one there when this lands, not the one there before the reading.
@@ -2921,6 +2924,7 @@ class AppState(
 
     /** Loads the listener's own playlists from every provider whose session is configured. */
     fun refreshLibrary(force: Boolean = false) {
+        refreshSharedPlaylists()
         val current = mutableLibrary.value
         // A forced reload -- the reload button, or an account just connected -- takes over from one already
         // under way instead of giving way to it. The one under way may have started before the account was
@@ -4487,12 +4491,23 @@ class AppState(
     fun renamePlaylist(id: String, title: String) {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isBlank()) return libraryNotice(t("Give the playlist a name first."))
-        editPlaylist(id) { it.copy(title = cleanTitle) }
+        val shared = sharedPart(id)
+        if (shared != null) {
+            if (!shared.owned) return libraryNotice(t("Only the one who made it can rename it."), problem = true)
+            sharedPlaylists.rename(id, cleanTitle)
+        } else {
+            editPlaylist(id) { it.copy(title = cleanTitle) }
+        }
         libraryNotice(t("Renamed to \"{0}\".", cleanTitle))
     }
 
     fun deletePlaylist(id: String) {
         val removed = mutableLibrary.value.localPlaylists.firstOrNull { it.id == id } ?: return
+        removed.shared?.let { part ->
+            // Its owner's to delete for everybody; anybody else only leaves it.
+            sharedPlaylists.quit(id, delete = part.owned)
+            return libraryNotice(if (part.owned) t("Deleted \"{0}\".", removed.title) else t("You left \"{0}\".", removed.title))
+        }
         persistPlaylists(mutableLibrary.value.localPlaylists.filterNot { it.id == id })
         // Gone from every device, not only this one.
         if (removed.synced) playlistSync.deleted(id, removed.updatedAtMillisOrSeconds())
@@ -4533,11 +4548,17 @@ class AppState(
         if (playlist.tracks.any { it.queueKey == track.queueKey }) {
             return libraryNotice(t("{0} is already in \"{1}\".", track.title, playlist.title))
         }
-        editPlaylist(playlistId) { it.copy(tracks = it.tracks + track) }
+        if (playlist.shared != null) {
+            if (!track.canBeShared) return libraryNotice(t("{0} is only on this device, so your friends could not play it.", track.title), problem = true)
+            sharedPlaylists.add(playlistId, track)
+        } else {
+            editPlaylist(playlistId) { it.copy(tracks = it.tracks + track) }
+        }
         libraryNotice(t("Added {0} to \"{1}\".", track.title, playlist.title))
     }
 
     fun removeTrackFromPlaylist(playlistId: String, queueKey: String) {
+        if (sharedPart(playlistId) != null) return sharedPlaylists.remove(playlistId, queueKey)
         editPlaylist(playlistId) { playlist ->
             playlist.copy(tracks = playlist.tracks.filterNot { it.queueKey == queueKey })
         }
@@ -4545,6 +4566,7 @@ class AppState(
 
     /** Moves one track of a playlist made in Noctorium from [from] to [to], both positions in its order. */
     fun moveInLocalPlaylist(playlistId: String, from: Int, to: Int) {
+        if (sharedPart(playlistId) != null) return sharedPlaylists.move(playlistId, from, to)
         editPlaylist(playlistId) { playlist ->
             if (from == to || from !in playlist.tracks.indices || to !in playlist.tracks.indices) {
                 playlist
@@ -4657,6 +4679,63 @@ class AppState(
         persistPlaylists(updated)
     }
 
+    // --- Playlists made together with friends ---
+
+    private val sharedPlaylists = app.noctorium.playlists.SharedPlaylists(
+        scope = scope,
+        ask = { path, body ->
+            val token = withContext(Dispatchers.IO) { storedNoctoriumToken() }
+            if (token.isNullOrBlank()) app.noctorium.playlists.SharedReply(0, error = t("Sign in again first."))
+            else accountClient.sharedPlaylists(token, path, body)
+        },
+        playlists = { mutableLibrary.value.localPlaylists },
+        edit = { change -> synchronized(playlistEdits) { persistPlaylists(change(mutableLibrary.value.localPlaylists)) } },
+        signedIn = { mutableAccount.value.user != null },
+        notice = ::libraryNotice,
+    )
+
+    /** The playlists friends ask the listener into. */
+    val playlistInvites: StateFlow<List<app.noctorium.playlists.SharedInvite>> get() = sharedPlaylists.invites
+
+    private fun sharedPart(id: String) = mutableLibrary.value.localPlaylists.firstOrNull { it.id == id }?.shared
+
+    private fun refreshSharedPlaylists() {
+        if (mutableAccount.value.user != null) scope.launch { sharedPlaylists.refresh() }
+    }
+
+    /** Keeps the shared playlist on the screen up to date, for as long as it is waited for. */
+    suspend fun followSharedPlaylist(id: String) = sharedPlaylists.follow(id)
+
+    /**
+     * Makes a playlist for friends to make together, of [tracks], and opens it. The playlist they came from stays as it
+     * is: leaving the shared one, or its owner deleting it, takes nothing of the listener's own.
+     */
+    fun createSharedPlaylist(title: String, tracks: List<Track> = emptyList()) {
+        val cleanTitle = title.trim().take(100)
+        if (cleanTitle.isBlank()) return libraryNotice(t("Give the playlist a name first."))
+        if (mutableAccount.value.user == null) return libraryNotice(t("Sign in to your Noctorium account first."), problem = true)
+        val kept = tracks.filter { it.canBeShared }
+        scope.launch {
+            val made = sharedPlaylists.create(cleanTitle, kept) ?: return@launch
+            openLocalPlaylist(made)
+            libraryNotice(
+                if (kept.size == tracks.size) t("\"{0}\" is ready to share. Invite your friends.", cleanTitle)
+                else t("\"{0}\" is ready to share, without {1} only you could play.", cleanTitle, pluralTracks(tracks.size - kept.size)),
+            )
+        }
+    }
+
+    fun answerPlaylistInvite(invite: app.noctorium.playlists.SharedInvite, join: Boolean) {
+        scope.launch { sharedPlaylists.answer(invite, join) }
+    }
+
+    fun inviteToPlaylist(id: String, friend: Person) = sharedPlaylists.invite(id, friend.username)
+
+    fun removeFromPlaylist(id: String, member: app.noctorium.playlists.SharedMember) = sharedPlaylists.putOut(id, member.username)
+
+    /** The listener's friends, to invite. */
+    suspend fun friends(): PeopleReply = withPeopleToken { accountClient.people(it, PeopleList.FRIENDS) }
+
     // --- Noctorium playlists: on every Noctorium the listener uses ---
 
     /** How syncing Noctorium playlists stands, for Settings and the library. */
@@ -4668,7 +4747,7 @@ class AppState(
      */
     fun setPlaylistNoctorium(id: String, noctorium: Boolean) {
         val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.id == id } ?: return
-        if (playlist.synced == noctorium) return
+        if (playlist.synced == noctorium || playlist.shared != null) return
         editPlaylist(id) { it.copy(synced = noctorium) }
         if (!noctorium) playlistSync.deleted(id, playlist.updatedAtMillisOrSeconds())
         libraryNotice(
@@ -6293,7 +6372,7 @@ class AppState(
 
     /** Into "From TikTok", made the first time it is needed. */
     private fun keepFromTikTok(track: Track) {
-        val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.title == FROM_TIKTOK && it.smart == null }
+        val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.title == FROM_TIKTOK && it.smart == null && it.shared == null }
         if (playlist == null) createPlaylist(FROM_TIKTOK, track) else addTrackToPlaylist(playlist.id, track)
     }
 
@@ -6441,7 +6520,7 @@ class AppState(
             val likes = mutableLikes.value
             val songs = Discovery.pick(radios.map { radio -> radio.filterNot(likes::isLiked) }, heard, seeds)
             if (songs.isEmpty()) return@launch
-            val existing = mutableLibrary.value.localPlaylists.firstOrNull { it.title == Discovery.TITLE && it.smart == null }
+            val existing = mutableLibrary.value.localPlaylists.firstOrNull { it.title == Discovery.TITLE && it.smart == null && it.shared == null }
             if (existing == null) {
                 persistPlaylists(mutableLibrary.value.localPlaylists + LocalPlaylist.create(Discovery.TITLE).copy(tracks = songs))
             } else {
@@ -7442,6 +7521,7 @@ class AppState(
         mutablePeople.value = PeopleState()
         unreportedPlays.clear()
         mutableAccount.value = NoctoriumAccountState(message = t("Signed out of your Noctorium account."))
+        sharedPlaylists.signedOut()
     }
 
     fun clearNoctoriumMessage() = mutableAccount.update { it.copy(message = null) }

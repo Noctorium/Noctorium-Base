@@ -46,6 +46,9 @@
 "{0}" is already downloaded.	"{0}" уже скачана.
 "{0}" is already on its way.	"{0}" уже скачивается.
 "{0}" is available offline.	"{0}" доступна без интернета.
+"{0}" is not shared with you any more.	Плейлист «{0}» вам больше не доступен.
+"{0}" is ready to share, without {1} only you could play.	«{0}» готов для друзей. Не вошло то, что можете слушать только вы: {1}.
+"{0}" is ready to share. Invite your friends.	«{0}» готов для друзей. Пригласите их.
 "{0}" was not found to play here.	"{0}" не нашлась, чтобы включить её здесь.
 + Divider	+ Разделитель
 + Space	+ Отступ
@@ -302,6 +305,7 @@ All new	Всё новое
 All of that, and Spotify songs play on Spotify itself: in your own Spotify app, on this computer, your phone or a speaker, so keep Spotify open somewhere. Noctorium tells it what to play, and never decodes Spotify's audio.	Всё то же, и песни Spotify играют в самом Spotify: в вашем приложении на этом компьютере, телефоне или колонке, поэтому держите Spotify где-нибудь открытым. Noctorium говорит ему, что играть, и никогда не расшифровывает звук Spotify.
 All results	Все результаты
 All time	Всё время
+All your friends are in it.	Все ваши друзья уже здесь.
 All yours	Всё ваше
 All {0} are forgotten, on this computer, for good. Nothing else is touched.	Всё ({0}) забудется на этом компьютере навсегда. Больше ничего не затронет.
 All {0} are forgotten, on this phone, for good. Nothing else is touched.	Всё ({0}) забудется на этом телефоне навсегда. Больше ничего не затронет.
@@ -919,6 +923,8 @@ Day by day	По дням
 Day of the week	По дням недели
 Day starts	День начинается
 Decibels added before the bands, to keep a boosted curve from clipping.	Децибелы до полос, чтобы поднятая кривая не хрипела.
+Decline	Отказаться
+Declined "{0}".	Вы отказались от «{0}».
 Deezer answered HTTP {0}.	Deezer ответил HTTP {0}.
 Deezer can be searched on its own, and its albums, artists, playlists and links open here, with no account.	В Deezer можно искать отдельно, а его альбомы, исполнители, плейлисты и ссылки открываются здесь без аккаунта.
 Deezer has no profile numbered {0}. It is the number at the end of your profile's address.	На Deezer нет профиля с номером {0}. Это номер в конце адреса вашего профиля.
@@ -1084,6 +1090,7 @@ Every song you listen to on this phone, newest first. It stays on this phone: it
 Every source is still asked. A song your choice has nothing for opens on the best of the others.	Всё равно спрашиваются все источники. Если у выбранного для песни ничего нет, откроется лучший из остальных.
 Every widget follows the options above unless its own address says otherwise. That is how two widgets can run on one stream, one with a cover and one without. After the address put a ?, then any of these, with & between them:	Каждый виджет следует настройкам выше, если в его адресе не сказано другое. Так на одном стриме могут идти два: один с обложкой, другой без. После адреса поставьте ?, а затем любые из этих, через &:
 Every widget, in every look, unless its own address says otherwise. A change reaches a widget already on your stream within a second, with nothing to refresh in OBS.	Все виджеты любого вида, если в их адресе не сказано другое. Изменение доходит до виджета на стриме за секунду, обновлять в OBS ничего не нужно.
+Everybody in it can add, remove and move songs.	Все участники могут добавлять, убирать и переставлять песни.
 Everyone can play, pause and skip	Включать, ставить на паузу и переключать могут все
 Everyone has the controls.	Управлять могут все.
 Everything	Всё
@@ -1205,6 +1212,7 @@ Fresh on YouTube Music	Свежее на YouTube Music
 Fri	Пт
 Friday	пятница
 Friends	Друзья
+Friends are people who follow each other. Find them under You › Your Noctorium profile.	Друзья — те, кто подписан друг на друга. Найти их можно в разделе «Вы › Ваш профиль Noctorium».
 Friends with a Noctorium account add songs from their phone's browser, no app needed	Друзья с аккаунтом Noctorium добавляют песни из браузера телефона, без приложения
 From Apple Music	Из Apple Music
 From Bandcamp	С Bandcamp
@@ -1425,11 +1433,16 @@ Intros, outros, sponsor reads and talking in YouTube videos, as SponsorBlock mar
 Intros, outros, sponsor reads and talking, as SponsorBlock's contributors mark them.	Вступления, концовки, реклама и разговоры, как их отметили участники SponsorBlock.
 Intros, outros, sponsor reads and talking, as marked by SponsorBlock's contributors. YouTube Music tracks are never touched.	Вступления, концовки, реклама и разговоры, отмеченные участниками SponsorBlock. Песни YouTube Music не трогаются.
 Intros, outros, sponsor reads and talking, as marked by SponsorBlock's contributors. YouTube Music tracks are never touched. Asks sponsor.ajay.app by a hash of the video id.	Вступления, концовки, реклама и разговоры, отмеченные участниками SponsorBlock. Песни YouTube Music не трогаются. Спрашивает sponsor.ajay.app по хешу номера видео.
+Invite	Пригласить
+Invite friends	Пригласить друзей
+Invited, has not joined yet	Приглашён, ещё не вошёл
 Island	Остров
 It came from Spotify's data download, so it goes from Noctorium, and your playlist on Spotify is untouched. Importing the file again brings it back.	Он из архива данных Spotify, поэтому удалится из Noctorium, а ваш плейлист в Spotify останется. Если импортировать файл снова, он вернётся.
 It could not be saved there.	Туда сохранить не удалось.
 It could not be saved: {0}	Не удалось сохранить: {0}
 It gave no reason.	Причину он не назвал.
+It goes for everybody in it. The tracks themselves are untouched.	Он исчезнет у всех участников. Сами песни останутся.
+It goes from your library. What you added stays with the others.	Он исчезнет из вашей медиатеки. Добавленное вами останется у остальных.
 It is in the tray now. Click the icon to open it again, or right-click it to quit.	Теперь он в трее. Нажмите на значок, чтобы открыть его снова, или нажмите правой кнопкой, чтобы выйти.
 It opens while you point at the speaker, and the speaker itself mutes.	Открывается, пока курсор на динамике, а сам динамик выключает звук.
 It ran into an error. You can report it: that opens a page on GitHub in your browser with the details filled in, for you to read and send. They say what went wrong in Noctorium, and nothing about you or your music. Nothing is sent by itself.	Он наткнулся на ошибку. О ней можно сообщить: в браузере откроется страница GitHub с уже заполненными подробностями, прочитайте их и отправьте. В них сказано, что сломалось в Noctorium, и ничего о вас и вашей музыке. Само ничего не отправляется.
@@ -1531,6 +1544,7 @@ Latin letters	Латиницей
 Latin letters could not be had right now.	Сейчас не удалось получить текст латиницей.
 Layout	Макет
 Leave	Выйти
+Leave "{0}"?	Выйти из «{0}»?
 Leave Noctorium out of battery protection, so it is not closed in the background.	Уберите Noctorium из защиты батареи, чтобы его не закрывали в фоне.
 Leave empty to use Noctorium's own	Оставьте пустым, чтобы взять id Noctorium
 Leave it empty for your desktop. Files are named "Artist - Title", so they sort together on a phone.	Оставьте пустым, чтобы сохранять на рабочий стол. Файлы называются «Исполнитель - Название», так что на телефоне они идут по порядку.
@@ -1662,13 +1676,16 @@ Lyrics where the cover was	Текст на месте обложки
 Made by Deezer	Составлены Deezer
 Made for you	Составлены для вас
 Made in Noctorium	Создано в Noctorium
+Made it	Создатель
 Made on your YouTube account, private until you change it.	Создаётся в вашем аккаунте YouTube, закрытым, пока вы не измените.
 Made on your account, private until you change it.	Создаётся в вашем аккаунте, закрытым, пока вы не измените.
 Made on {0}, and private until you say otherwise.	Создаётся на {0}, закрытым, пока вы не измените.
 Made to tell every letter apart, for low vision.	Сделан так, чтобы различать каждую букву при слабом зрении.
+Made together with friends	Вместе с друзьями
 Magenta	Пурпурный
 Main	Главный
 Make it a Noctorium playlist	Сделать плейлистом Noctorium
+Make it together with friends	Собирать вместе с друзьями
 Make one with + above -- a Noctorium playlist is on every device you use Noctorium on. Or connect YouTube Music, SoundCloud, Spotify, Apple Music or Tidal under Settings to see yours from there.	Создайте его кнопкой + выше: плейлист Noctorium есть на каждом вашем устройстве с Noctorium. Или подключите YouTube Music, SoundCloud, Spotify, Apple Music или Tidal в настройках, чтобы видеть свои оттуда.
 Make private	Сделать закрытым
 Make public	Сделать открытым
@@ -1746,6 +1763,7 @@ Needed first	Сначала нужно это
 Needed on this phone	Нужно на этом телефоне
 Needed to sign in.	Нужно для входа.
 Needed until Noctorium has a Tidal app of its own.	Нужно, пока у Noctorium нет своего приложения Tidal.
+Needs a Noctorium account, under Settings › You.	Нужен аккаунт Noctorium: «Настройки › Вы».
 Needs a Tidal app of your own	Нужно своё приложение Tidal
 Needs a free Tidal developer app of your own	Нужно своё бесплатное приложение разработчика Tidal
 Needs an OAuth client of your own, the same one your computer uses: Google Cloud Console › Credentials › OAuth client, "Desktop app" type, with the Google Drive API on. Paste its id and secret.	Нужен свой клиент OAuth, тот же, что на компьютере: Google Cloud Console › Credentials › OAuth client, тип "Desktop app", с включённым Google Drive API. Вставьте его id и secret.
@@ -2118,6 +2136,7 @@ Only friends see the rest of your profile. People can still find you.	Остал
 Only secure links can be opened	Открывать можно только защищённые ссылки
 Only songs you play and like	Только песни, которые вы слушаете и любите
 Only the host has the controls in this room. You can still add songs.	В этой комнате управляет только её хозяин. Добавлять песни вы всё равно можете.
+Only the one who made it can rename it.	Переименовать может только создатель.
 Only the title and the artist over a thin line of progress, and play: the least that still says what is on.	Только название и исполнитель над тонкой линией хода и «Играть»: самое малое, что ещё говорит, что играет.
 Only this computer can reach it: it listens on 127.0.0.1 and nowhere else, and it refuses any other web page open in your browser that tries to press its buttons.	Доступно только с этого компьютера: слушает 127.0.0.1 и больше ничего, а любой другой странице в вашем браузере, которая попробует нажать его кнопки, отказывает.
 Only what the radio finds	Только то, что найдёт радио
@@ -2705,6 +2724,8 @@ Share this song	Поделиться этой песней
 Share what I'm playing	Делиться тем, что я слушаю
 Share your year	Поделиться своим годом
 Shared playlist	Присланный плейлист
+Shared · only you so far	Общий · пока только вы
+Shared · {0} people	Общий · участников: {0}
 Shares evenly	Поровну
 Sharp	Острый
 Sharp corners, the way the sleeve was printed.	Острые углы, как на настоящем конверте.
@@ -2792,6 +2813,7 @@ Sign in to music.youtube.com in a private browser window, copy its cookies with 
 Sign in to use Connect	Войдите, чтобы пользоваться Connect
 Sign in to your Noctorium account	Войдите в аккаунт Noctorium
 Sign in to your Noctorium account and your likes, playlists and looks come back from your other devices.	Войдите в аккаунт Noctorium, и ваши лайки, плейлисты и образы вернутся с других устройств.
+Sign in to your Noctorium account first.	Сначала войдите в аккаунт Noctorium.
 Sign in to your Noctorium account to listen together.	Чтобы слушать вместе, войдите в аккаунт Noctorium.
 Sign in to your Noctorium account to see your year: it is made from your stats.	Войдите в аккаунт Noctorium, чтобы увидеть свой год: он собирается из вашей статистики.
 Sign in to your Noctorium account to use Connect.	Войдите в аккаунт Noctorium, чтобы пользоваться Connect.
@@ -3626,6 +3648,7 @@ Title only	Только название
 To go through another of your Tidal apps, give its client id below.	Чтобы идти через другое своё приложение Tidal, укажите ниже его client id.
 Today	Сегодня
 Together	Вместе
+Together with friends	Вместе с друзьями
 Toolbar	Панель кнопок
 Toolbar 2	Панель кнопок 2
 Top	Сверху
@@ -3914,6 +3937,7 @@ While something is playing. Useful on a desk, hard on a battery everywhere else.
 While the caret is in a box, letters are letters — only the combinations with Ctrl, and Escape, still do anything. Every one of these can be changed in Settings, under Keyboard shortcuts, which also has the ones that work from any program.	Пока курсор в поле, буквы — это буквы: работают только сочетания с Ctrl и Escape. Любое сочетание можно сменить в настройках, в разделе «Сочетания клавиш»; там же и те, что работают из любой программы.
 While this is on, the overlay takes clicks: drag it where you want it. Switch it off to let clicks through again.	Пока включено, оверлей ловит нажатия: перетащите его куда нужно. Выключите, чтобы нажатия снова проходили сквозь него.
 Who is controlling whom	Кто кем управляет
+Who is in it	Участники
 Wide	Широкая
 Widest	Наибольшая ширина
 Widget looks	Вид виджетов
@@ -3960,6 +3984,9 @@ You have {0}	У вас {0}
 You have {0}, which is the newest.	У вас {0}, это самая новая.
 You have {0}.	У вас {0}.
 You have {0}. Do you want to update?	У вас {0}. Обновить?
+You invite friends, and everybody adds songs.	Вы приглашаете друзей, и песни добавляют все.
+You joined "{0}".	Вы вошли в «{0}».
+You left "{0}".	Вы вышли из «{0}».
 You're all set	Всё готово
 YouTube Music account	Аккаунт YouTube Music
 YouTube Music did not make the change ({0}).	YouTube Music не сохранил изменение ({0}).
@@ -4290,6 +4317,7 @@ yt-dlp, as Noctorium has always used. The default.	yt-dlp, как и всегд�
 {0} imported playlists	{0} импортированный плейлист¦{0} импортированных плейлиста¦{0} импортированных плейлистов
 {0} in Noctorium	{0} в Noctorium
 {0} installed.	{0}: установлено.
+{0} invites you to make it together	{0} приглашает собирать его вместе
 {0} is already in "{1}".	{0} уже есть в "{1}".
 {0} is already in that playlist.	{0} уже есть в этом плейлисте.
 {0} is already {1}.	{0} уже занято: {1}.
@@ -4303,6 +4331,7 @@ yt-dlp, as Noctorium has always used. The default.	yt-dlp, как и всегд�
 {0} is missing its program. Download it again.	У {0} нет самой программы. Скачайте её снова.
 {0} is not installed. {1}	{0} не установлен. {1}
 {0} is not set up here.	{0} здесь не настроен.
+{0} is only on this device, so your friends could not play it.	«{0}» есть только на этом устройстве, друзья не смогли бы её включить.
 {0} is open already.	{0} уже открыта.
 {0} is out	Вышла {0}
 {0} is ready.	{0}: готово.
