@@ -34,6 +34,8 @@ enum class PlaylistCloudKind(displayName: String) {
     PHONE_FOLDER("A folder on the phone"),
     /** The listener's Google Drive, signed in to. */
     GOOGLE_DRIVE("Google Drive"),
+    /** The listener's Noctorium account, on its server. */
+    ACCOUNT("Noctorium account"),
     ;
 
     private val displayNameInEnglish = displayName
@@ -48,6 +50,8 @@ data class PlaylistCloudPreferences(
     val folder: String = "",
     /** The listener's own Google OAuth client's id. Its secret is kept with the other secrets. */
     val googleClientId: String = "",
+    /** Whose account, for [PlaylistCloudKind.ACCOUNT]: signing in to another one never sends it these playlists. */
+    val accountId: Long = 0,
 )
 
 /** How syncing stands, for Settings and the library to show. */
@@ -83,6 +87,8 @@ class PlaylistSyncController(
     private val tombstonePath: Path? = LocalPlaylistRepository.defaultStorePath()?.resolveSibling("noctorium-playlists-sync.json"),
     private val phoneFolder: ((String) -> PlaylistCloud)? = null,
     private val googleAuth: GoogleDriveAuth = GoogleDriveAuth(openBrowser),
+    /** The listener's Noctorium account as a place for playlists; null while signed out. */
+    private val account: suspend () -> AccountPlaylistCloud? = { null },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val mutableState = MutableStateFlow(PlaylistSyncState())
@@ -134,8 +140,14 @@ class PlaylistSyncController(
 
     /** Syncs now, unless nowhere is chosen. Throws nothing: what went wrong is in [state]. */
     suspend fun syncNow() {
-        val cloud = cloud() ?: return
         syncing.withLock {
+            // Asked once it is this sync's turn, so one that waited never goes to a place just switched off.
+            val onAccount = preferences.kind == PlaylistCloudKind.ACCOUNT
+            val cloud = if (onAccount) account() else cloud()
+            if (cloud == null) {
+                if (onAccount) mutableState.update { it.copy(problem = t("Sign in to your Noctorium account to sync.")) }
+                return
+            }
             mutableState.update { it.copy(syncing = true) }
             try {
                 repeat(3) {
@@ -148,7 +160,7 @@ class PlaylistSyncController(
                         tombstones = merge.tombstones + tombstones.filter { (id, at) -> stones[id] != at }
                         saveTombstones()
                     }
-                    mutableState.update { it.copy(syncing = false, problem = null, lastSyncedAtMillis = System.currentTimeMillis()) }
+                    mutableState.update { it.copy(syncing = false, problem = merge.refused, lastSyncedAtMillis = System.currentTimeMillis()) }
                     return
                 }
                 mutableState.update { it.copy(syncing = false) }
@@ -159,20 +171,34 @@ class PlaylistSyncController(
         }
     }
 
-    /** The place chosen, or null when there is none to sync with. */
+    /** Takes the playlists off the account: null once done, or why not. This device keeps its own. */
+    suspend fun forgetOnAccount(): String? = syncing.withLock {
+        try {
+            val cloud = account() ?: return t("Sign in to your Noctorium account first.")
+            cloud.forget()
+            // Before another sync could put them back.
+            preferences = PlaylistCloudPreferences(googleClientId = preferences.googleClientId)
+            null
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            failure.message ?: t("Syncing failed.")
+        }
+    }
+
+    /** The place chosen, or null when there is none to sync with; the account is asked for apart, as that takes a moment. */
     private fun cloud(): PlaylistCloud? = when (preferences.kind) {
-        PlaylistCloudKind.NONE -> null
+        PlaylistCloudKind.NONE, PlaylistCloudKind.ACCOUNT -> null
         PlaylistCloudKind.FOLDER -> preferences.folder.takeIf(String::isNotBlank)?.let { FolderPlaylistCloud(Paths.get(it)) }
         PlaylistCloudKind.PHONE_FOLDER -> preferences.folder.takeIf(String::isNotBlank)?.let { folder -> phoneFolder?.invoke(folder) }
         PlaylistCloudKind.GOOGLE_DRIVE -> if (tokens() == null) null else GoogleDrivePlaylistCloud(accessToken = ::googleAccessToken)
     }
 
     private fun publishLocation() {
-        val cloud = runCatching { cloud() }.getOrNull()
+        val location = if (preferences.kind == PlaylistCloudKind.ACCOUNT) t("your Noctorium account") else runCatching { cloud() }.getOrNull()?.description
         mutableState.update {
             it.copy(
                 kind = preferences.kind,
-                location = cloud?.description,
+                location = location,
                 googleSignedIn = tokens() != null,
                 googleAppReady = googleApp()?.ready == true,
                 problem = if (preferences.kind == PlaylistCloudKind.GOOGLE_DRIVE && tokens() == null) t("Sign in to Google Drive to sync.") else it.problem,

@@ -1043,6 +1043,7 @@ class AppState(
         version = { playlistVersion.get() },
         apply = ::playlistsFromSync,
         phoneFolder = phonePlaylistFolder,
+        account = { withContext(Dispatchers.IO) { storedNoctoriumToken() }?.let(accountClient::playlistCloud) },
     )
     val library: StateFlow<LibraryState> = mutableLibrary.asStateFlow()
     // The hearts as last known, so a liked song shows its heart before the services have answered.
@@ -4756,10 +4757,30 @@ class AppState(
         )
     }
 
-    /** Where Noctorium playlists are kept: [kind], and the folder for a folder. */
+    /** Where Noctorium playlists are kept: [kind], and the folder for a folder. The account only once signed in to one. */
     fun setPlaylistCloud(kind: app.noctorium.playlists.PlaylistCloudKind, folder: String = "") {
-        updatePreferences { copy(playlistCloud = playlistCloud.copy(kind = kind, folder = folder.trim())) }
+        val account = if (kind == app.noctorium.playlists.PlaylistCloudKind.ACCOUNT) mutableAccount.value.user?.id ?: return else 0
+        updatePreferences { copy(playlistCloud = playlistCloud.copy(kind = kind, folder = folder.trim(), accountId = account)) }
         playlistSync.configure(mutableSettings.value.preferences.playlistCloud)
+    }
+
+    /** Stops keeping playlists on the account and deletes the copies there; where that fails, nothing changes and [playlistCloudProblem] says why. */
+    fun deletePlaylistsFromAccount() {
+        scope.launch {
+            val problem = playlistSync.forgetOnAccount()
+            mutablePlaylistCloudProblem.value = problem
+            if (problem == null) setPlaylistCloud(app.noctorium.playlists.PlaylistCloudKind.NONE)
+        }
+    }
+
+    private val mutablePlaylistCloudProblem = MutableStateFlow<String?>(null)
+    val playlistCloudProblem: StateFlow<String?> = mutablePlaylistCloudProblem.asStateFlow()
+
+    /** Playlists kept on an account stay with that one: signed out, or in to another, this device keeps them to itself. */
+    private fun playlistAccountIs(id: Long?) {
+        val cloud = mutableSettings.value.preferences.playlistCloud
+        if (cloud.kind != app.noctorium.playlists.PlaylistCloudKind.ACCOUNT) return
+        if (cloud.accountId == id) playlistSync.changedSoon() else setPlaylistCloud(app.noctorium.playlists.PlaylistCloudKind.NONE)
     }
 
     /** The listener's own Google OAuth client, for keeping Noctorium playlists in their Google Drive. */
@@ -7397,6 +7418,8 @@ class AppState(
     fun cancelNoctoriumVerification() = mutableAccount.update { it.copy(verification = null, message = null) }
 
     private suspend fun signedInToNoctorium(result: AccountResult.Success) {
+        // Before the new sign-in is kept: no sync in between may take one account's playlists to another.
+        playlistAccountIs(result.user.id)
         val kept = withContext(Dispatchers.IO) { runCatching { credentials.put(NOCTORIUM_TOKEN, result.token) } }
         kept.onFailure { problem ->
             // Everything the account does reads the token back from there, so without it this is not signed in.
@@ -7522,6 +7545,7 @@ class AppState(
         unreportedPlays.clear()
         mutableAccount.value = NoctoriumAccountState(message = t("Signed out of your Noctorium account."))
         sharedPlaylists.signedOut()
+        playlistAccountIs(null)
     }
 
     fun clearNoctoriumMessage() = mutableAccount.update { it.copy(message = null) }

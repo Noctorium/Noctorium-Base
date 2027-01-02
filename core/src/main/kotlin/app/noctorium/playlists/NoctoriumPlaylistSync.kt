@@ -11,10 +11,10 @@ import java.nio.file.Path
 
 /*
  * Noctorium playlists: the same playlist on every Noctorium the listener uses -- the desktop, the phone, Noctorium
- * Rust -- kept in storage the listener owns rather than on a server of ours. One file a playlist, in a folder
- * called "Noctorium Playlists": in a folder their Google Drive, OneDrive or Dropbox already syncs, a folder the
- * phone's own file picker reaches, or their Google Drive itself. Each device reads them all, takes what is newer,
- * and writes back what it changed. Noctorium Rust writes the same files, so the format is spelled out here and
+ * Rust -- kept where the listener chose: storage of their own, or, since 0.86, their Noctorium account. One file a
+ * playlist, in a folder called "Noctorium Playlists": in a folder their Google Drive, OneDrive or Dropbox already
+ * syncs, a folder the phone's own file picker reaches, or their Google Drive itself; the account keeps the same files
+ * ([AccountPlaylistCloud]). Each device takes what is newer there, and writes back what it changed. Noctorium Rust writes the same files, so the format is spelled out here and
  * nowhere else.
  */
 
@@ -75,12 +75,21 @@ interface PlaylistCloud {
     /** The names of the files in it. Throws when it cannot be reached. */
     suspend fun list(): List<String>
 
+    /**
+     * Every file without its title and songs, where the place can say when each was changed: only the ones newer there
+     * are then read. Null where the files have to be read to know, as in a folder.
+     */
+    suspend fun index(): List<NoctoriumPlaylistFile>? = null
+
     /** One file's text, or null when it is gone. Throws when it cannot be reached. */
     suspend fun read(name: String): String?
 
     /** Writes one file, replacing it. Throws when it cannot. */
     suspend fun write(name: String, text: String)
 }
+
+/** The place will not take this one playlist -- it is too big, or there is no room -- though it takes others. */
+class PlaylistRefused(message: String) : Exception(message)
 
 /** A folder on this computer -- one Google Drive, OneDrive, Dropbox or Syncthing syncs, typically. */
 class FolderPlaylistCloud(private val parent: Path) : PlaylistCloud {
@@ -110,6 +119,8 @@ data class PlaylistMerge(
     val local: List<LocalPlaylist>,
     val uploads: List<NoctoriumPlaylistFile>,
     val tombstones: Map<String, Long>,
+    /** Why a playlist could not be written there, when one was refused; the rest still were. */
+    val refused: String? = null,
 )
 
 /**
@@ -189,12 +200,29 @@ fun NoctoriumPlaylistFile.toLocal() = LocalPlaylist(
 /** Reads every Noctorium playlist in [cloud], merges them with this device's, and writes back what changed. */
 class NoctoriumPlaylistSync(private val cloud: PlaylistCloud, private val device: String) {
     suspend fun sync(local: List<LocalPlaylist>, tombstones: Map<String, Long>, nowMillis: Long = System.currentTimeMillis()): PlaylistMerge {
-        val remote = cloud.list().mapNotNull { name ->
+        val remote = cloud.index()?.let { newerIn(it, local, tombstones) } ?: cloud.list().mapNotNull { name ->
             if (NoctoriumPlaylistFile.idOf(name) == null) return@mapNotNull null
             cloud.read(name)?.let(NoctoriumPlaylistFile::decode)
         }
         val merge = mergeNoctoriumPlaylists(local, tombstones, remote, device, nowMillis)
-        merge.uploads.forEach { cloud.write(it.fileName, NoctoriumPlaylistFile.encode(it)) }
-        return merge
+        var refused: String? = null
+        // Deletions first: they make room for the rest.
+        merge.uploads.sortedBy { !it.deleted }.forEach {
+            try {
+                cloud.write(it.fileName, NoctoriumPlaylistFile.encode(it))
+            } catch (no: PlaylistRefused) {
+                refused = no.message
+            }
+        }
+        return merge.copy(refused = refused)
+    }
+
+    /** [index] with the songs of the ones changed there since they were here; the rest are compared by when alone. */
+    private suspend fun newerIn(index: List<NoctoriumPlaylistFile>, local: List<LocalPlaylist>, tombstones: Map<String, Long>): List<NoctoriumPlaylistFile> {
+        val here = tombstones + local.filter { it.synced }.associate { it.id to it.updatedAtMillisOrSeconds() }
+        return index.mapNotNull { kept ->
+            if (kept.deleted || kept.updatedAtMillis <= (here[kept.id] ?: Long.MIN_VALUE)) kept
+            else cloud.read(kept.fileName)?.let(NoctoriumPlaylistFile::decode)
+        }
     }
 }

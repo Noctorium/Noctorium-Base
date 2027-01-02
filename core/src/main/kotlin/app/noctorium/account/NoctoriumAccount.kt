@@ -47,6 +47,8 @@ data class NoctoriumUser(
     val shareListening: Boolean = true,
     /** Whether friends see what is playing in their Friends row, and may join the room it is played in. Off until switched on. */
     val friendsActivity: Boolean = false,
+    /** Whether people on other Noctorium servers can find this account. On unless turned off. */
+    val findable: Boolean = true,
     val friends: Int = 0,
     val followers: Int = 0,
     val following: Int = 0,
@@ -356,6 +358,9 @@ class NoctoriumAccountClient(
         }
     }
 
+    /** The listener's own playlists, kept with the account where they chose that. */
+    fun playlistCloud(token: String) = app.noctorium.playlists.AccountPlaylistCloud { method, path, body -> send(method, path, token, body) }
+
     suspend fun forgetSettings(token: String): Boolean = send("DELETE", "/api/account/settings", token)?.first in 200..299
 
     /** The friends who show what they play and are playing now, the latest first. */
@@ -522,6 +527,7 @@ class NoctoriumAccountClient(
             private = node["private"]?.jsonPrimitive?.contentOrNull == "true",
             shareListening = node["shareListening"]?.jsonPrimitive?.contentOrNull != "false",
             friendsActivity = node["friendsActivity"]?.jsonPrimitive?.contentOrNull == "true",
+            findable = node["findable"]?.jsonPrimitive?.contentOrNull != "false",
             friends = count("friends"),
             followers = count("followers"),
             following = count("following"),

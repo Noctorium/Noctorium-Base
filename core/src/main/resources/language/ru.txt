@@ -96,8 +96,8 @@
 A clean bar in the theme's colours, in place of the one your desktop puts on windows. Off gives you your desktop's back. The Glass theme always draws its own.	Чистая полоса в цветах темы вместо той, что рисует ваш рабочий стол. Если выключить, вернётся заголовок рабочего стола. Тема «Стекло» всегда рисует свой.
 A clean bar in the theme's colours, or the one your desktop puts on windows.	Чистая полоса в цветах темы или та, что рисует ваш рабочий стол.
 A MusicKit developer token you made with a key from your own Apple Developer account. It is kept in this phone's secure store and never shown again.	Токен разработчика MusicKit, сделанный ключом из вашего аккаунта Apple Developer. Хранится в защищённом хранилище телефона и больше не показывается.
-A Noctorium playlist is on every device you use Noctorium on -- this computer, your phone, Noctorium Rust -- kept in storage of your own rather than on a server. A local playlist stays on this computer. You choose which when you make one, and can change it from the playlist's menu.	Плейлист Noctorium есть на каждом вашем устройстве с Noctorium — на этом компьютере, на телефоне, в Noctorium Rust — и лежит в вашем собственном хранилище, а не на сервере. Местный плейлист остаётся на этом компьютере. Вы выбираете при создании и можете изменить это в меню плейлиста.
-A Noctorium playlist is on every device you use Noctorium on -- this phone, your computer, Noctorium Rust -- kept in storage of your own. A local playlist stays on this phone. You choose which when you make one.	Плейлист Noctorium есть на каждом вашем устройстве с Noctorium — на этом телефоне, на компьютере, в Noctorium Rust — и лежит в вашем собственном хранилище. Местный плейлист остаётся на этом телефоне. Вы выбираете при создании.
+A Noctorium playlist is on every device you use Noctorium on: this computer, your phone, Noctorium Rust. You choose below where they are kept. A local playlist stays on this computer. You choose which when you make one, and can change it from the playlist's menu.	Плейлист Noctorium есть на каждом вашем устройстве с Noctorium: на этом компьютере, на телефоне, в Noctorium Rust. Где их хранить, вы выбираете ниже. Местный плейлист остаётся на этом компьютере. Вы выбираете при создании и можете изменить это в меню плейлиста.
+A Noctorium playlist is on every device you use Noctorium on: this phone, your computer, Noctorium Rust. You choose below where they are kept. A local playlist stays on this phone. You choose which when you make one.	Плейлист Noctorium есть на каждом вашем устройстве с Noctorium: на этом телефоне, на компьютере, в Noctorium Rust. Где их хранить, вы выбираете ниже. Местный плейлист остаётся на этом телефоне. Вы выбираете при создании.
 A YouTube, YouTube Music, SoundCloud, Spotify or other music link pasted into the search box plays at once, with no need for the Link page. Off: a link is searched for like anything else.	Ссылка на YouTube, YouTube Music, SoundCloud, Spotify или другую музыку, вставленная в поиск, играет сразу, без страницы «Ссылка». Если выключить, ссылка ищется как обычный текст.
 A backup code	Резервный код
 A bar for each part of the sound, from the bass up, moving with the music.	Столбик для каждой части звука, от басов вверх, движется вместе с музыкой.
@@ -1416,7 +1416,7 @@ In your Spotify app, on this phone, a computer or a speaker, rather than matched
 In your Spotify app, which has to be open on this phone, a computer or a speaker. Off, they play matched on YouTube Music.	В вашем приложении Spotify, которое должно быть открыто на этом телефоне, компьютере или колонке. Если выключить, песни подбираются на YouTube Music.
 In your library	В вашей медиатеке
 In your library with Spotify's playlists, and kept in step with Spotify.	В медиатеке рядом с плейлистами Spotify и обновляется вместе со Spotify.
-In {0}	Где: {0}
+In {0}	В {0}
 In {0}{1}	В {0}{1}
 Indie electronic	Инди-электроника
 Ink on cream paper.	Чернила на кремовой бумаге.
@@ -2373,8 +2373,8 @@ Playlists could not be loaded	Не удалось загрузить плейл�
 Playlists from YouTube Music, SoundCloud and the rest	Плейлисты с YouTube Music, SoundCloud и остальных
 Playlists from {0}	Плейлисты из {0}
 Playlists in the sidebar	Плейлисты на боковой панели
-Playlists on every device you use Noctorium on, kept in a synced folder or your Google Drive.	Плейлисты на каждом устройстве с Noctorium; хранятся в синхронизируемой папке или на вашем Google Диске.
-Playlists on every device you use Noctorium on, kept in your Google Drive or a folder.	Плейлисты на каждом устройстве с Noctorium; хранятся на вашем Google Диске или в папке.
+Playlists on every device you use Noctorium on, kept on your Noctorium account, in a synced folder or your Google Drive.	Плейлисты на каждом устройстве с Noctorium; хранятся в аккаунте Noctorium, в синхронизируемой папке или на вашем Google Диске.
+Playlists on every device you use Noctorium on, kept on your Noctorium account, in your Google Drive or a folder.	Плейлисты на каждом устройстве с Noctorium; хранятся в аккаунте Noctorium, на вашем Google Диске или в папке.
 Playlists you made or imported here, and playlists from your accounts and the links you follow.	Плейлисты, созданные или импортированные здесь, и плейлисты из ваших аккаунтов и ссылок.
 Playlists you own on a connected service appear here.	Здесь появятся ваши плейлисты с подключённых сервисов.
 Plays it	Играет его
@@ -4453,3 +4453,16 @@ yt-dlp, as Noctorium has always used. The default.	yt-dlp, как и всегд�
 ⌃, ⌥ and ⌘	⌃, ⌥ и ⌘
 ⌘, ⌃ or ⌥	⌘, ⌃ или ⌥
 ♪ Instrumental track ♪	♪ Инструментальная песня ♪
+With your Noctorium account, on its server. Nothing to set up: choose it on each device you are signed in on. Up to 300 playlists and 5 MB.	В вашем аккаунте Noctorium, на его сервере. Настраивать ничего не нужно: выберите это на каждом устройстве, где вы вошли. До 300 плейлистов и 5 МБ.
+With your Noctorium account, on its server. Sign in to your account first, in Settings › Noctorium account.	В вашем аккаунте Noctorium, на его сервере. Сначала войдите в аккаунт: Настройки › Аккаунт Noctorium.
+your Noctorium account	вашем аккаунте Noctorium
+Let people on other servers find me	Меня можно найти с других серверов
+Soon other people can run Noctorium servers of their own. People there will be able to find your name, username and picture.	Скоро другие люди смогут запускать свои серверы Noctorium. Там смогут найти ваше имя, имя пользователя и картинку.
+Sign in to your Noctorium account to sync.	Войдите в аккаунт Noctorium, чтобы синхронизировать.
+Your sign-in has ended. Sign in to your Noctorium account again to sync.	Срок входа истёк. Войдите в аккаунт Noctorium снова, чтобы синхронизировать.
+The Noctorium service cannot keep playlists yet. Try again later.	Сервис Noctorium пока не умеет хранить плейлисты. Попробуйте позже.
+Stop keeping playlists on your account?	Больше не хранить плейлисты в аккаунте?
+Your playlists stay on this computer either way. If you delete the copies on your account, another device that still uses it puts its own back.	Плейлисты в любом случае останутся на этом компьютере. Если удалить копии из аккаунта, другое устройство, которое им ещё пользуется, вернёт туда свои.
+Your playlists stay on this phone either way. If you delete the copies on your account, another device that still uses it puts its own back.	Плейлисты в любом случае останутся на этом телефоне. Если удалить копии из аккаунта, другое устройство, которое им ещё пользуется, вернёт туда свои.
+Stop, keep the copies	Оставить копии
+Stop and delete them	Удалить копии

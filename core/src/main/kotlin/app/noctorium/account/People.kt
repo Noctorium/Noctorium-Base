@@ -62,6 +62,9 @@ data class PersonTrack(
     val provider: String? = null,
 )
 
+/** Under the switch of [NoctoriumUser.findable], in every player. */
+val FINDABLE_ABOUT: String get() = t("Soon other people can run Noctorium servers of their own. People there will be able to find your name, username and picture.")
+
 /** Under the switch of [NoctoriumUser.friendsActivity], in every player. */
 val FRIENDS_ACTIVITY_ABOUT: String get() = t("On their Home, while it plays. If you are listening together, they can join your room from there. Friends are people who follow each other.")
 
