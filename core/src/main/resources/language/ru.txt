@@ -4493,4 +4493,6 @@ To have them on all your devices, choose where they are kept in Settings › Noc
 Type the server's address, like music.example.com.	Введите адрес сервера, например music.example.com.
 Use another server	Другой сервер
 Use this server	Использовать этот сервер
+Which Noctorium server you sign in to: Noctorium's own, or one somebody else runs.	На какой сервер Noctorium вы входите: собственный сервер Noctorium или чей-то ещё.
+while you are signed out	пока вы не вошли
 {0} could not be reached. Check the address and your connection.	Не удалось связаться с {0}. Проверьте адрес и подключение к интернету.
