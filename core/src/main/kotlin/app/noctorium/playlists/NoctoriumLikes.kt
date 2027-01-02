@@ -73,8 +73,8 @@ fun LocalPlaylist.liked(track: Track, now: Long = System.currentTimeMillis()): L
     val part = part()
     val key = likesKey(track)
     if (key in part.at) return this
-    // Later than the unliking it undoes, whichever device's clock that was by.
-    val at = maxOf(now, (part.gone[key] ?: 0) + 1)
+    // Later than the unliking it undoes and than every song there, whichever device's clock those were by: it goes on top.
+    val at = maxOf(now, (part.gone[key] ?: 0) + 1, (part.at.values.maxOrNull() ?: 0) + 1)
     return with(tracks.associateBy(::likesKey) + (key to track), part.at + (key to at), part.gone - key, now)
 }
 

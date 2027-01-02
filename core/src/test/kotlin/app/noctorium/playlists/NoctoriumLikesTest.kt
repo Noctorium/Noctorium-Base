@@ -20,6 +20,13 @@ class NoctoriumLikesTest {
     private fun all(vararg tracks: Track) = ServiceLikes(tracks.toList(), complete = true)
     private val LocalPlaylist.names get() = tracks.map { it.title }
 
+    /** Two hearts can land in one millisecond, and another device's clock can be ahead. */
+    @Test
+    fun `a song liked now goes on top, whatever the clocks say`() {
+        val likes = emptyLikes().liked(yt("b"), now).liked(yt("z"), now).liked(yt("a"), now - 60_000)
+        assertEquals(listOf("a", "z", "b"), likes.tracks.map { it.id })
+    }
+
     @Test
     fun `the first time two services end up one in another, each in its own order`() {
         val (first) = emptyLikes().withService(all(yt("y1"), yt("y2"), yt("y3")), "me", null, now = now)
