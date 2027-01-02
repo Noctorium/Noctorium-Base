@@ -1,5 +1,6 @@
 package app.noctorium.together
 
+import app.noctorium.account.NoctoriumServer
 import app.noctorium.language.t
 import app.noctorium.net.Http
 import kotlinx.coroutines.Dispatchers
@@ -28,20 +29,29 @@ class TogetherClient(
     private val http: Http = Http(),
     private val streams: OkHttpClient = Http.shared,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Whether a sign-in is for that server: leaving a room can be sent after the listener has moved to another. */
+    private val belongs: (token: String, server: NoctoriumServer?) -> Boolean = { _, _ -> true },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Where the rooms are of a server somebody else runs, when the listener is on one. */
-    @Volatile var elsewhere: String? = null
+    /** A server somebody else runs, when the listener is on one. */
+    @Volatile var server: NoctoriumServer? = null
 
-    val address: String get() = elsewhere ?: baseUrl
+    val address: String get() = addressFor(null)
+
+    /** Where to ask, with [token] when there is one. */
+    private fun addressFor(token: String?): String {
+        val at = server
+        if (token != null && !belongs(token, at)) throw TogetherRefused(t("Sign in to your Noctorium account to listen together."), over = true)
+        return at?.together ?: baseUrl
+    }
 
     private suspend fun ask(method: String, path: String, token: String?, body: String? = null): JsonObject {
         val headers = buildMap {
             put("Accept", "application/json")
             token?.let { put("Authorization", "Bearer $it") }
         }
-        val reply = http.send(address + path, method, headers, body = body, timeoutSeconds = 12)
+        val reply = http.send(addressFor(token) + path, method, headers, body = body, timeoutSeconds = 12)
         if (reply.status == Http.UNREACHABLE) throw IOException(t("The room could not be reached. Check your connection."))
         val said = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
         if (!reply.ok) {
@@ -87,7 +97,7 @@ class TogetherClient(
     /** Joins [code] and tells [onView] of the room at each change, until the server ends the stream. */
     suspend fun listen(token: String, code: String, onView: suspend (RoomView) -> Unit): Unit = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("$address/api/rooms/$code/events")
+            .url("${addressFor(token)}/api/rooms/$code/events")
             .header("Authorization", "Bearer $token")
             .header("Accept", "text/event-stream")
             .build()

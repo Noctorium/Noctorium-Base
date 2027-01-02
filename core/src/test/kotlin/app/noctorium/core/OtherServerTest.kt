@@ -1,5 +1,7 @@
 package app.noctorium.core
 
+import app.noctorium.together.TogetherClient
+import app.noctorium.together.TogetherRefused
 import app.noctorium.account.NoctoriumAccountClient
 import app.noctorium.account.NoctoriumServer
 import app.noctorium.account.ServerAnswer
@@ -21,6 +23,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -110,6 +114,28 @@ class OtherServerTest {
         }
         assertTrue(ours.asked.none { it.second == other.token }, ours.asked.toString())
         assertTrue(other.asked.none { it.second == ours.token }, other.asked.toString())
+    }
+
+    /** A request made while signed in, sent after the listener signed out and moved. */
+    @Test
+    fun `a sign-in goes to its own server alone, for the account and for rooms`() = runBlocking {
+        fun at(service: Service) = "http://${service.address}".let { NoctoriumServer(service.name, null, it, it, "$it/together", "open") }
+        val account = NoctoriumAccountClient("http://${ours.address}")
+        val rooms = TogetherClient("http://${ours.address}/together", belongs = account::belongs)
+        account.logIn("ada@example.com", "long enough password")
+        assertNotNull(account.whoAmI(ours.token))
+        account.server = at(other)
+        rooms.server = at(other)
+        assertNull(account.whoAmI(ours.token))
+        assertFailsWith<TogetherRefused> { rooms.leave(ours.token, "ABCDEF") }
+        assertFailsWith<TogetherRefused> { rooms.listen(ours.token, "ABCDEF") {} }
+        assertTrue(other.asked.isEmpty(), other.asked.toString())
+        account.logIn("ada@example.com", "long enough password")
+        assertNotNull(account.whoAmI(other.token))
+        account.server = null
+        assertNotNull(account.whoAmI(ours.token))
+        assertNull(account.whoAmI(other.token))
+        assertTrue(ours.asked.none { it.second == other.token }, ours.asked.toString())
     }
 
     /** With no connection at launch nobody is signed in, yet the sign-in is kept: it must not follow to another server. */

@@ -1221,7 +1221,7 @@ class AppState(
         }
     }
 
-    private val togetherClient = TogetherClient(listenUrl)
+    private val togetherClient = TogetherClient(listenUrl, belongs = accountClient::belongs)
     private val togetherManager = TogetherManager(togetherHost, ::storedNoctoriumToken, scope, togetherClient)
 
     /** The room this listener is in, with other people, hearing the same song at the same moment. */
@@ -7521,13 +7521,12 @@ class AppState(
         mutableServer.update { ServerChoice(it.current) }
     }
 
-    /** Signs in to [other] from now on, or to Noctorium's own with null. Only while signed out: an account is on one server. */
+    /** Signs in to [other] from now on, or to Noctorium's own with null. Only while signed out, and not in the middle of signing in: an account is on one server. */
     fun useServer(other: NoctoriumServer?) {
-        if (mutableAccount.value.signedIn) return
+        if (mutableAccount.value.signedIn || mutableAccount.value.busy) return
         mutableServer.update { it.copy(looking = true, problem = null) }
         scope.launch {
             // Nobody is signed in, but a sign-in may be kept from when the server before could not be reached.
-            val before = withContext(Dispatchers.IO) { storedNoctoriumToken() }
             cancelDeviceSignIn()
             signOutOfNoctorium()
             val kept = withContext(Dispatchers.IO) {
@@ -7542,13 +7541,13 @@ class AppState(
                 return@launch
             }
             clearNoctoriumMessage()
-            goToServer(other, before)
+            goToServer(other)
         }
     }
 
-    private fun goToServer(other: NoctoriumServer?, before: String? = null) {
-        accountClient.use(other, before)
-        togetherClient.elsewhere = other?.together
+    private fun goToServer(other: NoctoriumServer?) {
+        accountClient.server = other
+        togetherClient.server = other
         togetherManager.moved()
         mutableServer.value = ServerChoice(other)
     }
@@ -8175,7 +8174,9 @@ class AppState(
      */
     private fun storedNoctoriumToken(): String? {
         if (!serverKnown()) return null
-        runCatching { credentials.get(NOCTORIUM_TOKEN) }.getOrNull()?.takeIf(String::isNotBlank)?.let { return it }
+        // Before the reading: what is kept goes before the listener is on another server, so what is read is this one's.
+        val at = accountClient.server
+        runCatching { credentials.get(NOCTORIUM_TOKEN) }.getOrNull()?.takeIf(String::isNotBlank)?.let { return it.also { accountClient.belongs(it, at) } }
         for (legacy in LEGACY_NOCTORIUM_TOKENS) {
             val inherited = runCatching { credentials.get(legacy) }
                 .getOrNull()?.takeIf(String::isNotBlank) ?: continue

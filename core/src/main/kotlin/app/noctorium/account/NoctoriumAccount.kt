@@ -171,14 +171,15 @@ class NoctoriumAccountClient(
     private val json = Json { ignoreUnknownKeys = true }
 
     /** A server somebody else runs, when the listener is on one: asked for everything in place of Noctorium's own. */
-    @Volatile private var server: NoctoriumServer? = null
+    @Volatile var server: NoctoriumServer? = null
 
-    /** A sign-in of the server before: a request already on its way with it must not reach the new one. */
-    @Volatile private var notForHere: String? = null
+    /** Each sign-in and the server it is for, "" being Noctorium's own. A request made before a move can be sent after it. */
+    private val homes = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    fun use(other: NoctoriumServer?, before: String? = null) {
-        notForHere = before
-        server = other
+    /** Whether [token] may be sent to [at]. A sign-in not met before is [at]'s own from then on. */
+    fun belongs(token: String, at: NoctoriumServer?): Boolean {
+        val here = at?.account.orEmpty()
+        return (homes.putIfAbsent(token, here) ?: here) == here
     }
 
     /**
@@ -381,10 +382,11 @@ class NoctoriumAccountClient(
     /** One action of the account screen (see `/api/account/profile`): [fields] are sent as they are. */
     suspend fun changeProfile(token: String, action: String, fields: Map<String, String>): ProfileChange {
         val body = buildJsonObject { put("action", action); fields.forEach { (name, value) -> put(name, value) } }
+        val at = server
         val reply = send("POST", "/api/account/profile", token, body.toString()) ?: return ProfileChange(error = UNREACHABLE)
         val parsed = parse(reply.second)
         if (reply.first !in 200..299) return ProfileChange(error = refusal(reply, parsed))
-        return ProfileChange(token = parsed?.get("token")?.jsonPrimitive?.contentOrNull, deleted = action == "delete")
+        return ProfileChange(token = parsed?.get("token")?.jsonPrimitive?.contentOrNull?.also { belongs(it, at) }, deleted = action == "delete")
     }
 
     /** A new profile picture, sent as the JPEG itself. */
@@ -449,6 +451,7 @@ class NoctoriumAccountClient(
     }
 
     suspend fun pollDeviceSignIn(pollToken: String): DeviceSignInPoll {
+        val at = server
         val reply = send("GET", "/api/auth/device/poll?token=${java.net.URLEncoder.encode(pollToken, Charsets.UTF_8)}")
             ?: return DeviceSignInPoll.Unreachable
         val parsed = parse(reply.second)
@@ -458,7 +461,7 @@ class NoctoriumAccountClient(
                 val token = parsed?.get("token")?.jsonPrimitive?.contentOrNull
                 val user = parsed?.get("user")?.jsonObject?.let(::userFrom)
                 if (token.isNullOrBlank() || user == null) DeviceSignInPoll.Over(t("The service replied with something unexpected."))
-                else DeviceSignInPoll.SignedIn(AccountResult.Success(user, token))
+                else DeviceSignInPoll.SignedIn(AccountResult.Success(user, token.also { belongs(it, at) }))
             }
             in 500..599 -> DeviceSignInPoll.Unreachable
             else -> DeviceSignInPoll.Over(
@@ -503,6 +506,7 @@ class NoctoriumAccountClient(
     }
 
     private suspend fun authenticate(path: String, body: JsonObject): AccountResult {
+        val at = server
         val reply = send("POST", path, body = body.toString())
             ?: return AccountResult.Unreachable(t("Could not reach the Noctorium service."))
         val parsed = parse(reply.second)
@@ -522,6 +526,7 @@ class NoctoriumAccountClient(
         if (token.isNullOrBlank() || user == null) {
             return AccountResult.Unreachable(t("The service replied with something unexpected."))
         }
+        belongs(token, at)
         return AccountResult.Success(user, token)
     }
 
@@ -573,7 +578,7 @@ class NoctoriumAccountClient(
         // Listening goes to the stats server; signing in and everything else about the account, to the account server.
         val stats = listOf("/api/stats", "/api/plays", "/api/now-playing", "/api/scrobble").any { path == it || path.startsWith("$it?") }
         val other = server
-        if (token != null && token == notForHere) return null
+        if (!token.isNullOrBlank() && !belongs(token, other)) return null
         val reply = http.send(
             url = "${if (stats) other?.stats ?: baseUrl else other?.account ?: accountUrl}$path",
             method = method,
