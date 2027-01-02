@@ -109,6 +109,9 @@ class PersonalisationTest {
             HomeSection("b", "Your stream", ProviderType.SOUNDCLOUD, tracks = emptyList()),
             HomeSection("c", "Music videos", ProviderType.YOUTUBE_VIDEO, tracks = emptyList()),
         )
+        val own = listOf(NEW_RELEASES_ROWS, ON_THIS_DAY_ROWS).map { HomeSection(it, it, ProviderType.LOCAL, tracks = emptyList()) }
+        assertEquals(own, own.withoutHidden(HomePart.entries.toSet() - HomePart.NEW_RELEASES - HomePart.ON_THIS_DAY))
+        assertEquals(listOf(own[1]), own.withoutHidden(setOf(HomePart.NEW_RELEASES)))
         assertEquals(listOf("b"), rows.withoutHidden(setOf(HomePart.YOUTUBE_MUSIC)).map { it.id })
         assertEquals(listOf("a", "c"), rows.withoutHidden(setOf(HomePart.SOUNDCLOUD, HomePart.GREETING)).map { it.id })
         assertEquals(rows, rows.withoutHidden(emptySet()))

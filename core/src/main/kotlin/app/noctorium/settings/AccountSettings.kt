@@ -941,6 +941,11 @@ data class NoctoriumPreferences(
     val setupQuick: Boolean = true,
     /** The artists and moods the listener likes: see [Taste]. */
     val taste: Taste = Taste(),
+    /** The artists followed in Noctorium, whatever their service, whose new releases Home shows. */
+    @Serializable(with = app.noctorium.social.FollowedArtistsSerializer::class)
+    val followedArtists: List<app.noctorium.social.FollowedArtist> = emptyList(),
+    /** Whether a new release by one of them is said in a notification too. */
+    val announceReleases: Boolean = false,
     /** A playlist of songs not heard before, made again each Monday: see [app.noctorium.radio.Discovery]. */
     val discoverWeekly: Boolean = false,
     /** The week "Discover weekly" was last made for, as [app.noctorium.radio.Discovery.week] gives it. */

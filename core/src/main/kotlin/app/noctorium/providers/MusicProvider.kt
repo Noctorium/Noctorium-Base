@@ -21,5 +21,11 @@ interface MusicProvider {
      * quick listing leaves out.
      */
     suspend fun resolvePlaylistTracks(playlist: Playlist, from: Int, to: Int): List<Track> = emptyList()
+
+    /**
+     * The newest releases of the artist whose page is [artist], in as many rows as the service keeps them in -- albums,
+     * singles -- each newest first. Empty where there is no such list; throws when it could not be read.
+     */
+    suspend fun newestReleases(artist: Playlist): List<List<Playlist>> = emptyList()
 }
 

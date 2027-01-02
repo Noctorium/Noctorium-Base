@@ -139,6 +139,13 @@ class TidalClient internal constructor(
         return withArtists(items.filter { it.type() == TRACKS }.map { it.id() }, accessToken, country)
     }
 
+    /** An artist's newest releases, newest first. */
+    suspend fun newestAlbums(artistId: String, accessToken: String, country: String): List<Playlist> {
+        val albums = resources("$API/artists/${segment(artistId)}/relationships/albums?countryCode=${encode(country)}&include=albums", accessToken, 300)
+            .sortedByDescending { it.attributes().string("releaseDate").orEmpty() }
+        return withAlbumDetails(albums.take(NEWEST).map { it.id() }, accessToken, country)
+    }
+
     /** An artist's songs, most played first, opened the way an artist opens everywhere here. */
     suspend fun artistTracks(artistId: String, accessToken: String, country: String): List<Track> {
         val found = document("$API/artists/${segment(artistId)}?countryCode=${encode(country)}&include=tracks", accessToken)
@@ -346,6 +353,7 @@ class TidalClient internal constructor(
         /** The prefixes of the ids given to an album, an artist and an account's songs opened as a playlist. */
         const val ALBUM_PREFIX = "album:"
         const val ARTIST_PREFIX = "artist:"
+        private const val NEWEST = 20
         const val COLLECTION_TRACKS = "collection:tracks"
 
         const val TRACKS = "tracks"

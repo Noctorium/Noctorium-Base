@@ -114,6 +114,9 @@ class DeezerMusicProvider(
         else -> client.playlistTracks(playlist.id)
     }
 
+    override suspend fun newestReleases(artist: Playlist): List<List<Playlist>> =
+        listOf(client.newestAlbums(artist.id.removePrefix(DeezerClient.ARTIST_PREFIX)))
+
     /** The listing already carries covers and exact lengths; there is no second, fuller pass. */
     override suspend fun resolvePlaylistTracks(playlist: Playlist, from: Int, to: Int): List<Track> = emptyList()
 

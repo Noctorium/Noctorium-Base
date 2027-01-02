@@ -175,6 +175,12 @@ class DeezerClient internal constructor(
     suspend fun artistAlbums(artistId: String): List<Playlist> =
         list("$API/artist/${segment(artistId)}/albums?limit=$SEARCH_OTHERS").mapNotNull(::albumPlaylistOf)
 
+    /** An artist's newest releases, newest first: Deezer lists them in an order of its own. */
+    suspend fun newestAlbums(artistId: String): List<Playlist> =
+        pages("$API/artist/${segment(artistId)}/albums?limit=100", limit = 300)
+            .sortedByDescending { it.string("release_date").orEmpty() }
+            .mapNotNull(::albumPlaylistOf)
+
     /** Deezer's radio of songs like an artist's, which is what it plays after one of theirs. */
     suspend fun artistRadio(artistId: String): List<Track> =
         list("$API/artist/${segment(artistId)}/radio?limit=$RADIO").mapNotNull { trackOf(it) }

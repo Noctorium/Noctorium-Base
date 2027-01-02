@@ -35,7 +35,7 @@ object TravellingSettings {
         "density", "queueCovers", "seasons", "seasonApplied", "themeBeforeSeason", "miniPlayerSkin", "sidebar", "uiSounds",
         "likeIcon", "buttonShape", "playerButtonOrder", "customPlayerBar", "customNowPlaying", "savedLooks", "taste",
         "discoverWeekly", "hybridSearch", "playLinksFromSearch", "searchMode", "sleepFadeSeconds", "bandcampGenres", "discord",
-        "lyricsInLatin",
+        "lyricsInLatin", "followedArtists", "announceReleases",
     )
     internal val PHONE = setOf(
         "artworkShape", "navigationLabels", "keepScreenOn", "downloadOnWifiOnly", "dataSaver", "haptics", "swipeToChangeTrack",

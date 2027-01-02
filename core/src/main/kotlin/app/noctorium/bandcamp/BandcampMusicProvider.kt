@@ -195,6 +195,9 @@ class BandcampMusicProvider(
             .flatten()
     }
 
+    override suspend fun newestReleases(artist: Playlist): List<List<Playlist>> =
+        listOfNotNull(artist.id.removePrefix("$BAND:").toLongOrNull()?.let { client.band(it).releases.map(::releasePlaylist) })
+
     private suspend fun songRow(id: String, title: String, subtitle: String, slice: DiscoverSlice, tag: String?): HomeSection? {
         val items = discover(slice, tag) ?: return null
         val tracks = items.mapNotNull { item -> item.featured?.let { featuredTrack(item, it) } }

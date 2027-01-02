@@ -173,22 +173,88 @@ class SoundCloudLikeClient internal constructor(
                 LikeOutcome.UNCONFIRMED,
                 t("SoundCloud was slow to answer, so Noctorium is checking your likes to see whether it took it."),
             )
-            // 401 and 403 mean very different things and used to be reported identically, which hid the cause.
-            response.status == 401 -> LikeResult(
-                LikeOutcome.TOKEN_REJECTED,
-                t("SoundCloud rejected the session token (401). It has most likely expired — sign in again under Settings › SoundCloud.{0}", response.hint()),
-            )
-            response.status == 403 -> LikeResult(
-                LikeOutcome.FAILED,
-                t("SoundCloud refused the request (403), which usually means its bot protection stepped in rather than the sign-in being wrong.{0}", response.hint()),
-            )
-            // A 404 here usually means the client id has rotated rather than that the track is missing.
-            response.status == 404 -> LikeResult(
-                LikeOutcome.FAILED,
-                t("SoundCloud answered 404. Its public client id may have changed — try once more.{0}", response.hint()),
-            )
-            else -> LikeResult(LikeOutcome.FAILED, t("SoundCloud answered HTTP {0}.{1}", response.status, response.hint()))
+            else -> refusal(response)
         }
+    }
+
+    /** What a write SoundCloud turned down came back with, said so the listener can tell one cause from another. */
+    private fun refusal(response: LikeHttpResponse): LikeResult = when (response.status) {
+        // 401 and 403 mean very different things and used to be reported identically, which hid the cause.
+        401 -> LikeResult(
+            LikeOutcome.TOKEN_REJECTED,
+            t("SoundCloud rejected the session token (401). It has most likely expired — sign in again under Settings › SoundCloud.{0}", response.hint()),
+        )
+        403 -> LikeResult(
+            LikeOutcome.FAILED,
+            t("SoundCloud refused the request (403), which usually means its bot protection stepped in rather than the sign-in being wrong.{0}", response.hint()),
+        )
+        // A 404 here usually means the client id has rotated rather than that the track is missing.
+        404 -> LikeResult(
+            LikeOutcome.FAILED,
+            t("SoundCloud answered 404. Its public client id may have changed — try once more.{0}", response.hint()),
+        )
+        else -> LikeResult(LikeOutcome.FAILED, t("SoundCloud answered HTTP {0}.{1}", response.status, response.hint()))
+    }
+
+    /**
+     * Follows the profile numbered [profileId], or stops: `POST` and `DELETE me/followings/:id`, as SoundCloud's own
+     * website does it. The answer is a like's -- [LikeOutcome.LIKED] for followed, [LikeOutcome.UNLIKED] for not.
+     */
+    suspend fun setFollowing(
+        profileId: String,
+        token: String,
+        clientId: String?,
+        follow: Boolean,
+        cookies: String? = null,
+    ): LikeResult {
+        if (token.isBlank()) return LikeResult(LikeOutcome.NEEDS_TOKEN, t("Sign in to SoundCloud in Settings first."))
+        if (profileId.isBlank() || !profileId.all(Char::isDigit)) {
+            return LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Noctorium could not find their SoundCloud profile."))
+        }
+        if (clientId.isNullOrBlank()) {
+            return LikeResult(
+                LikeOutcome.FAILED,
+                t("Could not read SoundCloud's public client id, which its API requires. Check your connection and try again."),
+            )
+        }
+        val method = if (follow) "POST" else "DELETE"
+        val url = "https://api-v2.soundcloud.com/me/followings/$profileId?client_id=$clientId"
+        val response = browser.write(method, url, token) ?: try {
+            http.send(method, url, token, cookies)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return LikeResult(LikeOutcome.FAILED, t("Could not reach SoundCloud: {0}", error.message?.take(120)))
+        }
+        return when {
+            response.status in 200..299 -> LikeResult(if (follow) LikeOutcome.LIKED else LikeOutcome.UNLIKED, "")
+            response.status == BrowserReply.UNANSWERED -> LikeResult(LikeOutcome.UNCONFIRMED, t("SoundCloud did not answer in time."))
+            else -> refusal(response)
+        }
+    }
+
+    /**
+     * The numbers of the profiles the account [userId] follows, or null when SoundCloud could not say. The list is
+     * public, so it needs the site's client id and no session.
+     */
+    suspend fun followedIds(userId: String, clientId: String?): Set<String>? {
+        if (userId.isBlank() || clientId.isNullOrBlank()) return null
+        val found = LinkedHashSet<String>()
+        var url: String? = "https://api-v2.soundcloud.com/users/$userId/followings?limit=$LIKES_PAGE&client_id=$clientId"
+        var pages = 0
+        while (url != null && pages++ < MAX_LIKE_PAGES) {
+            val response = try {
+                http.send("GET", url, token = "")
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                return null
+            }
+            if (response.status !in 200..299) return null
+            found += parseLikedIds(response.body).filter { it.all(Char::isDigit) }
+            url = nextPageOf(response.body)?.let { withClientId(it, clientId) }?.takeIf { it != url }
+        }
+        return found
     }
 
     /**

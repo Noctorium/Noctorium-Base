@@ -166,6 +166,12 @@ class SpotifyMusicProvider(
             .flatten()
     }
 
+    /** Their albums and their singles apart: asked for together, a page of ten is all albums and no new single is on it. */
+    override suspend fun newestReleases(artist: Playlist): List<List<Playlist>> {
+        val token = accessToken() ?: return emptyList()
+        return listOf("album", "single").map { client.artistAlbums(artist.id.removePrefix(SpotifyClient.ARTIST_PREFIX), token, it).orThrow() }
+    }
+
     /** Null when Spotify is simply not set up, which is silence rather than a failure. */
     private suspend fun accessToken(): String? = when (val ready = access.access()) {
         is SpotifyAccess.Access.Ready -> ready.accessToken

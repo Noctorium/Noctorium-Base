@@ -116,6 +116,12 @@ class AppleMusicClient internal constructor(
         pages("$API/catalog/${segment(storefront)}/artists/${segment(artistId)}/view/top-songs?limit=$TOP_SONGS", userToken = null, limit = TOP_SONGS * 2)
             .mapNotNull { songOf(it, storefront) }
 
+    /** An artist's albums, singles and EPs, newest first. */
+    suspend fun newestAlbums(artistId: String, storefront: String): List<Playlist> =
+        pages("$API/catalog/${segment(storefront)}/artists/${segment(artistId)}/albums?limit=$PAGE", userToken = null, limit = 300)
+            .sortedByDescending { it.attributes().string("releaseDate").orEmpty() }
+            .mapNotNull { albumPlaylistOf(it, storefront) }
+
     /** What is most played in [storefront]: songs, albums and playlists. */
     suspend fun charts(storefront: String): AppleMusicCharts {
         val results = read("$API/catalog/${segment(storefront)}/charts?types=songs,albums,playlists&limit=$CHART")?.get("results") as? JsonObject

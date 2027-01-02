@@ -94,6 +94,9 @@ class TidalMusicProvider(
         else -> catalogue { token -> client.playlistTracks(playlist.id, token, country()) } ?: unreadable()
     }
 
+    override suspend fun newestReleases(artist: Playlist): List<List<Playlist>> =
+        listOfNotNull(catalogue { token -> client.newestAlbums(artist.id.removePrefix(TidalClient.ARTIST_PREFIX), token, country()) })
+
     /**
      * What opening something says when there is no way to read Tidal at all: a search finds nothing quietly, but
      * a song or an album asked for by name is owed the reason.

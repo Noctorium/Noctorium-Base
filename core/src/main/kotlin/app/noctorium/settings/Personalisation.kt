@@ -291,6 +291,8 @@ enum class HomePart(displayName: String, description: String) {
     PINNED("Pinned", "What you pinned to Home."),
     RECENT("Played lately", "What you played last."),
     FRIENDS("Friends", "What your friends are playing, when they show it."),
+    NEW_RELEASES("New releases", "New songs and albums from the artists you follow."),
+    ON_THIS_DAY("On this day", "What you played a month and a year ago today."),
     YOUTUBE_MUSIC("From YouTube Music", "Its mixes and suggestions for you."),
     SOUNDCLOUD("From SoundCloud", "Your stream and its suggestions."),
     BANDCAMP("From Bandcamp", "Best-sellers, new releases and the genres you picked."),
@@ -306,6 +308,15 @@ enum class HomePart(displayName: String, description: String) {
     val description: String get() = t(descriptionInEnglish)
 }
 
+/** How the ids of Home's own rows begin, the ones that are no service's: see [withoutHidden]. */
+const val OWN_ROWS = "noctorium:"
+const val NEW_RELEASES_ROWS = "${OWN_ROWS}new:"
+const val ON_THIS_DAY_ROWS = "${OWN_ROWS}day:"
+
+/** The parts of Home that are Noctorium's own or the listener's, rather than a service's rows. */
+val OWN_HOME_PARTS: Set<HomePart> =
+    setOf(HomePart.GREETING, HomePart.PINNED, HomePart.RECENT, HomePart.FRIENDS, HomePart.NEW_RELEASES, HomePart.ON_THIS_DAY)
+
 /** Home's suggested rows, without the ones from a service the listener put away. */
 fun List<HomeSection>.withoutHidden(hidden: Set<HomePart>): List<HomeSection> = filterNot { section ->
     when (section.provider) {
@@ -316,6 +327,7 @@ fun List<HomeSection>.withoutHidden(hidden: Set<HomePart>): List<HomeSection> = 
         ProviderType.DEEZER -> HomePart.DEEZER in hidden
         ProviderType.TIDAL -> HomePart.TIDAL in hidden
         ProviderType.APPLE_MUSIC -> HomePart.APPLE_MUSIC in hidden
-        else -> false
+        else -> (HomePart.NEW_RELEASES in hidden && section.id.startsWith(NEW_RELEASES_ROWS)) ||
+            (HomePart.ON_THIS_DAY in hidden && section.id.startsWith(ON_THIS_DAY_ROWS))
     }
 }

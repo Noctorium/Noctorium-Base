@@ -265,8 +265,8 @@ class SpotifyClient internal constructor(
     }
 
     /** An artist's albums and singles, newest first. Spotify gives an app ten at a time. */
-    suspend fun artistAlbums(artistId: String, accessToken: String): SpotifyRead<List<Playlist>> {
-        val url = "$API/artists/${encodePathSegment(artistId)}/albums?include_groups=album,single&limit=$SEARCH_LIMIT"
+    suspend fun artistAlbums(artistId: String, accessToken: String, groups: String = "album,single"): SpotifyRead<List<Playlist>> {
+        val url = "$API/artists/${encodePathSegment(artistId)}/albums?include_groups=$groups&limit=$SEARCH_LIMIT"
         return when (val page = read(url, accessToken)) {
             is SpotifyRead.Ok -> SpotifyRead.Ok(
                 (page.value["items"] as? JsonArray).orEmptyArray().mapNotNull { (it as? JsonObject)?.let(::albumPlaylistOf) },

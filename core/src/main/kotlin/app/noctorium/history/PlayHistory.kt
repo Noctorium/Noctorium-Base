@@ -346,6 +346,23 @@ fun historyByDay(
 }
 
 /**
+ * What was played on [date] in [zone], each song once and the latest first, for Home's On this day. Radio stations are
+ * left out: what one plays today is not what it played then.
+ */
+fun songsPlayedOn(date: LocalDate, entries: List<HistoryEntry>, zone: ZoneId = ZoneId.systemDefault()): List<Track> =
+    entries
+        .filter { it.track.provider != app.noctorium.domain.ProviderType.RADIO && Instant.ofEpochMilli(it.playedAt).atZone(zone).toLocalDate() == date }
+        .map { it.track }
+        .distinctBy { it.queueKey }
+
+/**
+ * The same date a month and a year before [today]. A date those do not have -- the 31st in a shorter month, 29 February
+ * -- is left out rather than moved to the day beside it.
+ */
+fun onThisDayDates(today: LocalDate): Pair<LocalDate?, LocalDate?> =
+    today.minusMonths(1).takeIf { it.dayOfMonth == today.dayOfMonth } to today.minusYears(1).takeIf { it.dayOfMonth == today.dayOfMonth }
+
+/**
  * What the history calls a day: "Today", "Yesterday", the day of the week for the rest of the last week, and the
  * date after that -- "Thursday 2 October", with the year once it is not this one. In English, as the rest of
  * Noctorium is.

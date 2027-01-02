@@ -65,6 +65,11 @@ import app.noctorium.playlists.SmartPlaylists
 import app.noctorium.playlists.SmartRules
 import app.noctorium.radio.Mood
 import app.noctorium.radio.Discovery
+import app.noctorium.radio.FoundRelease
+import app.noctorium.radio.NewReleases
+import app.noctorium.radio.Release
+import app.noctorium.radio.ReleaseBook
+import app.noctorium.radio.ReleaseBookRepository
 import app.noctorium.radio.interleave
 import app.noctorium.radio.RadioMix
 import app.noctorium.playlists.RecentTracksRepository
@@ -79,6 +84,8 @@ import app.noctorium.library.edited
 import app.noctorium.library.withEdit
 import app.noctorium.history.HistoryEntry
 import app.noctorium.history.PlayHistory
+import app.noctorium.history.onThisDayDates
+import app.noctorium.history.songsPlayedOn
 import app.noctorium.playback.SegmentSkipper
 import app.noctorium.playback.SponsorBlockClient
 import app.noctorium.playlists.shareableText
@@ -98,7 +105,10 @@ import app.noctorium.social.SoundCloudClientIdProvider
 import app.noctorium.social.SoundCloudPlaylistClient
 import app.noctorium.social.secretOf
 import app.noctorium.social.InnertubeKeyProvider
-import app.noctorium.social.YouTubeArtist
+import app.noctorium.social.ArtistFollow
+import app.noctorium.social.FollowedArtist
+import app.noctorium.social.KnownFollow
+import app.noctorium.social.followedArtistOf
 import app.noctorium.social.YouTubePlaylistDetails
 import app.noctorium.social.YouTubeSignIn
 import app.noctorium.social.cookieHeaderFor
@@ -346,6 +356,8 @@ data class ArtistDetails(
      * Each row's cards open as playlists do.
      */
     val sections: List<HomeSection> = emptyList(),
+    /** Who they are to follow, and what the account on their service says of it; null where there is nobody to follow. */
+    val follow: KnownFollow? = null,
 ) {
     /** "7.22M followers", "783K followers", or null. */
     val followersLine: String? get() = followers?.let { t("{0} followers", compactFollowers(it)) } ?: followersText?.let { t("{0} followers", it) }
@@ -650,6 +662,8 @@ class AppState(
     private val accountProbe: SessionProbe = UncheckedSession,
     private val playlistRepository: LocalPlaylistRepository = LocalPlaylistRepository(),
     private val recentRepository: RecentTracksRepository = RecentTracksRepository(),
+    /** What the artists followed had at the last look, kept on this device. See [NewReleases]. */
+    private val releaseBooks: ReleaseBookRepository = ReleaseBookRepository(),
     private val pinnedRepository: PinnedTracksRepository = PinnedTracksRepository(),
     /** What has been played here, kept on this device and nowhere else. See [PlayHistory]. */
     private val playHistory: PlayHistory = PlayHistory(),
@@ -1245,10 +1259,28 @@ class AppState(
     // the order it is written, and one declared further down is still null when a watcher started in init
     // first reaches for it -- which is how the artist watcher crashed the moment the desktop opened.
     private val youTubeRefresh = YouTubeSessionRefresh()
-    private val mutableArtistFollow = MutableStateFlow<YouTubeArtist?>(null)
+    private val playingFollow = MutableStateFlow<KnownFollow?>(null)
+    private val followedArtists = mutableSettings.map { it.preferences.followedArtists }.distinctUntilChanged()
 
-    /** The artist of the YouTube song that is playing, and whether the account follows them. Null until known. */
-    val artistFollow: StateFlow<YouTubeArtist?> = mutableArtistFollow.asStateFlow()
+    /** The artist of the YouTube or SoundCloud song that is playing, and whether they are followed. Null until known. */
+    val artistFollow: StateFlow<ArtistFollow?> = combine(playingFollow, followedArtists) { known, followed -> known?.shown(followed) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The same of the artist whose page is open. */
+    val openArtistFollow: StateFlow<ArtistFollow?> =
+        combine(mutableLibrary.map { it.openArtist?.follow }.distinctUntilChanged(), followedArtists) { known, followed -> known?.shown(followed) }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The SoundCloud profiles the account follows, and when they were read. */
+    @Volatile private var knownSoundCloudFollows: Pair<Long, Set<String>>? = null
+
+    /** Read from its file by the first look. */
+    @Volatile private var releaseBook: ReleaseBook? = null
+    private val releasesLook = Mutex()
+    private val mutableReleaseNews = MutableSharedFlow<List<FoundRelease>>(extraBufferCapacity = 4)
+
+    /** What was just found to be new from the artists followed, for a notification. Silent unless those are switched on. */
+    val releaseNews: SharedFlow<List<FoundRelease>> = mutableReleaseNews.asSharedFlow()
 
     /**
      * The stream widgets' server, which follows their setting: see [streamWidgets]. Declared up here with the rest of
@@ -1346,6 +1378,12 @@ class AppState(
             while (true) {
                 checkForUpdatesIfDue()
                 delay(UpdateClock.LOOK_MS)
+            }
+        }
+        if (refreshAtLaunch) scope.launch {
+            while (true) {
+                runCatching { lookForNewReleases() }
+                delay(RELEASES_LOOK_MS)
             }
         }
         // Reading the stored refresh token decrypts through PowerShell, so it stays off the launch path.
@@ -3010,7 +3048,10 @@ class AppState(
             it.copy(
                 openPlaylist = playlist,
                 openArtist = if (playlist.isArtistPage()) {
-                    ArtistDetails(playlist.title, playlist.provider, picture = playlist.artworkUrl, pageUrl = artistPageUrl(playlist))
+                    ArtistDetails(
+                        playlist.title, playlist.provider, picture = playlist.artworkUrl, pageUrl = artistPageUrl(playlist),
+                        follow = followedArtistOf(playlist)?.let { artist -> KnownFollow(artist, followsReachAccount(artist.provider)) },
+                    )
                 } else {
                     null
                 },
@@ -3898,36 +3939,129 @@ class AppState(
     private fun observeArtistFollow() {
         scope.launch {
             playback
-                .map { it.track?.takeIf { track -> track.provider in YOUTUBE_PROVIDERS } }
+                .map { it.track?.takeIf { track -> track.provider in YOUTUBE_PROVIDERS || track.provider == ProviderType.SOUNDCLOUD } }
                 .distinctUntilChanged { old, new -> old?.queueKey == new?.queueKey }
                 .collectLatest { track ->
-                    mutableArtistFollow.value = null
-                    track ?: return@collectLatest
-                    val session = youTubeSession()?.takeIf { it.sapisid != null } ?: return@collectLatest
-                    mutableArtistFollow.value = youTubeMusic.artistOf(track.id, session)
+                    playingFollow.value = null
+                    val page = track?.artists?.firstOrNull()?.let { artistPageOf(it, track) } ?: return@collectLatest
+                    val artist = followedArtistOf(page) ?: return@collectLatest
+                    if (artist.provider == ProviderType.SOUNDCLOUD) {
+                        val reaches = followsReachAccount(artist.provider)
+                        playingFollow.value = KnownFollow(artist, reaches)
+                        if (!reaches || artist.page == null) return@collectLatest
+                        val id = soundCloudAccount.userProfile(artist.page, soundCloudClientIds.clientId())?.id ?: return@collectLatest
+                        val follows = soundCloudFollows(id)
+                        playingFollow.update { it?.learning(KnownFollow(artist.copy(id = id), true, follows)) }
+                    } else {
+                        // Signed in, the song's own byline names the artist, which an upload's channel often is not.
+                        val session = youTubeSession()?.takeIf { it.sapisid != null }
+                        if (session == null) {
+                            if (track.provider == ProviderType.YOUTUBE_MUSIC) playingFollow.value = KnownFollow(artist, reachesAccount = false)
+                            return@collectLatest
+                        }
+                        playingFollow.value = youTubeMusic.artistOf(track.id, session)?.let {
+                            KnownFollow(FollowedArtist(ProviderType.YOUTUBE_MUSIC, it.name, it.channelId), reachesAccount = true, onAccount = it.following)
+                        }
+                    }
                 }
         }
     }
 
-    /** Follows the playing song's artist on YouTube Music, or stops. Shown as done at once, undone if refused. */
+    /** Whether following on [provider] reaches the listener's own account there, rather than only Noctorium. */
+    private fun followsReachAccount(provider: ProviderType): Boolean = when (provider) {
+        ProviderType.SOUNDCLOUD -> mutableLikes.value.soundCloudReady
+        ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> mutableLikes.value.youTubeReady
+        else -> false
+    }
+
+    /** Whether the SoundCloud account follows the profile numbered [id]; null when it could not be read. */
+    private suspend fun soundCloudFollows(id: String, afresh: Boolean = false): Boolean? {
+        if (id.isEmpty()) return null
+        val kept = knownSoundCloudFollows?.takeIf { (at, _) -> !afresh && System.currentTimeMillis() - at < FOLLOWS_KEPT_MS }
+        val ids = kept?.second ?: run {
+            val userId = soundCloudToken()?.takeIf(String::isNotBlank)?.let { soundCloudUserId(it) } ?: return null
+            likeClient.followedIds(userId, soundCloudClientIds.clientId())?.also { knownSoundCloudFollows = System.currentTimeMillis() to it } ?: return null
+        }
+        return id in ids
+    }
+
+    /** Follows the playing song's artist, or stops. */
     fun toggleFollowArtist() {
-        val artist = mutableArtistFollow.value ?: return
-        val follow = artist.following != true
-        mutableArtistFollow.value = artist.copy(following = follow)
+        toggleFollow(artistFollow.value ?: return)
+    }
+
+    /** Follows the artist whose page is open, or stops. */
+    fun toggleFollowOpenArtist() {
+        toggleFollow(openArtistFollow.value ?: return)
+    }
+
+    /**
+     * Follows [shown]'s artist in Noctorium, and on the account where that is reached. Shown as done at once. An account
+     * that refuses a follow leaves the one in Noctorium, and says so; one that refuses to let go leaves things as they were.
+     */
+    private fun toggleFollow(shown: ArtistFollow) {
+        val artist = shown.artist
+        val follow = !shown.following
+        val before = mutableSettings.value.preferences.followedArtists
+        setFollowed(artist, follow)
+        tellFollowButtons(artist) { it.copy(onAccount = if (shown.reachesAccount) follow else it.onAccount, note = null) }
         scope.launch {
-            val session = youTubeSession()?.takeIf { it.sapisid != null }
-            val result = session?.let { youTubeMusic.setFollowing(artist.channelId, follow, it) }
-            if (result?.ok != true) {
-                mutableArtistFollow.update { current ->
-                    if (current?.channelId == artist.channelId) current.copy(following = !follow) else current
-                }
-                likeMessage(result?.detail ?: t("Sign in to YouTube Music under Settings first."))
-                return@launch
+            val service = artist.provider.displayName
+            val answer = if (shown.reachesAccount) followOnAccount(artist, follow) else null
+            val said = when {
+                answer == null -> if (follow) t("Following {0} in Noctorium.", artist.name) else t("Stopped following {0}.", artist.name)
+                answer.succeeded -> if (follow) t("Following {0} on {1}.", artist.name, service) else t("Stopped following {0}.", artist.name)
+                follow -> t("{0} did not take it, so you follow {1} in Noctorium only. {2}", service, artist.name, answer.detail)
+                else -> answer.detail
             }
-            likeMessage(if (follow) t("Following {0} on YouTube Music.", artist.name) else t("Stopped following {0}.", artist.name))
+            if (answer?.succeeded == false) {
+                if (!follow && before.any(artist::isSameAs)) setFollowed(artist, true)
+                tellFollowButtons(artist) { it.copy(onAccount = !follow) }
+            }
+            tellFollowButtons(artist) { it.copy(note = said) }
+            likeMessage(said)
+            runCatching { lookForNewReleases() }
         }
     }
 
+    private fun setFollowed(artist: FollowedArtist, follow: Boolean) = updatePreferences {
+        copy(followedArtists = followedArtists.filterNot(artist::isSameAs) + listOfNotNull(artist.takeIf { follow }))
+    }
+
+    /** The button by the player and the one on the open page, wherever they are this [artist]'s. */
+    private fun tellFollowButtons(artist: FollowedArtist, change: (KnownFollow) -> KnownFollow) {
+        playingFollow.update { known -> if (known?.artist?.isSameAs(artist) == true) change(known) else known }
+        mutableLibrary.update { state ->
+            val open = state.openArtist ?: return@update state
+            if (open.follow?.artist?.isSameAs(artist) == true) state.copy(openArtist = open.copy(follow = change(open.follow))) else state
+        }
+    }
+
+    /** The follow itself, on the account. */
+    private suspend fun followOnAccount(artist: FollowedArtist, follow: Boolean): LikeResult {
+        if (artist.provider != ProviderType.SOUNDCLOUD) {
+            val session = youTubeSession()?.takeIf { it.sapisid != null && artist.id.isNotEmpty() }
+                ?: return LikeResult(LikeOutcome.NEEDS_TOKEN, t("Sign in to YouTube Music under Settings first."))
+            val result = youTubeMusic.setFollowing(artist.id, follow, session)
+            return LikeResult(if (!result.ok) LikeOutcome.FAILED else if (follow) LikeOutcome.LIKED else LikeOutcome.UNLIKED, result.detail)
+        }
+        val clientId = soundCloudClientIds.clientId()
+        val id = artist.id.ifEmpty { artist.page?.let { soundCloudAccount.userProfile(it, clientId) }?.id.orEmpty() }
+        suspend fun write(token: String) =
+            likeClient.setFollowing(id, token, clientId, follow, withContext(Dispatchers.IO) { soundCloudCookies() })
+        val token = soundCloudToken().orEmpty()
+        var result = write(token)
+        // A token that ran out since it was read is renewed once, as it is for a like.
+        if (result.outcome == LikeOutcome.TOKEN_REJECTED) {
+            soundCloudToken(forceRenewal = true)?.takeIf { it.isNotBlank() && it != token }?.let { result = write(it) }
+        }
+        // Not answered in time: the account says whether it was done.
+        if (result.outcome == LikeOutcome.UNCONFIRMED && soundCloudFollows(id, afresh = true) == follow) {
+            result = LikeResult(if (follow) LikeOutcome.LIKED else LikeOutcome.UNLIKED, "")
+        }
+        if (result.succeeded) knownSoundCloudFollows = knownSoundCloudFollows?.let { (at, ids) -> at to if (follow) ids + id else ids - id }
+        return result
+    }
     /**
      * Moves a song within the open YouTube playlist: on screen at once, then on YouTube, and back if YouTube
      * refuses. Only for the account's own playlists, which are the only ones it can reorder.
@@ -4708,6 +4842,8 @@ class AppState(
             runCatching { credentials.remove(SOUNDCLOUD_TOKEN) }
             runCatching { credentials.remove(SOUNDCLOUD_REFRESH_TOKEN) }
             forgetLikeWrites("sc:")
+            knownSoundCloudUserId = null
+            knownSoundCloudFollows = null
             mutableLikes.update { state ->
                 state.copy(
                     soundCloudReady = false,
@@ -5105,13 +5241,89 @@ class AppState(
             val taste = async { runCatching { tasteHomeSections() }.getOrDefault(emptyList()) }
             val results = homeProviders.map { provider -> async { runCatching { provider.getHome() } } }.awaitAll()
             val discovery = results.flatMap { it.getOrDefault(emptyList()) }
-            val sections = personal.await() + taste.await() + discovery
+            val services = personal.await() + taste.await() + discovery
             makeDiscoveryIfDue()
-            val error = if (sections.isEmpty()) results.firstNotNullOfOrNull { it.exceptionOrNull()?.let(::explainFailure) } else null
+            playHistory.loaded.first { it }
+            val sections = ownHomeSections() + services
+            val error = if (services.isEmpty()) results.firstNotNullOfOrNull { it.exceptionOrNull()?.let(::explainFailure) } else null
             rawHomeSections = sections
             mutableUi.update { it.copy(homeSections = sections.map { section -> section.edited(it.trackEdits) }, homeLoading = false, errorMessage = error) }
         }
     }
+
+    /** Home's own rows: what is new from the artists followed, and what was played on this day. */
+    private fun ownHomeSections(today: java.time.LocalDate = java.time.LocalDate.now()): List<HomeSection> = buildList {
+        val found = releaseBook?.found.orEmpty().map { it.release }
+        val subtitle = t("From the artists you follow")
+        fun row(id: String, title: String, under: String, songs: List<Track> = emptyList(), albums: List<Playlist> = emptyList()) {
+            if (songs.isNotEmpty() || albums.isNotEmpty()) add(HomeSection(id, title, ProviderType.LOCAL, under, songs, albums))
+        }
+        row(NEW_RELEASES_ROWS + "songs", t("New songs"), subtitle, songs = found.mapNotNull { it.track })
+        row(NEW_RELEASES_ROWS + "albums", t("New albums and singles"), subtitle, albums = found.mapNotNull { it.album })
+        val (month, year) = onThisDayDates(today)
+        fun day(id: String, title: String, date: java.time.LocalDate?) = date?.let {
+            row(ON_THIS_DAY_ROWS + id, title, app.noctorium.history.historyDayLabel(it, today), songs = songsPlayedOn(it, playHistory.entries.value).take(ON_THIS_DAY_SONGS))
+        }
+        day("month", t("A month ago today"), month)
+        day("year", t("A year ago today"), year)
+    }
+
+    /** Home's own rows again, the services' left as they are: something new was found, or it is another day. */
+    private fun showOwnHomeSections() {
+        if (homeFetch?.isActive == true) return
+        rawHomeSections = ownHomeSections() + rawHomeSections.filterNot { it.id.startsWith(OWN_ROWS) }
+        mutableUi.update { it.copy(homeSections = rawHomeSections.map { section -> section.edited(it.trackEdits) }) }
+    }
+
+    /**
+     * Asks after the artists followed who have not been asked after for a day, a few at a time, and puts what is new on
+     * Home. One just followed is asked after at once, so that what comes out from now on is what is new.
+     */
+    private suspend fun lookForNewReleases() = releasesLook.withLock {
+        val followed = mutableSettings.value.preferences.followedArtists
+        val kept = releaseBook ?: withContext(Dispatchers.IO) { releaseBooks.load() }.also { releaseBook = it }
+        var book = NewReleases.tidied(kept, followed, System.currentTimeMillis())
+        val before = book.found.mapTo(HashSet()) { it.release.id }
+        NewReleases.due(book, followed, System.currentTimeMillis(), MOST_ARTISTS_ASKED).chunked(3).forEach { few ->
+            val answers = supervisorScope { few.map { artist -> async { artist to runCatching { releasesOf(artist) }.getOrNull() } }.awaitAll() }
+            answers.forEach { (artist, rows) -> book = NewReleases.look(book, artist, rows, System.currentTimeMillis()) }
+        }
+        if (book != kept) {
+            releaseBook = book
+            withContext(Dispatchers.IO) { runCatching { releaseBooks.save(book) } }
+        }
+        showOwnHomeSections()
+        val new = book.found.filter { it.release.id !in before }
+        if (new.isNotEmpty() && mutableSettings.value.preferences.announceReleases) mutableReleaseNews.tryEmit(new)
+    }
+
+    /** What [artist] has out, as their service lists it, or null where it cannot be asked. */
+    private suspend fun releasesOf(artist: FollowedArtist): List<List<Release>>? = when (artist.provider) {
+        ProviderType.SOUNDCLOUD ->
+            artist.page?.let { soundCloudAccount.userTracks(it, soundCloudClientIds.clientId(), limit = 50) }?.let { songs -> listOf(songs.map { Release(track = it) }) }
+        ProviderType.YOUTUBE_MUSIC -> innertubeKeys.keys()?.let { keys ->
+            val session = youTubeSession() ?: YouTubeSession(keys, null)
+            val channel = artist.id.ifEmpty {
+                youTubeSongSearch(artist.name, 5).firstOrNull { song -> song.artists.any { namesMatch(it.name, artist.name) } }
+                    ?.let { youTubeMusic.artistOf(it.id, session) }?.takeIf { namesMatch(it.name, artist.name) }?.channelId
+            }
+            // Their albums and singles are rows of their own; the playlists they are on are not theirs.
+            channel?.let { youTubeMusic.artistPage(it, session) }?.shelves?.map { row ->
+                row.playlists.filter { it.id.startsWith("OLAK") || it.id.startsWith("MPRE") }.map { Release(album = it.copy(ownerName = artist.name)) }
+            }
+        }
+        else -> providers.firstOrNull { it.type == artist.provider }?.let { provider ->
+            val page = if (artist.id.isNotEmpty()) Playlist(artist.id, artist.name, artist.provider)
+            else provider.search(artist.name).playlists.filter { it.isArtistPage() }.let { pages ->
+                pages.firstOrNull { it.title.equals(artist.name, ignoreCase = true) } ?: pages.firstOrNull { namesMatch(it.title, artist.name) }
+            }
+            page?.let { found -> provider.newestReleases(found) }
+                ?.takeIf { rows -> rows.any { it.isNotEmpty() } }
+                ?.map { row -> row.map { Release(album = it.copy(ownerName = it.ownerName ?: artist.name)) } }
+        }
+    }
+
+    fun setAnnounceReleases(on: Boolean) = updatePreferences { copy(announceReleases = on) }
 
     // --- Pinned to Home, and the listener's own titles ---
 
@@ -5681,9 +5893,23 @@ class AppState(
         val popular = top.count { picked -> merged.take(top.size).any { it.queueKey == picked.queueKey } }
         mutableLibrary.update { state ->
             if (state.openPlaylist?.playlistKey != page.playlistKey) state
-            else state.copy(openArtist = learned.copy(popular = popular), openPlaylist = state.openPlaylist.copy(tracks = merged))
+            else state.copy(
+                // The button as it is now, which may have been pressed while this was being read.
+                openArtist = learned.copy(popular = popular, follow = state.openArtist?.follow?.learning(learned.follow)),
+                openPlaylist = state.openPlaylist.copy(tracks = merged),
+            )
+        }
+        val artist = learned.follow?.takeIf { it.reachesAccount && it.onAccount == null && it.artist.provider == ProviderType.SOUNDCLOUD }?.artist ?: return
+        val follows = soundCloudFollows(artist.id)
+        mutableLibrary.update { state ->
+            val open = state.openArtist?.takeIf { it.follow?.artist?.isSameAs(artist) == true } ?: return@update state
+            state.copy(openArtist = open.copy(follow = open.follow?.learning(KnownFollow(artist, true, follows))))
         }
     }
+
+    /** With what has been found out since, and nothing the listener has done meanwhile undone. */
+    private fun KnownFollow.learning(found: KnownFollow?): KnownFollow =
+        if (found == null) this else copy(artist = found.artist, onAccount = onAccount ?: found.onAccount)
 
     /**
      * What an artist's page shows besides their songs -- their picture, their line, followers, their albums and
@@ -5709,7 +5935,11 @@ class AppState(
                 )
                 val base = if (user == null) known.copy(pageUrl = profile ?: known.pageUrl)
                 else known.copy(picture = user.avatarUrl ?: known.picture, about = user.about, followers = user.followers, pageUrl = user.permalinkUrl)
-                base.copy(sections = sections)
+                val page = profile ?: known.follow?.artist?.page
+                base.copy(
+                    sections = sections,
+                    follow = known.follow?.let { it.copy(artist = it.artist.copy(id = user?.id.orEmpty(), page = page)) },
+                )
             }
             ProviderType.YOUTUBE_MUSIC -> {
                 val theirs = songs.firstOrNull { song -> song.artists.any { namesMatch(it.name, page.title) } }
@@ -5727,6 +5957,7 @@ class AppState(
                     about = artistPage?.about ?: known.about,
                     followersText = artistPage?.followers,
                     sections = sections,
+                    follow = known.follow?.let { it.copy(artist = it.artist.copy(id = channel?.channelId.orEmpty()), onAccount = channel?.following) },
                 )
             }
             ProviderType.LOCAL, ProviderType.RADIO -> known
@@ -6402,7 +6633,14 @@ class AppState(
     fun removeFromHistory(entry: HistoryEntry) = playHistory.remove(entry)
 
     /** Forgets the whole history. */
-    fun clearHistory() = playHistory.clear()
+    fun clearHistory() {
+        playHistory.clear()
+        // Home's On this day rows are read from it, and go with it.
+        scope.launch {
+            playHistory.entries.first { it.isEmpty() }
+            showOwnHomeSections()
+        }
+    }
 
     private fun Track.lyricsLookupKey(): String = "$queueKey|$title|$artistLine|${durationMs ?: 0}"
 
@@ -8622,6 +8860,14 @@ private const val LINK_DETAILS_WAIT_MS = 60_000L
 
 /** How many songs played before Home's rows from the setup's taste step back for what the history says. */
 const val TASTE_ROWS_UNTIL = 20
+
+/** The most songs in one of Home's On this day rows. */
+private const val ON_THIS_DAY_SONGS = 30
+
+/** The most artists asked after in one look for new releases; the rest are next, an hour later. */
+private const val MOST_ARTISTS_ASKED = 30
+private const val RELEASES_LOOK_MS = 60L * 60 * 1000
+private const val FOLLOWS_KEPT_MS = 10L * 60 * 1000
 
 /** The playlist TikTok links' songs go into. */
 const val FROM_TIKTOK = "From TikTok"

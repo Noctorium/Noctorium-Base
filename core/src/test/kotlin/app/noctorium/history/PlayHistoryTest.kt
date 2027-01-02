@@ -338,6 +338,30 @@ class PlayHistoryTest {
     }
 
     @Test
+    fun `on this day is that date alone, each song once, and no stations`() {
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        fun at(day: Int, hour: Int) = java.time.LocalDateTime.of(2026, 9, day, hour, 30).atZone(zone).toInstant().toEpochMilli()
+        val entries = listOf(
+            HistoryEntry(c, at(16, 0)),
+            HistoryEntry(a, at(15, 23)),
+            HistoryEntry(b.copy(provider = app.noctorium.domain.ProviderType.RADIO), at(15, 12)),
+            HistoryEntry(b, at(15, 9)),
+            HistoryEntry(a, at(15, 0)),
+            HistoryEntry(c, at(14, 23)),
+        )
+        assertEquals(listOf(a, b), songsPlayedOn(java.time.LocalDate.of(2026, 9, 15), entries, zone))
+        assertEquals(emptyList(), songsPlayedOn(java.time.LocalDate.of(2025, 9, 15), entries, zone))
+    }
+
+    @Test
+    fun `a date the month or year before does not have is left out`() {
+        fun on(year: Int, month: Int, day: Int) = java.time.LocalDate.of(year, month, day)
+        assertEquals(on(2026, 12, 2) to on(2026, 1, 2), onThisDayDates(on(2027, 1, 2)))
+        assertEquals(null to on(2026, 3, 31), onThisDayDates(on(2027, 3, 31)))
+        assertEquals(on(2028, 1, 29) to null, onThisDayDates(on(2028, 2, 29)))
+    }
+
+    @Test
     fun `the filter finds a listen by its title, its artist or its album`() {
         val entry = HistoryEntry(song("x", "Harbour at Dusk", artist = "The Paper Kites of Elm Street"), 0)
         assertTrue(entry.matches(""))

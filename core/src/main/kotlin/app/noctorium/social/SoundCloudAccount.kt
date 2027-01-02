@@ -25,6 +25,8 @@ data class SoundCloudUser(
     val avatarUrl: String? = null,
     val followers: Long? = null,
     val about: String? = null,
+    /** The number SoundCloud files the profile under, which following it goes by. */
+    val id: String? = null,
 )
 
 /**
@@ -288,6 +290,7 @@ class SoundCloudAccountClient internal constructor(
             avatarUrl = user["avatar_url"]?.jsonPrimitive?.contentOrNull?.replace("-large.", "-t500x500."),
             followers = user["followers_count"]?.jsonPrimitive?.longOrNull,
             about = user["description"]?.jsonPrimitive?.contentOrNull?.let(::oneLine),
+            id = user["id"]?.jsonPrimitive?.contentOrNull,
         )
     }
 

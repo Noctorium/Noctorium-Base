@@ -145,6 +145,7 @@ A lit tube on black, glowing in the accent.	Светящаяся трубка н
 A little equaliser on the overlay.	Маленький эквалайзер на оверлее.
 A little equaliser while music plays.	Маленький эквалайзер, пока играет музыка.
 A mixing desk's fader in brushed metal, with green, amber and red.	Фейдер микшерного пульта в матовом металле, с зелёным, жёлтым и красным.
+A month ago today	Месяц назад в этот день
 A mood you chose	Настроение, которое вы выбрали
 A music link	Ссылка на музыку
 A music link pasted into the search box plays at once, with no Link page.	Ссылка на музыку, вставленная в поиск, играет сразу, без страницы «Ссылка».
@@ -153,6 +154,7 @@ A music link: Enter plays it.	Ссылка на музыку: Enter её вкл�
 A named asset	Картинка по имени
 A narrow sidebar of icons, with no names.	Узкая боковая панель из значков, без названий.
 A note from the tray when a song starts.	Уведомление из трея, когда начинается песня.
+A notification with the song or album. It is on Home either way.	Уведомление с песней или альбомом. На Главной они появятся в любом случае.
 A page at {0} that plays, pauses and skips, changes the queue, searches and shows the lyrics, and an API for scripts, a Stream Deck or a hotkey tool to do the same.	Страница по адресу {0}, которая включает, ставит на паузу и переключает, меняет очередь, ищет и показывает текст, и API, чтобы то же самое делали скрипты, Stream Deck или программа для горячих клавиш.
 A page on this computer that OBS or Streamlabs lays over your stream, saying what Noctorium is playing.	Страница на этом компьютере, которую OBS или Streamlabs кладёт поверх стрима: что играет в Noctorium.
 A page to build Now playing of your own: its blocks top to bottom, their size and colour, and its background.	Страница, где собирают своё «Сейчас играет»: блоки сверху вниз, их размер и цвет, и фон.
@@ -199,6 +201,7 @@ A slim bar for the edge of the screen: the artist and the title on one line, scr
 A small cover and the title over the queue as a list with columns, and a visualiser beside the title.	Маленькая обложка и название над очередью в виде таблицы, рядом с названием визуализатор.
 A small cover with the song and the controls beside it, lined up on the left	Маленькая обложка, рядом песня и управление, всё слева
 A small drop-down list beside the button, as before 0.42.	Маленький выпадающий список рядом с кнопкой, как до 0.42.
+A small note from the tray with the song or album. It is on Home either way.	Небольшое уведомление из трея с песней или альбомом. На Главной они появятся в любом случае.
 A small note from the tray with the title and the artist.	Небольшое уведомление из трея с названием и исполнителем.
 A small note from the tray with the title and the artist. Not while you are looking at Noctorium, and not for the same song twice in a row. The note comes from Noctorium's icon, so the icon stays in the tray while this is on.	Небольшое уведомление из трея с названием и исполнителем. Не показывается, пока вы смотрите на Noctorium, и дважды подряд для одной песни. Его показывает значок Noctorium, поэтому пока это включено, значок остаётся в трее.
 A small player over games and full-screen windows, which clicks go straight through. Downloaded the first time it is switched on.	Маленький плеер поверх игр и полноэкранных окон; нажатия проходят сквозь него. Скачивается при первом включении.
@@ -238,6 +241,7 @@ A tiny Now Playing window from 1998: a navy title bar, a grey bevelled face, the
 A username or a name	Имя пользователя или просто имя
 A username or a name: see what they are listening to	Имя пользователя или просто имя: узнайте, что они слушают
 A widget fades away once the music has been paused, and comes back with it.	Виджет исчезает, когда музыка постояла на паузе, и возвращается вместе с ней.
+A year ago today	Год назад в этот день
 API key needed	Нужен ключ API
 ARTIST	ИСПОЛНИТЕЛЬ
 About	О программе
@@ -1147,18 +1151,25 @@ Follow	Подписаться
 Follow Noctorium's theme	Как тема Noctorium
 Follow back	Подписаться в ответ
 Follow button under the artist	Кнопка подписки под исполнителем
+Follow in Noctorium	Подписаться в Noctorium
+Follow on {0}	Подписаться в {0}
 Follow public Spotify playlists by their links, with no sign-in and no Premium; their first 100 songs.	Следит за открытыми плейлистами Spotify по ссылкам, без входа и без Premium; первые 100 песен.
 Follow the artist	Подписка на исполнителя
 Follow the theme	Как тема
 Follow {0}	Подписаться: {0}
+Follow {0} in Noctorium	Подписаться в Noctorium: {0}
 Followed	По ссылкам
 Followers	Подписчики
 Following	Подписки
-Following an artist from the now playing screen follows them on YouTube Music.	Подписка на исполнителя с экрана «Сейчас играет» подписывает вас на YouTube Music.
+Following an artist of a YouTube Music song follows them on YouTube Music.	Подписка на исполнителя песни из YouTube Music подписывает вас на него в YouTube Music.
+Following in Noctorium	Вы подписаны в Noctorium
 Following on YouTube Music.	Вы подписались в YouTube Music.
+Following on {0}	Вы подписаны в {0}
 Following the share link…	Иду по ссылке…
 Following {0}	Вы подписаны: {0}
+Following {0} in Noctorium.	Вы подписались на {0} в Noctorium.
 Following {0} on YouTube Music.	Вы подписались на {0} в YouTube Music.
+Following {0} on {1}.	Вы подписались на {0} в {1}.
 Follows public Spotify playlists by their links, in step with Spotify and with no sign-in. Only their first 100 songs.	Следит за открытыми плейлистами Spotify по ссылкам, вместе со Spotify и без входа. Только первые 100 песен.
 For a network that keeps devices from hearing each other. Each device's address is on its line above, on any device that can see it. Only a device signed in to your account answers.	Для сети, где устройства не слышат друг друга. Адрес каждого написан в его строке выше, на любом устройстве, которое его видит. Отвечает только устройство с вашим аккаунтом.
 For a network that keeps your devices from seeing each other. Only a device signed in to your account answers.	Для сети, где ваши устройства не видят друг друга. Отвечает только устройство с вашим аккаунтом.
@@ -1210,6 +1221,7 @@ From another computer:	С другого компьютера:
 From any device	С любого устройства
 From listenbrainz.org, under Settings.	С listenbrainz.org, в разделе Settings.
 From my account	Из аккаунта
+From the artists you follow	От исполнителей, на которых вы подписаны
 From the cover	С обложки
 From the people you follow	От тех, на кого вы подписаны
 From the service	С сервиса
@@ -1743,15 +1755,21 @@ Neon	Неон
 Never	Никогда
 Never sleeping apps, in Samsung's battery settings	Приложения, которые не спят, в настройках батареи Samsung
 New	Новый
+New albums and singles	Новые альбомы и синглы
 New and notable	Новое и заметное
 New arrivals on Tidal	Новинки Tidal
 New electronic	Новая электроника
+New from artists you follow	Новое от ваших исполнителей
+New from {0}	Новое: {0}
 New on Bandcamp	Новое на Bandcamp
 New password	Новый пароль
 New playlist	Новый плейлист
 New playlist for {0}	Новый плейлист для «{0}»
 New playlist…	Новый плейлист…
+New releases	Новые релизы
 New smart playlist	Новый умный плейлист
+New songs	Новые песни
+New songs and albums from the artists you follow.	Новые песни и альбомы тех, на кого вы подписаны.
 New to you	Новое для вас
 Newer versions of the front ends and the overlay, by themselves.	Новые версии оболочек и оверлея, сами собой.
 Next	Дальше
@@ -2055,6 +2073,7 @@ On the same Wi-Fi	В одной сети Wi-Fi
 On the way	В пути
 On their Home, while it plays. If you are listening together, they can join your room from there. Friends are people who follow each other.	На их Главной, пока играет. Если вы слушаете вместе с кем-то, оттуда можно войти в вашу комнату. Друзья — те, кто подписан друг на друга.
 On this computer	На этом компьютере
+On this day	В этот день
 On this phone	На этом телефоне
 On this phone, also set Noctorium's battery saver to No restrictions. Settings › On this phone has a button for it.	На этом телефоне ещё поставьте для Noctorium экономию заряда «Без ограничений». Кнопка для этого есть в Настройках › На этом телефоне.
 On your services	На ваших сервисах
@@ -2589,6 +2608,7 @@ Saving as {0}	Сохраняю как {0}
 Saving music	Сохранение музыки
 Saving {0} as a file.	Сохраняю {0} файлом.
 Say what is playing when a song starts	Сообщать, что играет, когда начинается песня
+Say when an artist you follow has something new	Сообщать о новом у исполнителей, на которых вы подписаны
 Scan it, or open this address	Отсканируйте или откройте этот адрес
 Scan to add songs	Отсканируйте, чтобы добавлять песни
 Scan to add songs: {0}	Отсканируйте, чтобы добавлять песни: {0}
@@ -3800,6 +3820,7 @@ What to expect	Чего ждать
 What you pinned to Home.	То, что вы закрепили на Главной.
 What you play here can go into your YouTube Music history, as it would playing it there.	То, что вы слушаете здесь, может попадать в историю YouTube Music, как если бы вы слушали там.
 What you play now and played last, on your profile, for whoever can see it.	Что играет сейчас и что играло недавно — в вашем профиле, для тех, кто его видит.
+What you played a month and a year ago today.	Что вы слушали в этот день месяц и год назад.
 What you played last	Недавно играло
 What you played last.	То, что вы слушали последним.
 What you played lately, what it recommends, and what is most played where you are.	Недавно прослушанное, рекомендации и самое популярное там, где вы живёте.
@@ -4236,6 +4257,7 @@ yt-dlp, as Noctorium has always used. The default.	yt-dlp, как и всегд�
 {0} did not answer. Its firewall may be keeping Noctorium out on this network.	{0} не отвечает. Возможно, его брандмауэр не пускает Noctorium в этой сети.
 {0} closed right after it was opened. Choose another, or download it again, in Settings › Front end.	{0} закрылась сразу после открытия. Выберите другую или скачайте её заново: Настройки › Оболочка.
 {0} did not open: {1}	{0} не открылась: {1}
+{0} did not take it, so you follow {1} in Noctorium only. {2}	{0} не принимает подписку, поэтому вы подписаны на {1} только в Noctorium. {2}
 {0} did not take it.	{0} не принял.
 {0} disconnected.	{0} отключён.
 {0} disconnected. Its playlists are gone from your library.	{0} отключён. Его плейлисты убраны из медиатеки.
