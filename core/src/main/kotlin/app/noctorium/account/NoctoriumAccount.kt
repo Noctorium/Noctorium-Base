@@ -170,19 +170,31 @@ class NoctoriumAccountClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** A server somebody else runs, when the listener is on one: asked for everything in place of Noctorium's own. */
+    @Volatile private var server: NoctoriumServer? = null
+
+    /** A sign-in of the server before: a request already on its way with it must not reach the new one. */
+    @Volatile private var notForHere: String? = null
+
+    fun use(other: NoctoriumServer?, before: String? = null) {
+        notForHere = before
+        server = other
+    }
+
     /**
      * Trimming happens here rather than being left to the caller.
      *
      * This is the boundary, and a stray space around an address would otherwise reach the service as a
      * different address. The password is never trimmed: whitespace inside it is part of it.
      */
-    suspend fun signUp(email: String, password: String, displayName: String): AccountResult =
+    suspend fun signUp(email: String, password: String, displayName: String, inviteCode: String = ""): AccountResult =
         authenticate(
             "/api/auth/signup",
             buildJsonObject {
                 put("email", email.trim())
                 put("password", password)
                 put("displayName", displayName.trim())
+                if (inviteCode.isNotBlank()) put("inviteCode", inviteCode.trim())
             },
         )
 
@@ -420,7 +432,10 @@ class NoctoriumAccountClient(
         parsed?.get("error")?.jsonPrimitive?.contentOrNull ?: t("The service refused that (HTTP {0}).", reply.first)
 
     /** Starts signing in from a browser: null when the service could not be reached or said no. */
-    suspend fun startDeviceSignIn(): DeviceSignInStart? {
+    /** Null too where another server names a page that is not its own: it is opened in the browser. */
+    suspend fun startDeviceSignIn(): DeviceSignInStart? = askDeviceSignIn()?.takeIf { start -> server?.let { start.url.startsWith("${it.account}/") } ?: true }
+
+    private suspend fun askDeviceSignIn(): DeviceSignInStart? {
         val reply = send("POST", "/api/auth/device", body = "{}") ?: return null
         if (reply.first !in 200..299) return null
         val body = parse(reply.second) ?: return null
@@ -557,8 +572,10 @@ class NoctoriumAccountClient(
     ): Pair<Int, String>? {
         // Listening goes to the stats server; signing in and everything else about the account, to the account server.
         val stats = listOf("/api/stats", "/api/plays", "/api/now-playing", "/api/scrobble").any { path == it || path.startsWith("$it?") }
+        val other = server
+        if (token != null && token == notForHere) return null
         val reply = http.send(
-            url = "${if (stats) baseUrl else accountUrl}$path",
+            url = "${if (stats) other?.stats ?: baseUrl else other?.account ?: accountUrl}$path",
             method = method,
             headers = buildMap {
                 put("Accept", "application/json")

@@ -78,6 +78,8 @@ data class TogetherState(
     val live: Boolean = false,
     /** What there is to say: why something was refused, or that the room has ended. */
     val message: String? = null,
+    /** Where rooms are on the server the listener is on. */
+    val address: String = defaultListenUrl(),
 ) {
     val inRoom: Boolean get() = view != null
     val code: String? get() = view?.code
@@ -106,10 +108,10 @@ data class TogetherState(
     }
 
     /** The room's address, for sending to somebody. */
-    val link: String? get() = code?.let { "${defaultListenUrl()}/$it" }
+    val link: String? get() = code?.let { "$address/$it" }
 
     /** The page where a party's friends add songs, while the room is having one: what its QR code says. */
-    val partyLink: String? get() = code?.takeIf { view?.room?.party == true }?.let { "${defaultListenUrl()}/party/$it" }
+    val partyLink: String? get() = code?.takeIf { view?.room?.party == true }?.let { "$address/party/$it" }
 
     /** Who added the room's song at [index] of the queue, which is the room's in the same order: "Added by Cy", or null. */
     fun addedBy(index: Int): String? = view?.room?.queue?.getOrNull(index)?.by?.takeIf(String::isNotBlank)?.let { t("Added by {0}", it) }
@@ -156,6 +158,9 @@ fun Track.toRoomSong(): RoomSong? {
         url = sourceUrl,
     )
 }
+
+/** Where a room's whole address says it is, or null for a code alone. */
+internal fun roomHostIn(text: String): String? = text.trim().substringAfter("://").substringBeforeLast('/', "").substringBefore('/').lowercase().takeIf { '.' in it || ':' in it || it == "localhost" }
 
 /** The room code in what somebody typed or pasted -- the code itself, spaced or dashed, or the room's address -- or null. */
 fun roomCodeIn(text: String): String? {

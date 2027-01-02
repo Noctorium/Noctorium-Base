@@ -31,12 +31,17 @@ class TogetherClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Where the rooms are of a server somebody else runs, when the listener is on one. */
+    @Volatile var elsewhere: String? = null
+
+    val address: String get() = elsewhere ?: baseUrl
+
     private suspend fun ask(method: String, path: String, token: String?, body: String? = null): JsonObject {
         val headers = buildMap {
             put("Accept", "application/json")
             token?.let { put("Authorization", "Bearer $it") }
         }
-        val reply = http.send(baseUrl + path, method, headers, body = body, timeoutSeconds = 12)
+        val reply = http.send(address + path, method, headers, body = body, timeoutSeconds = 12)
         if (reply.status == Http.UNREACHABLE) throw IOException(t("The room could not be reached. Check your connection."))
         val said = runCatching { json.parseToJsonElement(reply.body).jsonObject }.getOrNull()
         if (!reply.ok) {
@@ -82,7 +87,7 @@ class TogetherClient(
     /** Joins [code] and tells [onView] of the room at each change, until the server ends the stream. */
     suspend fun listen(token: String, code: String, onView: suspend (RoomView) -> Unit): Unit = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("$baseUrl/api/rooms/$code/events")
+            .url("$address/api/rooms/$code/events")
             .header("Authorization", "Bearer $token")
             .header("Accept", "text/event-stream")
             .build()

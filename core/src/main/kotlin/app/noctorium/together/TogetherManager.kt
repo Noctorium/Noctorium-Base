@@ -52,7 +52,10 @@ class TogetherManager(
     private val client: TogetherClient = TogetherClient(),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val mutableState = MutableStateFlow(TogetherState())
+    /** In no room, on the server the listener is on. */
+    private fun none(message: String? = null) = TogetherState(message = message, address = client.address)
+
+    private val mutableState = MutableStateFlow(none())
     val state: StateFlow<TogetherState> = mutableState.asStateFlow()
 
     private var job: Job? = null
@@ -71,14 +74,19 @@ class TogetherManager(
     /** Joins the room [text] names: its code, or its address. */
     fun join(text: String) {
         val code = roomCodeIn(text)
-        if (code == null) mutableState.update { it.copy(message = t("A room's code is six letters and numbers.")) } else enter { code }
+        when {
+            code == null -> say(t("A room's code is six letters and numbers."))
+            roomHostIn(text).let { it != null && it != roomHostIn("${client.address}/x") } ->
+                say(t("That room is on another server. Listening together does not work across servers yet."))
+            else -> enter { code }
+        }
     }
 
     private fun enter(find: suspend (String) -> String) {
         val before = job
         job = scope.launch {
             before?.cancelAndJoin()
-            mutableState.value = TogetherState(busy = true)
+            mutableState.value = none().copy(busy = true)
             try {
                 val signedIn = token() ?: throw TogetherRefused(t("Sign in to your Noctorium account to listen together."), over = true)
                 val me = client.myId(signedIn)
@@ -89,7 +97,7 @@ class TogetherManager(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (why: Exception) {
-                mutableState.value = TogetherState(message = why.message ?: t("The room could not be joined."))
+                mutableState.value = none(why.message ?: t("The room could not be joined."))
             } finally {
                 forget()
             }
@@ -269,17 +277,20 @@ class TogetherManager(
 
     fun say(message: String?) = mutableState.update { it.copy(message = message) }
 
+    /** The client was pointed at another server: the next room's address is there. */
+    fun moved() = mutableState.update { it.copy(address = client.address) }
+
     /** Leaves the room. The music plays on here, as this listener's own. */
     fun leave() {
         job?.cancel()
-        mutableState.value = TogetherState()
+        mutableState.value = none()
     }
 
     private fun forget() {
         loaded = null
         shown = emptyList()
         wasPlaying = false
-        mutableState.update { if (it.view == null && !it.busy) it else TogetherState(message = it.message) }
+        mutableState.update { if (it.view == null && !it.busy) it else none(it.message) }
     }
 
     internal companion object {

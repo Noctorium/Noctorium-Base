@@ -207,7 +207,11 @@ import app.noctorium.update.UpdateInstaller
 import app.noctorium.update.UpdateState
 import app.noctorium.update.fetchAndInstall
 import app.noctorium.update.shouldPromptAbout
+import app.noctorium.account.NoctoriumServer
 import app.noctorium.account.NoctoriumUser
+import app.noctorium.account.ServerAnswer
+import app.noctorium.account.ServerChoice
+import app.noctorium.account.findNoctoriumServer
 import app.noctorium.settings.*
 import app.noctorium.widgets.StreamWidgetPreferences
 import app.noctorium.widgets.StreamWidgetServer
@@ -215,6 +219,7 @@ import app.noctorium.widgets.StreamWidgetStatus
 import app.noctorium.widgets.StreamWidgetTheme
 import app.noctorium.widgets.WidgetAccent
 import app.noctorium.widgets.WidgetPlayback
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -951,6 +956,13 @@ class AppState(
         appleMusic,
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Here, before anything that asks for the sign-in: which server it is for is read first.
+    private val mutableServer = MutableStateFlow(ServerChoice())
+
+    /** The Noctorium server this app signs in to, and the one being looked at instead. */
+    val server: StateFlow<ServerChoice> = mutableServer.asStateFlow()
+    private var serverRead = false
+    private var serverJob: kotlinx.coroutines.Job? = null
 
     /**
      * The account's own Spotify app as a player, for Spotify songs when the listener chose to hear those on
@@ -1209,7 +1221,8 @@ class AppState(
         }
     }
 
-    private val togetherManager = TogetherManager(togetherHost, ::storedNoctoriumToken, scope, TogetherClient(listenUrl))
+    private val togetherClient = TogetherClient(listenUrl)
+    private val togetherManager = TogetherManager(togetherHost, ::storedNoctoriumToken, scope, togetherClient)
 
     /** The room this listener is in, with other people, hearing the same song at the same moment. */
     val together: StateFlow<TogetherState> = togetherManager.state
@@ -7484,8 +7497,72 @@ class AppState(
         }
     }
 
-    fun signUpToNoctorium(email: String, password: String, displayName: String) =
-        authenticateNoctorium { accountClient.signUp(email.trim(), password, displayName.trim()) }
+    fun signUpToNoctorium(email: String, password: String, displayName: String, inviteCode: String = "") =
+        authenticateNoctorium { accountClient.signUp(email.trim(), password, displayName.trim(), inviteCode) }
+
+    /** Looks for the server at [typed], for the listener to see what it is before they use it: [server]'s `found`. */
+    fun findServer(typed: String) {
+        if (mutableAccount.value.signedIn) return
+        serverJob?.cancel()
+        mutableServer.update { it.copy(looking = true, found = null, problem = null) }
+        serverJob = scope.launch {
+            when (val answer = findNoctoriumServer(typed)) {
+                is ServerAnswer.Found -> mutableServer.update { it.copy(looking = false, found = answer.server) }
+                is ServerAnswer.No -> mutableServer.update { it.copy(looking = false, problem = answer.why) }
+                ServerAnswer.OurOwn ->
+                    if (mutableServer.value.current != null) useServer(null)
+                    else mutableServer.update { it.copy(looking = false, problem = t("That is Noctorium's own server, which you are using.")) }
+            }
+        }
+    }
+
+    fun forgetFoundServer() {
+        serverJob?.cancel()
+        mutableServer.update { ServerChoice(it.current) }
+    }
+
+    /** Signs in to [other] from now on, or to Noctorium's own with null. Only while signed out: an account is on one server. */
+    fun useServer(other: NoctoriumServer?) {
+        if (mutableAccount.value.signedIn) return
+        mutableServer.update { it.copy(looking = true, problem = null) }
+        scope.launch {
+            // Nobody is signed in, but a sign-in may be kept from when the server before could not be reached.
+            val before = withContext(Dispatchers.IO) { storedNoctoriumToken() }
+            cancelDeviceSignIn()
+            signOutOfNoctorium()
+            val kept = withContext(Dispatchers.IO) {
+                runCatching {
+                    credentials.remove(NOCTORIUM_TOKEN)
+                    if (other == null) credentials.remove(NOCTORIUM_SERVER)
+                    else credentials.put(NOCTORIUM_SERVER, SERVER_JSON.encodeToString(NoctoriumServer.serializer(), other))
+                }
+            }
+            kept.onFailure { problem ->
+                mutableServer.update { it.copy(looking = false, problem = t("The server could not be saved: {0}", describeFailure(problem))) }
+                return@launch
+            }
+            clearNoctoriumMessage()
+            goToServer(other, before)
+        }
+    }
+
+    private fun goToServer(other: NoctoriumServer?, before: String? = null) {
+        accountClient.use(other, before)
+        togetherClient.elsewhere = other?.together
+        togetherManager.moved()
+        mutableServer.value = ServerChoice(other)
+    }
+
+    /** Whether which server the kept sign-in is for is known. Where it cannot be read, the sign-in is not used at all. */
+    private fun serverKnown(): Boolean = synchronized(mutableServer) {
+        if (serverRead) return true
+        val kept = runCatching { credentials.get(NOCTORIUM_SERVER) }.getOrElse { return false }
+        if (!kept.isNullOrBlank()) {
+            goToServer(runCatching { SERVER_JSON.decodeFromString(NoctoriumServer.serializer(), kept) }.getOrElse { return false })
+        }
+        serverRead = true
+        true
+    }
 
     fun logInToNoctorium(email: String, password: String) =
         authenticateNoctorium { accountClient.logIn(email.trim(), password) }
@@ -7559,6 +7636,10 @@ class AppState(
         refreshListeningStats()
         scope.launch { syncScrobblersWithAccount(result.token) }
         scope.launch { pullRecent(result.token) }
+        // Signing in answers only the name and address; the username, picture and the rest are asked for.
+        scope.launch {
+            accountClient.whoAmI(result.token)?.let { whole -> mutableAccount.update { if (it.user?.id == whole.id) it.copy(user = whole) else it } }
+        }
         mutableSettings.value.preferences.let { if (!it.settingsSync && !it.settingsSyncAsked) mutableSettingsSync.value = SettingsSyncState(offer = true) }
     }
 
@@ -8093,6 +8174,7 @@ class AppState(
      * adopted the old name is removed, so this costs one extra read exactly once.
      */
     private fun storedNoctoriumToken(): String? {
+        if (!serverKnown()) return null
         runCatching { credentials.get(NOCTORIUM_TOKEN) }.getOrNull()?.takeIf(String::isNotBlank)?.let { return it }
         for (legacy in LEGACY_NOCTORIUM_TOKENS) {
             val inherited = runCatching { credentials.get(legacy) }
@@ -9141,6 +9223,10 @@ private const val PEOPLE_TYPING_MS = 300L
 private const val PERSON_REFRESH_MS = 15_000L
 
 private const val NOCTORIUM_TOKEN = "noctorium.session_token"
+
+/** Beside the sign-in, and not among the settings: those are synced, exported and imported, and this says who is sent it. */
+private const val NOCTORIUM_SERVER = "noctorium.server"
+private val SERVER_JSON = Json { ignoreUnknownKeys = true }
 
 /**
  * What the session was called under the application's earlier names, newest first.

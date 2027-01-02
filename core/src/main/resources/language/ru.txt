@@ -370,6 +370,7 @@ Any colour, as #RRGGBB	Любой цвет, как #RRGGBB
 Any folder the phone's file picker reaches -- its storage, an SD card, a folder Syncthing keeps in step with your computer.	Любая папка, до которой достаёт выбор файлов телефона: память, SD-карта, папка, которую Syncthing синхронизирует с компьютером.
 Any rule	Любое правило
 Anyone can find it on your {0} profile.	Любой может найти его в вашем профиле {0}.
+Anyone can make an account there.	Создать там аккаунт может любой.
 Anyone can search for and view	Видят и находят все
 Anyone with the link can view	Видят все, у кого есть ссылка
 Anywhere in Noctorium, Ctrl+V plays the link on your clipboard.	Ctrl+V в любом месте Noctorium включает ссылку из буфера обмена.
@@ -891,6 +892,7 @@ Create	Создать
 Create a Noctorium account	Создать аккаунт Noctorium
 Create account	Создать аккаунт
 Create an account	Создать аккаунт
+Create an account on {0}	Создать аккаунт на {0}
 Create an app at developer.tidal.com, add this address to its redirect URIs exactly as it is written, then give its client id below. Its secret is optional: with it, Tidal can be searched without signing in.	Создайте приложение на developer.tidal.com, добавьте этот адрес в его redirect URIs точно как написано и укажите ниже его client id. Секрет необязателен: с ним в Tidal можно искать без входа.
 Create an app in Spotify's dashboard, add this address to its Redirect URIs, then paste its Client ID below and connect again. A new app starts in development mode, so its owner -- you -- needs Premium, or Spotify answers nothing.	Создайте приложение в панели Spotify, добавьте этот адрес в его Redirect URIs, вставьте ниже Client ID и подключитесь снова. Новое приложение начинает в режиме разработки, поэтому его владельцу — вам — нужен Premium, иначе Spotify не отвечает.
 Create and add	Создать и добавить
@@ -1158,7 +1160,7 @@ Folder for saved music	Папка для сохранённой музыки
 Folk	Фолк
 Follow	Подписаться
 Follow Noctorium's theme	Как тема Noctorium
-Follow back	Подписаться в ответ
+Follow back	Взаимно
 Follow button under the artist	Кнопка подписки под исполнителем
 Follow in Noctorium	Подписаться в Noctorium
 Follow on {0}	Подписаться в {0}
@@ -1265,6 +1267,7 @@ Give the playlist a name first.	Сначала дайте плейлисту н�
 Glass	Стекло
 Global shortcuts	Глобальные сочетания
 Global shortcuts are not supported on this system.	На этой системе глобальные сочетания не поддерживаются.
+Go back to Noctorium's own	Вернуться на сервер Noctorium
 Go back to the web player's	Вернуться к токену веб-плеера
 Go to Connect	Перейти в Connect
 Go to Downloads	Перейти в Загрузки
@@ -1436,6 +1439,8 @@ Intros, outros, sponsor reads and talking, as SponsorBlock's contributors mark t
 Intros, outros, sponsor reads and talking, as marked by SponsorBlock's contributors. YouTube Music tracks are never touched.	Вступления, концовки, реклама и разговоры, отмеченные участниками SponsorBlock. Песни YouTube Music не трогаются.
 Intros, outros, sponsor reads and talking, as marked by SponsorBlock's contributors. YouTube Music tracks are never touched. Asks sponsor.ajay.app by a hash of the video id.	Вступления, концовки, реклама и разговоры, отмеченные участниками SponsorBlock. Песни YouTube Music не трогаются. Спрашивает sponsor.ajay.app по хешу номера видео.
 Invite	Пригласить
+Invite code	Код приглашения
+Invite code, for a new account	Код приглашения, для нового аккаунта
 Invite friends	Пригласить друзей
 Invited, has not joined yet	Приглашён, ещё не вошёл
 Island	Остров
@@ -1451,6 +1456,7 @@ It ran into an error. You can report it: that opens a page on GitHub in your bro
 It stopped answering	Перестал отвечать
 It swells a little with the music, where Noctorium can hear it.	Слегка дышит вместе с музыкой там, где Noctorium её слышит.
 It swells a little with the music.	Слегка дышит вместе с музыкой.
+It takes no new accounts.	Новые аккаунты там не создаются.
 It was made here, so it is gone from Noctorium for good. The tracks themselves are untouched.	Он создан здесь, поэтому удалится из Noctorium навсегда. Самих песен это не коснётся.
 Its charts and its editors' picks, and your loved tracks.	Его чарты, выбор редакции и ваши любимые песни.
 Its colours and accent, changing with it.	Её цвета и акцент, и меняется вместе с ней.
@@ -4454,16 +4460,20 @@ With your Noctorium account, on its server. Sign in to your account first, in Se
 your Noctorium account	вашем аккаунте Noctorium
 Let people on other servers find me	Меня можно найти с других серверов
 Likes	Лайки
+Look it up	Найти
+Making an account there needs an invite code from whoever runs it.	Чтобы создать там аккаунт, нужен код приглашения от владельца сервера.
 Noctorium cannot like songs on {0}.	Noctorium не умеет лайкать песни на {0}.
 Nothing is ever written to Apple Music. A heart on one of its songs keeps it in your Likes in Noctorium.	В Apple Music ничего не записывается. Песня с сердечком попадает в ваши «Лайки» в Noctorium.
 Nothing is ever written to Deezer. A heart on one of its songs keeps it in your Likes in Noctorium.	В Deezer ничего не записывается. Песня с сердечком попадает в ваши «Лайки» в Noctorium.
 Nothing is ever written to Tidal. A heart on one of its songs keeps it in your Likes in Noctorium.	В Tidal ничего не записывается. Песня с сердечком попадает в ваши «Лайки» в Noctorium.
+People on Noctorium servers other people run can find your name, username and picture.	Люди на серверах Noctorium, которые держат другие, могут найти ваше имя, имя пользователя и картинку.
 Press the heart on any song to keep it here.	Нажмите сердечко у любой песни, и она появится здесь.
 Remove from Likes	Убрать из «Лайков»
 Removed from Likes.	Убрано из «Лайков».
 Removed from Likes. Sign in to {0} here to take it out of your likes there too.	Убрано из «Лайков». Войдите здесь в {0}, чтобы убрать лайк и там.
-Soon other people can run Noctorium servers of their own. People there will be able to find your name, username and picture.	Скоро другие люди смогут запускать свои серверы Noctorium. Там смогут найти ваше имя, имя пользователя и картинку.
+Server	Сервер
 Sign in to your Noctorium account to sync.	Войдите в аккаунт Noctorium, чтобы синхронизировать.
+Sign in with your browser	Войти через браузер
 Your sign-in has ended. Sign in to your Noctorium account again to sync.	Срок входа истёк. Войдите в аккаунт Noctorium снова, чтобы синхронизировать.
 The Noctorium service cannot keep playlists yet. Try again later.	Сервис Noctorium пока не умеет хранить плейлисты. Попробуйте позже.
 Stop keeping playlists on your account?	Больше не хранить плейлисты в аккаунте?
@@ -4471,4 +4481,16 @@ Your playlists stay on this computer either way. If you delete the copies on you
 Your playlists stay on this phone either way. If you delete the copies on your account, another device that still uses it puts its own back.	Плейлисты в любом случае останутся на этом телефоне. Если удалить копии из аккаунта, другое устройство, которое им ещё пользуется, вернёт туда свои.
 Stop, keep the copies	Оставить копии
 Stop and delete them	Удалить копии
+That is Noctorium's own server, which you are using.	Это сервер самого Noctorium, вы им и пользуетесь.
+That room is on another server. Listening together does not work across servers yet.	Эта комната на другом сервере. Слушать вместе между серверами пока нельзя.
+That server needs a newer Noctorium.	Для этого сервера нужна более новая версия Noctorium.
+The server could not be saved: {0}	Не удалось сохранить сервер: {0}
+The server's address	Адрес сервера
+There is no Noctorium server at {0}.	По адресу {0} нет сервера Noctorium.
+There you are {0}.	Там вы {0}.
+This server is run by somebody else, not by Noctorium. Whoever runs it can see what is kept there: your name, email, playlists, likes and what you play. Choose one you trust.	Этот сервер держит кто-то другой, а не Noctorium. Его владелец видит всё, что на нём хранится: имя, почту, плейлисты, лайки и то, что вы слушаете. Выбирайте сервер, которому доверяете.
 To have them on all your devices, choose where they are kept in Settings › Noctorium playlists.	Чтобы они были на всех ваших устройствах, выберите, где их хранить: «Настройки › Плейлисты Noctorium».
+Type the server's address, like music.example.com.	Введите адрес сервера, например music.example.com.
+Use another server	Другой сервер
+Use this server	Использовать этот сервер
+{0} could not be reached. Check the address and your connection.	Не удалось связаться с {0}. Проверьте адрес и подключение к интернету.

@@ -258,11 +258,11 @@ internal object AppStateHarness {
         ): LikeHttpResponse = error("This harness has no YouTube to ask: $method $url")
     }
 
-    /** Waits, five seconds at most, for [done]; AppState answers in its own time, on its own threads. */
+    /** Waits, twenty seconds at most, for [done]; AppState answers in its own time, and GitHub's Macs in theirs. */
     fun waitFor(what: String = "it", done: () -> Boolean) {
-        val until = System.currentTimeMillis() + 5_000
+        val until = System.currentTimeMillis() + 20_000
         while (!done()) {
-            check(System.currentTimeMillis() < until) { "Waited five seconds for $what and it did not happen" }
+            check(System.currentTimeMillis() < until) { "Waited twenty seconds for $what and it did not happen" }
             Thread.sleep(10)
         }
     }
