@@ -97,6 +97,7 @@ class PlaylistSyncController(
     private var preferences = PlaylistCloudPreferences()
     private val syncing = Mutex()
     private var pending: Job? = null
+    private var pendingDue = 0L
     private var periodic: Job? = null
     @Volatile private var tombstones: Map<String, Long> = loadTombstones()
 
@@ -118,7 +119,11 @@ class PlaylistSyncController(
 
     /** A Noctorium playlist was changed here: synced a moment from now, once a run of changes has settled. */
     fun changedSoon(afterMillis: Long = SETTLE_MILLIS) {
+        val now = System.currentTimeMillis()
+        // A change that can wait does not hold up one that is on its way.
+        if (pending?.isActive == true && afterMillis > SETTLE_MILLIS && pendingDue in now..now + afterMillis) return
         pending?.cancel()
+        pendingDue = now + afterMillis
         pending = scope.launch {
             delay(afterMillis)
             runCatching { syncNow() }

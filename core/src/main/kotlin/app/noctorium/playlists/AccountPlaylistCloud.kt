@@ -39,12 +39,28 @@ class AccountPlaylistCloud(private val send: suspend (String, String, String?) -
     override suspend fun read(name: String): String? = asked("GET", "/${id(name)}", null)?.toString()
 
     override suspend fun write(name: String, text: String) {
-        asked("PUT", "/${id(name)}", text)
+        asked("PUT", "/${id(name)}", NoctoriumPlaylistFile.decode(text)?.let(::fitted) ?: text)
     }
 
     /** Takes every playlist off the account. The devices keep theirs. */
     suspend fun forget() {
         asked("DELETE", "", null)
+    }
+
+    /**
+     * The file as small as it goes. Likes too long for the account goes without its oldest songs: it is merged song by
+     * song, so every device still has the ones it had.
+     */
+    private fun fitted(file: NoctoriumPlaylistFile): String {
+        var fits = file
+        while (true) {
+            val text = NoctoriumPlaylistFile.encodeSmall(fits)
+            val size = text.toByteArray().size
+            if (fits.likes == null || size <= MOST_BYTES) return text
+            val tracks = fits.tracks.take((fits.tracks.size * (MOST_BYTES * 0.97 / size)).toInt())
+            val keys = tracks.mapTo(HashSet(), ::likesKey)
+            fits = fits.copy(tracks = tracks, likes = fits.likes!!.copy(at = fits.likes!!.at.filterKeys(keys::contains)))
+        }
     }
 
     private fun id(name: String) = NoctoriumPlaylistFile.idOf(name) ?: error("Not a playlist's file: $name")
@@ -64,4 +80,9 @@ class AccountPlaylistCloud(private val send: suspend (String, String, String?) -
     }
 
     private fun unexpected(): Nothing = error(t("The service replied with something unexpected."))
+
+    private companion object {
+        /** A little under what the account server takes for one playlist. */
+        const val MOST_BYTES = 2_950_000
+    }
 }

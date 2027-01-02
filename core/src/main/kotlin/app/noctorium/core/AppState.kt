@@ -58,7 +58,16 @@ import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.QueueState
 import app.noctorium.playback.PlaybackStatus
 import app.noctorium.playback.VolumeBoost
+import app.noctorium.playlists.LIKES_ID
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.playlists.ServiceLikes
+import app.noctorium.playlists.emptyLikes
+import app.noctorium.playlists.isLikes
+import app.noctorium.playlists.liked
+import app.noctorium.playlists.likesKey
+import app.noctorium.playlists.shown
+import app.noctorium.playlists.unliked
+import app.noctorium.playlists.withService
 import app.noctorium.playlists.canBeShared
 import app.noctorium.playlists.LocalPlaylistRepository
 import app.noctorium.playlists.PlaylistShareLink
@@ -398,12 +407,19 @@ data class LibraryState(
     /** When the listing was last fetched, so a stale library can refresh itself. */
     val loadedAtMillis: Long = 0,
 ) {
+    /** Every liked song, once there is one: see [app.noctorium.playlists.LIKES_ID]. */
+    val likes: LocalPlaylist? get() = localPlaylists.firstOrNull { it.isLikes }
+
+    /** The playlists made in Noctorium, [likes] not among them. */
+    val madeHere: List<LocalPlaylist> get() = localPlaylists.filterNot { it.isLikes }
+
     /** The playlists in the Library's order: pinned first, then the latest played, then the rest as they came. */
     fun ordered(preferences: NoctoriumPreferences): LibraryState {
         val pinned = preferences.pinnedPlaylists
         val played = preferences.playlistPlayedAt
         return copy(
-            localPlaylists = localPlaylists.libraryOrder(pinned, played) { it.libraryKey },
+            // Likes before everything, pinned or not.
+            localPlaylists = localPlaylists.libraryOrder(pinned, played) { it.libraryKey }.sortedByDescending { it.isLikes }.map { it.shown() },
             playlists = playlists.libraryOrder(pinned, played) { it.libraryKey },
         )
     }
@@ -530,17 +546,21 @@ data class LikeState(
     /** Channels the signed-in Google account owns, for choosing which one Noctorium acts as. */
     val youTubeChannels: List<YouTubeChannel> = emptyList(),
     val message: String? = null,
+    /** What is in Likes, by [likesKey]: liked on a service, or with the heart alone where there is nothing to like it on. */
+    val inLikes: Set<String> = emptySet(),
 ) {
-    fun isLiked(track: Track): Boolean = likeKey(track) in likedKeys
+    fun isLiked(track: Track): Boolean = likeKey(track) in likedKeys || likesKey(track) in inLikes
     fun isBusy(track: Track): Boolean = likeKey(track) in busyKeys
-    fun supports(track: Track): Boolean = when (track.provider) {
+
+    /** Every song there is a lasting address for: a file is this device's alone, and a station is not a song. */
+    fun supports(track: Track): Boolean = track.provider != ProviderType.LOCAL && track.provider != ProviderType.RADIO
+
+    /** Whether the heart also likes the song on its own service, and not only in Noctorium. */
+    fun onService(track: Track): Boolean = when (track.provider) {
         ProviderType.SOUNDCLOUD -> soundCloudReady
         ProviderType.YOUTUBE_MUSIC, ProviderType.YOUTUBE_VIDEO -> youTubeReady
         // Not a song from Spotify's data download that came without its Spotify address: it has none to save.
         ProviderType.SPOTIFY -> spotifyReady && SpotifyDataExport.isSpotifyId(track.id)
-
-        // Noctorium does not like songs on Apple Music, Deezer or Tidal yet. Once one of their songs plays it is
-        // the recording it was matched to, and that recording's heart works as any other does.
         ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL,
         ProviderType.LOCAL, ProviderType.RADIO -> false
     }
@@ -1047,7 +1067,7 @@ class AppState(
     )
     val library: StateFlow<LibraryState> = mutableLibrary.asStateFlow()
     // The hearts as last known, so a liked song shows its heart before the services have answered.
-    private val mutableLikes = MutableStateFlow(LikeState(likedKeys = likesStore.load()))
+    private val mutableLikes = MutableStateFlow(LikeState(likedKeys = likesStore.load(), inLikes = likesIn(mutableLibrary.value.localPlaylists)))
     val likes: StateFlow<LikeState> = mutableLikes.asStateFlow()
     private val mutableAccount = MutableStateFlow(NoctoriumAccountState())
     val account: StateFlow<NoctoriumAccountState> = mutableAccount.asStateFlow()
@@ -3149,24 +3169,37 @@ class AppState(
                 state.copy(
                     busyKeys = state.busyKeys + key,
                     likedKeys = if (liking) state.likedKeys + key else state.likedKeys - key,
+                    inLikes = if (liking) state.inLikes else state.inLikes - likesKey(track),
                     message = null,
                 )
             }
             // Whatever was being checked about this heart is overtaken by the change just asked for.
             likeChecks.remove(key)?.cancel()
-            val result = writeLike(track, liking)
+            // The service is asked even where it is not known to be signed in yet, as it is not just after opening.
+            val asked = writeLike(track, liking)
+            val onService = asked.outcome != LikeOutcome.NEEDS_TOKEN && asked.outcome != LikeOutcome.UNSUPPORTED_TRACK
+            val result = if (onService) asked else likeHereAlone(track, liking)
             val unconfirmed = result.outcome == LikeOutcome.UNCONFIRMED
             // Remembered for a while, so the next read of the account's likes -- which can lag behind a change
             // by a minute or more -- does not take back a heart that was just given.
-            if (result.succeeded || unconfirmed) recentLikes[key] = RecentLike(liking, System.currentTimeMillis())
+            if (result.succeeded || unconfirmed) {
+                recentLikes[key] = RecentLike(liking, System.currentTimeMillis(), likesKey(track))
+                editLikes { if (liking) it.liked(track) else it.unliked(setOf(likesKey(track))) }
+            }
             mutableLikes.update { state ->
                 val settled = state.copy(busyKeys = state.busyKeys - key, message = result.detail)
-                if (result.succeeded || unconfirmed) settled else settled.copy(
+                when {
+                    // What is liked in Noctorium alone is known by Likes, so that one taken out on another device goes here too.
+                    !onService -> settled.copy(likedKeys = settled.likedKeys - key)
+                    result.succeeded || unconfirmed -> settled
                     // Roll the heart back to what the account still says.
-                    likedKeys = if (liking) settled.likedKeys - key else settled.likedKeys + key,
-                )
+                    else -> settled.copy(
+                        likedKeys = if (liking) settled.likedKeys - key else settled.likedKeys + key,
+                        inLikes = likesIn(mutableLibrary.value.localPlaylists),
+                    )
+                }
             }
-            if (result.outcome == LikeOutcome.TOKEN_REJECTED || result.outcome == LikeOutcome.NEEDS_TOKEN) {
+            if (result.outcome == LikeOutcome.TOKEN_REJECTED) {
                 mutableLikes.update { state ->
                     when (track.provider) {
                         ProviderType.SOUNDCLOUD -> state.copy(soundCloudReady = false)
@@ -3184,12 +3217,12 @@ class AppState(
                     "detail" to result.detail,
                 ),
             )
-            if (unconfirmed) confirmLike(key, liking) else if (result.succeeded) refreshLikes()
+            if (unconfirmed) confirmLike(track, liking) else if (result.succeeded && onService) refreshLikes()
         }
     }
 
     /** A like or unlike this device made, and when: kept until the account's own listing has caught up. */
-    private data class RecentLike(val liked: Boolean, val atMillis: Long)
+    private data class RecentLike(val liked: Boolean, val atMillis: Long, /** What the song is in Likes. */ val inLikes: String)
 
     private val recentLikes = java.util.concurrent.ConcurrentHashMap<String, RecentLike>()
 
@@ -3212,7 +3245,8 @@ class AppState(
      * minutes, since the listing itself takes a moment to show a change. Seen, it stays; never seen, it is
      * taken back and the listener is told.
      */
-    private fun confirmLike(key: String, liking: Boolean) {
+    private fun confirmLike(track: Track, liking: Boolean) {
+        val key = likeKey(track)
         likeChecks[key] = scope.launch {
             for (wait in LIKE_CHECK_DELAYS_MS) {
                 delay(wait)
@@ -3228,6 +3262,7 @@ class AppState(
                 }
             }
             recentLikes.remove(key)
+            editLikes { if (liking) it.unliked(setOf(likesKey(track))) else it.liked(track) }
             mutableLikes.update { state ->
                 state.copy(
                     likedKeys = if (liking) state.likedKeys - key else state.likedKeys + key,
@@ -3261,6 +3296,84 @@ class AppState(
     private fun forgetLikeWrites(prefix: String) {
         recentLikes.keys.removeIf { it.startsWith(prefix) }
         likeChecks.entries.removeIf { (key, check) -> key.startsWith(prefix).also { if (it) check.cancel() } }
+    }
+
+    // --- Likes, Noctorium's own: see NoctoriumLikes ---
+
+    /** A song liked where there is no account to like it on: in Likes, and said so. */
+    private fun likeHereAlone(track: Track, liking: Boolean): LikeResult = LikeResult(
+        if (liking) LikeOutcome.LIKED else LikeOutcome.UNLIKED,
+        when {
+            liking -> t("Added to Likes in Noctorium.")
+            // It may be liked there too, where another device of the listener's is signed in and would bring it back.
+            track.provider == ProviderType.SOUNDCLOUD || track.provider == ProviderType.YOUTUBE_MUSIC || track.provider == ProviderType.YOUTUBE_VIDEO ->
+                t("Removed from Likes. Sign in to {0} here to take it out of your likes there too.", track.provider.displayName)
+            else -> t("Removed from Likes.")
+        },
+    )
+
+    private fun likesIn(playlists: List<LocalPlaylist>): Set<String> = playlists.firstOrNull { it.isLikes }?.likes?.at?.keys.orEmpty()
+
+    /** Changes Likes, which is made the first time there is something for it. */
+    private fun editLikes(change: (LocalPlaylist) -> LocalPlaylist) = synchronized(playlistEdits) {
+        val playlists = mutableLibrary.value.localPlaylists
+        val before = playlists.firstOrNull { it.isLikes }
+        val after = change(before ?: emptyLikes())
+        if (after === before || (before == null && after.tracks.isEmpty())) return@synchronized
+        persistPlaylists(if (before == null) listOf(after) + playlists else playlists.map { if (it.isLikes) after else it })
+    }
+
+    private val seenLikes = SeenLikesStore()
+    @Volatile
+    private var likesReadAt = 0L
+    private val readingLikes = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Brings Likes up to date with YouTube Music and SoundCloud: the songs, and not only which hearts are on. [all] reads
+     * the lists to the end, which is what a song unliked there is told by; otherwise only the latest, for what is new.
+     */
+    suspend fun readServiceLikes(all: Boolean = true) {
+        readingLikes.withLock {
+            if (all) likesReadAt = System.currentTimeMillis()
+            val most = if (all) ALL_LIKES else LATEST_LIKES
+            soundCloudToken()?.takeIf(String::isNotBlank)?.let { token ->
+                takeLikes("SOUNDCLOUD", soundCloudUserId(token).orEmpty()) { soundCloudAccount.likesListed(token, most) }
+            }
+            youTubeSession()?.takeIf { it.sapisid != null }?.let { session ->
+                takeLikes("YOUTUBE_MUSIC", "${session.pageId.orEmpty()}/${session.authUser}") {
+                    youTubeMusic.playlistPage("LM", most, session)?.let { ServiceLikes(it.tracks, it.complete) }
+                }
+            }
+        }
+    }
+
+    private suspend fun takeLikes(service: String, account: String, read: suspend () -> ServiceLikes?) {
+        val listed = try {
+            read()
+        } catch (stopped: kotlinx.coroutines.CancellationException) {
+            throw stopped
+        } catch (failure: Exception) {
+            null
+        } ?: return
+        recentLikeWrites() // forgets the old ones
+        val recent = recentLikes.values.associate { it.inLikes to it.liked }
+        val before = seenLikes.load(service)
+        var seen = before
+        editLikes { likes -> likes.withService(listed, account, before, recent).let { (now, then) -> seen = then; now } }
+        seen?.takeIf { it != before }?.let { seenLikes.save(service, it) }
+        ScrobbleLog.event("likes_read", mapOf("provider" to service, "count" to listed.tracks.size, "complete" to listed.complete))
+    }
+
+    /** The whole lists when Noctorium opens and twice a day, and every half hour what is new. */
+    private fun keepReadingLikes() {
+        scope.launch {
+            var round = 0
+            while (true) {
+                runCatching { readServiceLikes(all = round % FULL_LIKES_EVERY == 0) }
+                round++
+                delay(LIKES_LOOK_MS)
+            }
+        }
     }
 
     private suspend fun writeLike(track: Track, liking: Boolean): LikeResult = when (track.provider) {
@@ -3309,12 +3422,9 @@ class AppState(
             }
         }
 
-        ProviderType.BANDCAMP ->
-            LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Bandcamp has no likes; its wishlist is kept on Bandcamp."))
-        ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL -> LikeResult(
-            LikeOutcome.UNSUPPORTED_TRACK,
-            t("Noctorium cannot like songs on {0} yet. Play it, and the heart likes the recording it plays from instead.", track.provider.displayName),
-        )
+        // Nothing to like them on: [toggleLike] puts them in Likes alone.
+        ProviderType.BANDCAMP, ProviderType.APPLE_MUSIC, ProviderType.DEEZER, ProviderType.TIDAL ->
+            LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Noctorium cannot like songs on {0}.", track.provider.displayName))
         ProviderType.LOCAL -> LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Local files cannot be liked."))
         ProviderType.RADIO -> LikeResult(LikeOutcome.UNSUPPORTED_TRACK, t("Radio stations cannot be liked."))
     }
@@ -4488,6 +4598,7 @@ class AppState(
     fun renamePlaylist(id: String, title: String) {
         val cleanTitle = title.trim().take(120)
         if (cleanTitle.isBlank()) return libraryNotice(t("Give the playlist a name first."))
+        if (id == LIKES_ID) return
         val shared = sharedPart(id)
         if (shared != null) {
             if (!shared.owned) return libraryNotice(t("Only the one who made it can rename it."), problem = true)
@@ -4499,7 +4610,7 @@ class AppState(
     }
 
     fun deletePlaylist(id: String) {
-        val removed = mutableLibrary.value.localPlaylists.firstOrNull { it.id == id } ?: return
+        val removed = mutableLibrary.value.localPlaylists.firstOrNull { it.id == id && !it.isLikes } ?: return
         removed.shared?.let { part ->
             // Its owner's to delete for everybody; anybody else only leaves it.
             sharedPlaylists.quit(id, delete = part.owned)
@@ -4541,6 +4652,7 @@ class AppState(
 
     fun addTrackToPlaylist(playlistId: String, track: Track) {
         val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.id == playlistId } ?: return
+        if (playlist.isLikes) return if (mutableLikes.value.isLiked(track)) libraryNotice(t("{0} is already in \"{1}\".", track.title, playlist.title)) else toggleLike(track)
         if (playlist.smart != null) return libraryNotice(t("\"{0}\" is a smart playlist: its songs come from its rules.", playlist.title))
         if (playlist.tracks.any { it.queueKey == track.queueKey }) {
             return libraryNotice(t("{0} is already in \"{1}\".", track.title, playlist.title))
@@ -4555,6 +4667,11 @@ class AppState(
     }
 
     fun removeTrackFromPlaylist(playlistId: String, queueKey: String) {
+        if (playlistId == LIKES_ID) {
+            // Out of Likes is the heart taken off, on the service too.
+            val track = mutableLibrary.value.localPlaylists.firstOrNull { it.isLikes }?.tracks?.firstOrNull { it.queueKey == queueKey } ?: return
+            return toggleLike(track)
+        }
         if (sharedPart(playlistId) != null) return sharedPlaylists.remove(playlistId, queueKey)
         editPlaylist(playlistId) { playlist ->
             playlist.copy(tracks = playlist.tracks.filterNot { it.queueKey == queueKey })
@@ -4563,6 +4680,7 @@ class AppState(
 
     /** Moves one track of a playlist made in Noctorium from [from] to [to], both positions in its order. */
     fun moveInLocalPlaylist(playlistId: String, from: Int, to: Int) {
+        if (playlistId == LIKES_ID) return
         if (sharedPart(playlistId) != null) return sharedPlaylists.move(playlistId, from, to)
         editPlaylist(playlistId) { playlist ->
             if (from == to || from !in playlist.tracks.indices || to !in playlist.tracks.indices) {
@@ -4578,6 +4696,7 @@ class AppState(
         val shown = mutableLibrary.value.localPlaylists.firstOrNull { it.id == playlist.id && it.smart != null }
             ?.let { it.copy(tracks = playlistTracks(it)) } ?: playlist
         mutableLibrary.update { it.copy(openLocalPlaylist = shown, openPlaylist = null) }
+        if (shown.isLikes && refreshAtLaunch && System.currentTimeMillis() - likesReadAt > LIKES_STALE_MS) scope.launch { runCatching { readServiceLikes() } }
     }
 
     fun closeLocalPlaylist() = mutableLibrary.update { it.copy(openLocalPlaylist = null) }
@@ -4665,7 +4784,7 @@ class AppState(
     fun clearLibraryNotice() = mutableLibrary.update { it.copy(notice = null, noticeIsProblem = false) }
 
 
-    private fun editPlaylist(id: String, transform: (LocalPlaylist) -> LocalPlaylist) {
+    private fun editPlaylist(id: String, transform: (LocalPlaylist) -> LocalPlaylist) = synchronized(playlistEdits) {
         val now = Instant.now().epochSecond
         val updated = mutableLibrary.value.localPlaylists.map { playlist ->
             // Always later than the copy it changes, even where another device's clock ran ahead of this one's,
@@ -4744,7 +4863,7 @@ class AppState(
      */
     fun setPlaylistNoctorium(id: String, noctorium: Boolean) {
         val playlist = mutableLibrary.value.localPlaylists.firstOrNull { it.id == id } ?: return
-        if (playlist.synced == noctorium || playlist.shared != null) return
+        if (playlist.synced == noctorium || playlist.shared != null || playlist.isLikes) return
         editPlaylist(id) { it.copy(synced = noctorium) }
         if (!noctorium) playlistSync.deleted(id, playlist.updatedAtMillisOrSeconds())
         libraryNotice(
@@ -4819,11 +4938,15 @@ class AppState(
                 },
             )
         }
+        likesIn(playlists).let { keys -> if (keys != mutableLikes.value.inLikes) mutableLikes.update { it.copy(inLikes = keys) } }
         playlistVersion.incrementAndGet()
         scope.launch(Dispatchers.IO) { writePlaylists() }
         // A Noctorium playlist made, changed or taken away here goes out to the others a moment later.
-        if (!fromSync && (before.any { it.synced } || playlists.any { it.synced }) && before.filter { it.synced } != playlists.filter { it.synced }) {
-            playlistSync.changedSoon()
+        if (!fromSync) {
+            fun others(all: List<LocalPlaylist>) = all.filter { it.synced && !it.isLikes }
+            if (others(before) != others(playlists)) playlistSync.changedSoon()
+            // Likes goes out whole for every heart, and can be thousands of songs: a run of hearts goes as one.
+            else if (before.firstOrNull { it.isLikes } != playlists.firstOrNull { it.isLikes }) playlistSync.changedSoon(LIKES_SETTLE_MS)
         }
     }
 
@@ -8808,6 +8931,7 @@ class AppState(
         observeSettingsForSync()
         // The playlists made with friends, once it is known whose they are.
         scope.launch { mutableAccount.map { it.user?.id }.distinctUntilChanged().collect { refreshSharedPlaylists() } }
+        if (refreshAtLaunch) keepReadingLikes()
         // Syncs Noctorium playlists now, and every few minutes after.
         playlistSync.configure(mutableSettings.value.preferences.playlistCloud)
     }
@@ -9123,6 +9247,16 @@ private const val SIGN_IN_CHECK_EVERY_MS = 3 * 60 * 60_000L
  * not linger past the next look.
  */
 private const val RECENT_LIKE_GRACE_MS = 10 * 60 * 1000L
+
+/** Between looks for new likes on the services, and how many of those looks make one that reads the lists whole. */
+private const val LIKES_LOOK_MS = 30 * 60_000L
+private const val FULL_LIKES_EVERY = 24
+private const val LATEST_LIKES = 100
+/** How old the last whole reading can be before opening Likes makes another. */
+private const val LIKES_STALE_MS = 60 * 60_000L
+/** As far as either list is read: YouTube itself keeps no more. */
+private const val ALL_LIKES = 5_000
+private const val LIKES_SETTLE_MS = 45_000L
 
 /** How many of Spotify's Liked Songs are read for the hearts: the most recent, forty pages' worth. */
 private const val SPOTIFY_HEARTS = 2_000

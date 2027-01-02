@@ -44,6 +44,8 @@ data class LocalPlaylist(
     val smart: SmartRules? = null,
     /** Made together with friends, on the account server; null for every other playlist. See [SharedPlaylists]. */
     val shared: SharedPart? = null,
+    /** When each song was liked, in the one playlist that is [LIKES_ID]; null for every other. See NoctoriumLikes. */
+    val likes: LikesPart? = null,
 ) {
     val trackCount: Int get() = tracks.size
 

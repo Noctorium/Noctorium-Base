@@ -27,24 +27,33 @@ class LikeSupportTest {
     fun `a signed-in youtube account can be liked to`() {
         val state = LikeState(youTubeReady = true)
 
-        assertTrue(state.supports(track(ProviderType.YOUTUBE_MUSIC)))
-        assertTrue(state.supports(track(ProviderType.YOUTUBE_VIDEO)))
+        assertTrue(state.onService(track(ProviderType.YOUTUBE_MUSIC)))
+        assertTrue(state.onService(track(ProviderType.YOUTUBE_VIDEO)))
     }
 
     @Test
     fun `each service is judged on its own session`() {
         val youTubeOnly = LikeState(youTubeReady = true, soundCloudReady = false)
-        assertTrue(youTubeOnly.supports(track(ProviderType.YOUTUBE_MUSIC)))
-        assertFalse(youTubeOnly.supports(track(ProviderType.SOUNDCLOUD)))
+        assertTrue(youTubeOnly.onService(track(ProviderType.YOUTUBE_MUSIC)))
+        assertFalse(youTubeOnly.onService(track(ProviderType.SOUNDCLOUD)))
 
         val soundCloudOnly = LikeState(youTubeReady = false, soundCloudReady = true)
-        assertFalse(soundCloudOnly.supports(track(ProviderType.YOUTUBE_MUSIC)))
-        assertTrue(soundCloudOnly.supports(track(ProviderType.SOUNDCLOUD)))
+        assertFalse(soundCloudOnly.onService(track(ProviderType.YOUTUBE_MUSIC)))
+        assertTrue(soundCloudOnly.onService(track(ProviderType.SOUNDCLOUD)))
     }
 
     @Test
     fun `a local file is never liked to a service`() {
         assertFalse(LikeState(youTubeReady = true, soundCloudReady = true).supports(track(ProviderType.LOCAL)))
+    }
+
+    /** Likes takes any song; only a file of this device's and a station have no heart. */
+    @Test
+    fun `every song has a heart, signed in or not`() {
+        for (provider in ProviderType.entries) {
+            assertEquals(provider != ProviderType.LOCAL && provider != ProviderType.RADIO, LikeState().supports(track(provider)), provider.name)
+        }
+        assertTrue(LikeState(inLikes = setOf("dz:v1")).isLiked(track(ProviderType.DEEZER)))
     }
 
     /** YouTube Music and plain YouTube share a video id, so a like on either reads as liked on both. */

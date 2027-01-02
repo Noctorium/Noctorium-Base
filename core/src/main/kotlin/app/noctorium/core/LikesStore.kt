@@ -1,12 +1,34 @@
 package app.noctorium.core
 
 import app.noctorium.platform.TextFiles
+import app.noctorium.playlists.SeenLikes
 import app.noctorium.settings.SettingsRepository
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
+
+/**
+ * What YouTube Music and SoundCloud each last listed as liked, in full: see [app.noctorium.playlists.withService]. One
+ * that is lost only means the next song unliked there is not noticed.
+ */
+class SeenLikesStore(private val folder: Path? = SettingsRepository.defaultSettingsPath()?.parent) {
+    private fun file(service: String) = folder?.resolve("likes-seen-${service.lowercase()}.json")
+
+    fun load(service: String): SeenLikes? = runCatching {
+        file(service)?.takeIf(Files::isRegularFile)?.let { Json.decodeFromString(SeenLikes.serializer(), TextFiles.read(it).orEmpty()) }
+    }.getOrNull()
+
+    fun save(service: String, seen: SeenLikes) {
+        val path = file(service) ?: return
+        runCatching {
+            val temporary = path.resolveSibling("${path.fileName}.tmp")
+            TextFiles.write(temporary, Json.encodeToString(SeenLikes.serializer(), seen))
+            TextFiles.moveIntoPlace(temporary, path)
+        }
+    }
+}
 
 /**
  * The hearts between launches, beside the settings: the liked keys ("yt:…", "sc:…") as they were last known.

@@ -271,6 +271,7 @@ Add a track before sharing this playlist.	Добавьте песню, преж�
 Add songs from the menu on any track, under Add to playlist.	Добавляйте песни из меню любой песни: «Добавить в плейлист».
 Add this exact address to the app's Redirect URIs, and tick the Web API:	Добавьте в Redirect URIs приложения именно этот адрес и отметьте Web API:
 Add this exact address to the app's redirect URIs:	Добавьте в redirect URIs приложения именно этот адрес:
+Add to Likes	Добавить в «Лайки»
 Add to a playlist	Добавить в плейлист
 Add to playlist	Добавить в плейлист
 Add to playlist…	Добавить в плейлист…
@@ -279,6 +280,7 @@ Add to the queue	Добавить в очередь
 Add what I play to my YouTube Music history	Добавлять то, что я слушаю, в историю YouTube Music
 Add your Spotify client id first.	Сначала добавьте свой client id Spotify.
 Added by {0}	Добавил(а) {0}
+Added to Likes in Noctorium.	Добавлено в «Лайки» в Noctorium.
 Added to your Liked Songs on Spotify.	Добавлено в любимые песни Spotify.
 Added to your YouTube Music playlist.	Добавлено в плейлист YouTube Music.
 Added {0} on SoundCloud.	{0}: добавлено в SoundCloud.
@@ -301,6 +303,7 @@ Albums, artists and songs from Bandcamp, with nothing to sign in to; your collec
 Alignment	Выравнивание
 All	Все
 All downloaded	Всё скачано
+All in one place	Всё в одном месте
 All new	Всё новое
 All of that, and Spotify songs play on Spotify itself: in your own Spotify app, on this computer, your phone or a speaker, so keep Spotify open somewhere. Noctorium tells it what to play, and never decodes Spotify's audio.	Всё то же, и песни Spotify играют в самом Spotify: в вашем приложении на этом компьютере, телефоне или колонке, поэтому держите Spotify где-нибудь открытым. Noctorium говорит ему, что играть, и никогда не расшифровывает звук Spotify.
 All results	Все результаты
@@ -496,8 +499,6 @@ Bandcamp collection removed.	Коллекция Bandcamp убрана.
 Bandcamp genres on Home	Жанры Bandcamp на Главной
 Bandcamp has no fan called "{0}". Check the name in your Bandcamp address.	На Bandcamp нет слушателя "{0}". Проверьте имя в своём адресе Bandcamp.
 Bandcamp has no fan called "{0}". It is the name at the end of your Bandcamp address.	На Bandcamp нет слушателя "{0}". Это имя в конце вашего адреса Bandcamp.
-Bandcamp has no likes; its wishlist is kept on Bandcamp	На Bandcamp лайков нет; список желаний ведётся на самом Bandcamp
-Bandcamp has no likes; its wishlist is kept on Bandcamp.	На Bandcamp лайков нет; список желаний ведётся на самом Bandcamp.
 Bandcamp has nothing at that address any more.	На Bandcamp по этому адресу больше ничего нет.
 Bandcamp has nothing at that address.	На Bandcamp по этому адресу ничего нет.
 Bandcamp name	Имя на Bandcamp
@@ -1099,6 +1100,7 @@ Everything at once, on top of the phone's own text size.	Всё сразу, по
 Everything at once, on top of whatever text size the machine is already set to.	Всё сразу, поверх размера текста, выбранного на самом компьютере.
 Everything is on Home. Click a part to put it away.	На Главной всё. Нажмите на часть, чтобы её убрать.
 Everything written, bigger or smaller at once, on top of the computer's own text size.	Весь текст сразу крупнее или мельче, поверх размера текста самого компьютера.
+Everything you like on YouTube Music and SoundCloud, and every other song you give a heart. Take a heart off here and the song is unliked there too.	Всё, что вы лайкнули на YouTube Music и SoundCloud, и все остальные песни с сердечком. Если убрать сердечко здесь, лайк пропадёт и там.
 Everywhere	Везде
 Experimental	Эксперименты
 Export	Экспорт
@@ -1861,7 +1863,6 @@ Noctorium account	Аккаунт Noctorium
 Noctorium also crashed {0} in the last week. That was Noctorium, not the phone.	Ещё за последнюю неделю в Noctorium был сбой {0}. Это был Noctorium, а не телефон.
 Noctorium as this phone's home screen, turning a spare phone into a music player.	Noctorium как главный экран: запасной телефон становится музыкальным плеером.
 Noctorium can keep your themes, player bars and playback settings with your account, so your other devices look and play the same. You can change this in Settings, under Backup and sync.	Noctorium может хранить темы, панели плеера и настройки воспроизведения в вашем аккаунте, чтобы на других устройствах всё было так же. Изменить это можно в настройках, раздел «Копия и синхронизация».
-Noctorium cannot like songs on {0} yet. Play it, and the heart likes the recording it plays from instead.	Noctorium пока не умеет лайкать песни на {0}. Включите её, и сердечко лайкнет запись, которая играет вместо неё.
 Noctorium cannot play anything until {0} is installed.	Noctorium ничего не сыграет, пока не установлен {0}.
 Noctorium cannot play this address on Android yet.	Noctorium пока не умеет играть этот адрес на Android.
 Noctorium carries on by itself once you are in.	Когда вы войдёте, Noctorium продолжит сам.
@@ -1977,10 +1978,7 @@ Nothing in Settings matches “{0}”. Try another word for it.	В настро�
 Nothing in here	Здесь пусто
 Nothing in here yet	Здесь пока пусто
 Nothing in your history matches “{0}”.	В истории ничего не подходит под «{0}».
-Nothing is ever written to Apple Music, and its songs can't be liked from here.	В Apple Music ничего не записывается, и лайкать его песни отсюда нельзя.
 Nothing is ever written to Bandcamp.	В Bandcamp ничего не записывается.
-Nothing is ever written to Deezer, and Deezer songs can't be liked from here.	В Deezer ничего не записывается, и лайкать его песни отсюда нельзя.
-Nothing is ever written to Tidal, and Tidal songs can't be liked from here.	В Tidal ничего не записывается, и лайкать его песни отсюда нельзя.
 Nothing is playing	Ничего не играет
 Nothing is playing here to send to {0}.	Здесь ничего не играет, передавать на {0} нечего.
 Nothing is playing on {0}.	На {0} ничего не играет.
@@ -2823,7 +2821,6 @@ Sign in to your Noctorium account, above, and your devices will find each other.
 Sign in to your Noctorium account, and your devices will find each other on this Wi-Fi.	Войдите в аккаунт Noctorium, и ваши устройства найдут друг друга в этой сети Wi-Fi.
 Sign in to {0}	Войти в {0}
 Sign in to {0} in that browser profile, then check again.	Войдите в {0} в этом профиле браузера и проверьте снова.
-Sign in to {0} to like tracks	Войдите в {0}, чтобы лайкать песни
 Sign in under Settings to use this.	Для этого войдите в настройках.
 Sign in with Discord or Telegram	Войти через Discord или Telegram
 Sign in with Google	Войти через Google
@@ -4389,7 +4386,6 @@ yt-dlp, as Noctorium has always used. The default.	yt-dlp, как и всегд�
 {0} sign-in waiting for you	{0} ждёт, пока вы войдёте
 {0} songs	{0} песня¦{0} песни¦{0} песен
 {0} songs can't be downloaded	Песни {0} нельзя скачать
-{0} songs can't be liked from Noctorium yet; once one plays, its YouTube Music match can be	Песни {0} пока нельзя лайкать из Noctorium; когда песня заиграет, можно лайкнуть её пару на YouTube Music
 {0} songs played	{0} прослушанная песня¦{0} прослушанные песни¦{0} прослушанных песен
 {0} speed	скорость {0}
 {0} streamed · {1} different	Прослушано: {0} · разных: {1}
@@ -4457,6 +4453,15 @@ With your Noctorium account, on its server. Nothing to set up: choose it on each
 With your Noctorium account, on its server. Sign in to your account first, in Settings › Noctorium account.	В вашем аккаунте Noctorium, на его сервере. Сначала войдите в аккаунт: Настройки › Аккаунт Noctorium.
 your Noctorium account	вашем аккаунте Noctorium
 Let people on other servers find me	Меня можно найти с других серверов
+Likes	Лайки
+Noctorium cannot like songs on {0}.	Noctorium не умеет лайкать песни на {0}.
+Nothing is ever written to Apple Music. A heart on one of its songs keeps it in your Likes in Noctorium.	В Apple Music ничего не записывается. Песня с сердечком попадает в ваши «Лайки» в Noctorium.
+Nothing is ever written to Deezer. A heart on one of its songs keeps it in your Likes in Noctorium.	В Deezer ничего не записывается. Песня с сердечком попадает в ваши «Лайки» в Noctorium.
+Nothing is ever written to Tidal. A heart on one of its songs keeps it in your Likes in Noctorium.	В Tidal ничего не записывается. Песня с сердечком попадает в ваши «Лайки» в Noctorium.
+Press the heart on any song to keep it here.	Нажмите сердечко у любой песни, и она появится здесь.
+Remove from Likes	Убрать из «Лайков»
+Removed from Likes.	Убрано из «Лайков».
+Removed from Likes. Sign in to {0} here to take it out of your likes there too.	Убрано из «Лайков». Войдите здесь в {0}, чтобы убрать лайк и там.
 Soon other people can run Noctorium servers of their own. People there will be able to find your name, username and picture.	Скоро другие люди смогут запускать свои серверы Noctorium. Там смогут найти ваше имя, имя пользователя и картинку.
 Sign in to your Noctorium account to sync.	Войдите в аккаунт Noctorium, чтобы синхронизировать.
 Your sign-in has ended. Sign in to your Noctorium account again to sync.	Срок входа истёк. Войдите в аккаунт Noctorium снова, чтобы синхронизировать.
@@ -4466,3 +4471,4 @@ Your playlists stay on this computer either way. If you delete the copies on you
 Your playlists stay on this phone either way. If you delete the copies on your account, another device that still uses it puts its own back.	Плейлисты в любом случае останутся на этом телефоне. Если удалить копии из аккаунта, другое устройство, которое им ещё пользуется, вернёт туда свои.
 Stop, keep the copies	Оставить копии
 Stop and delete them	Удалить копии
+To have them on all your devices, choose where they are kept in Settings › Noctorium playlists.	Чтобы они были на всех ваших устройствах, выберите, где их хранить: «Настройки › Плейлисты Noctorium».

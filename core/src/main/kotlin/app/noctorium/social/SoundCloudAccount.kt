@@ -4,6 +4,7 @@ import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
+import app.noctorium.playlists.ServiceLikes
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import java.net.URLEncoder
@@ -94,7 +95,10 @@ class SoundCloudAccountClient internal constructor(
      * Every page is followed up to [limit]. SoundCloud gives two hundred at most per reply, and stopping
      * at the first cut the list off there -- the likes before that simply were not in it.
      */
-    suspend fun likes(token: String, limit: Int = 200): List<Track>? {
+    suspend fun likes(token: String, limit: Int = 200): List<Track>? = likesListed(token, limit)?.tracks
+
+    /** The same, saying whether that is every like there is. */
+    suspend fun likesListed(token: String, limit: Int): ServiceLikes? {
         if (token.isBlank()) return null
         // Addressed by account id rather than by "me", which is how the web player asks and the only
         // form that answers. `/me/likes/tracks` is a 404 and v1's `/me/favorites` a 403 -- that API is
@@ -113,7 +117,7 @@ class SoundCloudAccountClient internal constructor(
     }
 
     /** One likes listing read page by page, or null when its first page is refused or unreadable. */
-    private suspend fun likedPages(first: String, token: String, limit: Int): List<Track>? {
+    private suspend fun likedPages(first: String, token: String, limit: Int): ServiceLikes? {
         val found = mutableListOf<Track>()
         var url: String? = first
         var pages = 0
@@ -134,7 +138,7 @@ class SoundCloudAccountClient internal constructor(
             pages++
             url = nextPageOf(reply.body)?.takeIf { it != url }
         }
-        return found.distinctBy { it.queueKey }.take(limit)
+        return ServiceLikes(found.distinctBy { it.queueKey }.take(limit), complete = url == null && found.size <= limit)
     }
 
     /**

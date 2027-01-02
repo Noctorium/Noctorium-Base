@@ -528,7 +528,7 @@ class YouTubeMusicClient internal constructor(
         val found = mutableListOf<Track>()
         var details: YouTubePlaylistDetails? = null
         var continuation: String? = null
-        fun answer(tracks: List<Track>) = YouTubePlaylistPage(tracks, details)
+        fun answer(tracks: List<Track>, complete: Boolean = false) = YouTubePlaylistPage(tracks, details, complete)
 
         repeat(MAX_LIKED_PAGES) {
             val token = continuation
@@ -548,10 +548,11 @@ class YouTubeMusicClient internal constructor(
             val (page, next) = playlistSongsPage(response.body)
             // A page with no songs on it is the end of the list, and on the first page it is an empty
             // playlist -- which is an answer.
-            if (page.isEmpty()) return answer(found.take(limit))
+            // Whole only on the first page: after one that promised more, it may as well be a page that failed.
+            if (page.isEmpty()) return answer(found.take(limit), complete = found.isEmpty())
             found += page.filter { song -> found.none { it.id == song.id } }
             if (found.size >= limit) return answer(found.take(limit))
-            continuation = next?.takeIf { it != token } ?: return answer(found.take(limit))
+            continuation = next?.takeIf { it != token } ?: return answer(found.take(limit), complete = next == null)
         }
         return answer(found.take(limit))
     }
@@ -1622,6 +1623,8 @@ data class YouTubePlaylistDetails(
 data class YouTubePlaylistPage(
     val tracks: List<Track>,
     val details: YouTubePlaylistDetails? = null,
+    /** Whether that is all of it, and not only what was asked for or what arrived. */
+    val complete: Boolean = false,
 )
 
 data class YouTubeChannel(

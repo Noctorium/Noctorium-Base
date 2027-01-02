@@ -3,6 +3,8 @@ package app.noctorium.playlists
 import app.noctorium.domain.ForgivingTrackList
 import app.noctorium.domain.Track
 import app.noctorium.platform.TextFiles
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,10 +21,12 @@ import java.nio.file.Path
  */
 
 /** One Noctorium playlist as it is kept in the listener's storage. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NoctoriumPlaylistFile(
-    val format: String = FORMAT,
-    val version: Int = VERSION,
+    // Written always, in the small form too: what reads it goes by these.
+    @EncodeDefault val format: String = FORMAT,
+    @EncodeDefault val version: Int = VERSION,
     val id: String,
     val title: String,
     /** When it was last changed, on any device, in milliseconds. The newer of two copies is the playlist. */
@@ -32,10 +36,13 @@ data class NoctoriumPlaylistFile(
     /** Which device made the last change, for the listener to see. */
     val device: String = "",
     /** Read a song at a time, so one from a service a later version added costs that song and not the playlist. */
+    @EncodeDefault
     @Serializable(with = ForgivingTrackList::class)
     val tracks: List<Track> = emptyList(),
     /** A smart playlist's rules, its tracks then empty. A Noctorium from before 0.51 ignores it and sees an empty playlist. */
     val smart: SmartRules? = null,
+    /** In Likes alone: when each song was liked. A Noctorium from before 0.87 ignores it and sees an ordinary playlist. */
+    val likes: LikesPart? = null,
 ) {
     val fileName: String get() = fileNameFor(id)
 
@@ -53,6 +60,11 @@ data class NoctoriumPlaylistFile(
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 
         fun encode(file: NoctoriumPlaylistFile): String = json.encodeToString(serializer(), file)
+
+        /** The same without the spacing and what is as it is anyway, for a place with a limit: about half the size. */
+        private val small = Json { ignoreUnknownKeys = true }
+
+        fun encodeSmall(file: NoctoriumPlaylistFile): String = small.encodeToString(serializer(), file)
 
         /**
          * The playlist in [text], or null when it is not one this version can read -- broken, not ours, or from a
@@ -144,7 +156,18 @@ fun mergeNoctoriumPlaylists(
     val uploads = mutableListOf<NoctoriumPlaylistFile>()
     val stones = tombstones.toMutableMap()
 
-    for (id in (localById.keys + remoteById.keys + tombstones.keys).toSet()) {
+    // Likes is never deleted, and is brought together song by song.
+    stones.remove(LIKES_ID)
+    mergeLikes(localById[LIKES_ID], remoteById[LIKES_ID]?.takeUnless { it.deleted }?.toLocal(), nowMillis)?.let { likes ->
+        kept.removeAll { it.id == LIKES_ID }
+        // A copy there that was deleted is written over, which takes a later time than the deletion's.
+        val there = remoteById[LIKES_ID]
+        val mine = if (there?.deleted == true && there.updatedAtMillis >= likes.updatedAtMillisOrSeconds()) likes.copy(updatedAtMillis = there.updatedAtMillis + 1) else likes
+        kept += mine
+        if (there == null || there.updatedAtMillis != mine.updatedAtMillisOrSeconds()) uploads += mine.toFile(device)
+    }
+
+    for (id in (localById.keys + remoteById.keys + tombstones.keys).toSet() - LIKES_ID) {
         val mine = localById[id]
         val theirs = remoteById[id]
         val gone = stones[id]
@@ -183,6 +206,7 @@ fun LocalPlaylist.toFile(device: String) = NoctoriumPlaylistFile(
     device = device,
     tracks = tracks,
     smart = smart,
+    likes = likes,
 )
 
 /** A playlist read from the listener's storage, as one of this device's. */
@@ -195,6 +219,7 @@ fun NoctoriumPlaylistFile.toLocal() = LocalPlaylist(
     synced = true,
     updatedAtMillis = updatedAtMillis,
     smart = smart,
+    likes = likes,
 )
 
 /** Reads every Noctorium playlist in [cloud], merges them with this device's, and writes back what changed. */
@@ -221,7 +246,9 @@ class NoctoriumPlaylistSync(private val cloud: PlaylistCloud, private val device
     private suspend fun newerIn(index: List<NoctoriumPlaylistFile>, local: List<LocalPlaylist>, tombstones: Map<String, Long>): List<NoctoriumPlaylistFile> {
         val here = tombstones + local.filter { it.synced }.associate { it.id to it.updatedAtMillisOrSeconds() }
         return index.mapNotNull { kept ->
-            if (kept.deleted || kept.updatedAtMillis <= (here[kept.id] ?: Long.MIN_VALUE)) kept
+            // Likes is merged, not replaced, so an older copy there can still hold songs this one has not seen.
+            val known = if (kept.id == LIKES_ID) kept.updatedAtMillis == here[kept.id] else kept.updatedAtMillis <= (here[kept.id] ?: Long.MIN_VALUE)
+            if (kept.deleted || known) kept
             else cloud.read(kept.fileName)?.let(NoctoriumPlaylistFile::decode)
         }
     }
