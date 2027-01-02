@@ -1366,8 +1366,6 @@ class AppState(
         observeYouTubeSignIn()
         observeYouTubeHistory()
         observeArtistFollow()
-        restoreNoctoriumAccount()
-        observeSettingsForSync()
         observeLyricsLetters()
         observeLyricsPage()
         // Started from the stored key rather than waiting for the service to confirm it. Connect is
@@ -1388,8 +1386,6 @@ class AppState(
                 delay(RELEASES_LOOK_MS)
             }
         }
-        // The playlists made with friends, once it is known whose they are.
-        scope.launch { mutableAccount.map { it.user?.id }.distinctUntilChanged().collect { refreshSharedPlaylists() } }
         // Reading the stored refresh token decrypts through PowerShell, so it stays off the launch path.
         // What a sign-in begun in the first moment has already said is kept, rather than wiped by this: the message is
         // the one there when this lands, not the one there before the reading.
@@ -8806,7 +8802,13 @@ class AppState(
         scope.launch {
             mutableUi.map { it.errorMessage }.distinctUntilChanged().filterNotNull().collect { sound(app.noctorium.sound.UiSound.ERROR) }
         }
-        // Last of all, so everything it reads is there: syncs Noctorium playlists now, and every few minutes after.
+        // Last of all, so everything they read is there: a kept sign-in can be answered before the lines below the
+        // first init have run, and what it starts -- shared playlists, settings, friends -- was then still null.
+        restoreNoctoriumAccount()
+        observeSettingsForSync()
+        // The playlists made with friends, once it is known whose they are.
+        scope.launch { mutableAccount.map { it.user?.id }.distinctUntilChanged().collect { refreshSharedPlaylists() } }
+        // Syncs Noctorium playlists now, and every few minutes after.
         playlistSync.configure(mutableSettings.value.preferences.playlistCloud)
     }
 

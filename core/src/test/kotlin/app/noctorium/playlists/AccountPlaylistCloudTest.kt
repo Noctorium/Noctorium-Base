@@ -7,6 +7,7 @@ import app.noctorium.core.AppStateHarness.waitFor
 import app.noctorium.settings.InMemorySecretStore
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -164,6 +165,13 @@ class AccountPlaylistCloudTest {
         assertNull(state.playlistCloudProblem.value)
         assertTrue(kept.isEmpty())
         assertNotNull(state.library.value.localPlaylists.firstOrNull { it.id == made.id })
+    }
+
+    /** A sign-in answered while the app is still being put together used to reach for parts of it not there yet. */
+    @Test
+    fun `opening signed in leaves no error behind`() {
+        repeat(40) { signedIn { } }
+        runTest { }
     }
 
     @Test
